@@ -6,9 +6,9 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FriseurBooking.Infrastructu
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FriseurBooking.Application", "FriseurBooking.Application\FriseurBooking.Application.csproj", "{8384CF09-798A-4360-A349-70492A89FF0F}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FriseurBooking.Api", "FriseurBooking.Api\FriseurBooking.Api.csproj", "{BF8C542F-CAAC-4594-929E-9ACF9D6CB613}"
-EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FriseurBooking.Migrator", "FriseurBooking.Migrator\FriseurBooking.Migrator.csproj", "{D3775B50-4887-482F-A594-31D356E468D5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FriseurBooking.WebApi", "FriseurBooking.WebApi\FriseurBooking.WebApi.csproj", "{C0D4FEC4-2E2C-4BEC-A330-BE03BEE6B188}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -28,13 +28,13 @@ Global
 		{8384CF09-798A-4360-A349-70492A89FF0F}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{8384CF09-798A-4360-A349-70492A89FF0F}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{8384CF09-798A-4360-A349-70492A89FF0F}.Release|Any CPU.Build.0 = Release|Any CPU
-		{BF8C542F-CAAC-4594-929E-9ACF9D6CB613}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{BF8C542F-CAAC-4594-929E-9ACF9D6CB613}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{BF8C542F-CAAC-4594-929E-9ACF9D6CB613}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{BF8C542F-CAAC-4594-929E-9ACF9D6CB613}.Release|Any CPU.Build.0 = Release|Any CPU
 		{D3775B50-4887-482F-A594-31D356E468D5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{D3775B50-4887-482F-A594-31D356E468D5}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{D3775B50-4887-482F-A594-31D356E468D5}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{D3775B50-4887-482F-A594-31D356E468D5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C0D4FEC4-2E2C-4BEC-A330-BE03BEE6B188}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C0D4FEC4-2E2C-4BEC-A330-BE03BEE6B188}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C0D4FEC4-2E2C-4BEC-A330-BE03BEE6B188}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C0D4FEC4-2E2C-4BEC-A330-BE03BEE6B188}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
