@@ -1,0 +1,40 @@
+HARPER ---
+.idea/
+**/.idea/
+*.sln.iml
+*.DotSettings.user
+/_ReSharper.Caches/
+riderModule.iml
+
+## --- .NET / MSBUILD ---
+# Chặn thư mục build (bin và obj) - Cú pháp chuẩn
+[Bb]in/
+[Oo]bj/
+
+# Chặn các file rác của Visual Studio (nếu sau này có ai mở bằng VS)
+.vs/
+*.user
+*.userosscache
+*.sln.docstates
+
+## --- CẤU HÌNH NHẠY CẢM ---
+# Giữ lại appsettings.json (mẫu), nhưng chặn các file chứa pass/secret cá nhân
+appsettings.Development.json
+secrets.json
+
+## --- PACKAGES & OS ---
+/packages/
+.nuget/
+*.suo
+Thumbs.db
+.DS_Store
+/packages/
+riderModule.iml
+/_ReSharper.Caches/
+
+# --- FRONTEND / NODE.JS (TAILWIND CSS & DAISYUI) ---
+node_modules/
+npm-debug.log
+yarn-error.log
+dist/
+build/
