@@ -1,6 +1,6 @@
-using FriseurBooking.Application.Errors;
+using FriseurBooking.Domain.Errors;
 
-namespace FriseurBooking.Application.Results;
+namespace FriseurBooking.Domain.Results;
 
 public class Result
 {

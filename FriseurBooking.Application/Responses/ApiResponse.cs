@@ -1,4 +1,4 @@
-using FriseurBooking.Application.Errors;
+using FriseurBooking.Domain.Errors;
 
 namespace FriseurBooking.Application.Responses;
 

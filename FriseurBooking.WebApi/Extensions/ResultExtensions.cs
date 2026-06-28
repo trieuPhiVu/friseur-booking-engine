@@ -1,5 +1,6 @@
 using FriseurBooking.Application.Responses;
-using FriseurBooking.Application.Results;
+using FriseurBooking.Domain.Results;
+using FriseurBooking.Domain.Results;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FriseurBooking.WebApi.Extensions;
