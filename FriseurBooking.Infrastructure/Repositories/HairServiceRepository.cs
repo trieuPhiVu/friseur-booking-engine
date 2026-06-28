@@ -19,7 +19,7 @@ public class HairServiceRepository : IHairServiceRepository
 
     public async Task<Result<IReadOnlyList<HairService>>> GetAllAsync()
     {
-        const string sql = $@"
+        const string sql = @"
                             SELECT Id, CategoryName, Name, HairLength, 
                                    ServiceMinutes, WaitingMinutes, StylingMinutes, BufferMinutes, 
                                    MaxParallelSlots, DisplayPrice, SortOrder 

@@ -20,6 +20,10 @@
       <None Update="appsettings.json">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
+      <None Remove="Scripts\Scripts0002_Seed_CatalogService_Data.sql" />
+      <EmbeddedResource Include="Scripts\Scripts0002_Seed_CatalogService_Data.sql">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </EmbeddedResource>
     </ItemGroup>
 
 </Project>

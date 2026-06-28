@@ -21,4 +21,4 @@ public class CatalogController : ControllerBase
         var result = await _catalogService.GetAvailableServicesAsync();
         return result.ToActionResult();
     }
-}`
+}
