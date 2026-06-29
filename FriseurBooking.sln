@@ -10,6 +10,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FriseurBooking.Migrator", "
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FriseurBooking.WebApi", "FriseurBooking.WebApi\FriseurBooking.WebApi.csproj", "{C0D4FEC4-2E2C-4BEC-A330-BE03BEE6B188}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FriseurBooking.Tests", "FriseurBooking.Tests\FriseurBooking.Tests.csproj", "{32875762-7A7D-407F-8E30-4DE1F2FB33CE}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -36,5 +38,9 @@ Global
 		{C0D4FEC4-2E2C-4BEC-A330-BE03BEE6B188}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{C0D4FEC4-2E2C-4BEC-A330-BE03BEE6B188}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{C0D4FEC4-2E2C-4BEC-A330-BE03BEE6B188}.Release|Any CPU.Build.0 = Release|Any CPU
+		{32875762-7A7D-407F-8E30-4DE1F2FB33CE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{32875762-7A7D-407F-8E30-4DE1F2FB33CE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{32875762-7A7D-407F-8E30-4DE1F2FB33CE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{32875762-7A7D-407F-8E30-4DE1F2FB33CE}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

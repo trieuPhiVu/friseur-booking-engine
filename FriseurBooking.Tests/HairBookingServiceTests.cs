@@ -1,0 +1,231 @@
+using FluentAssertions;
+using FriseurBooking.Application.Features.Booking.Queries;
+using FriseurBooking.Application.Interfaces;
+using FriseurBooking.Application.Services;
+using FriseurBooking.Domain.Entities.DTOs;
+using FriseurBooking.Domain.Interfaces;
+using FriseurBooking.Domain.Results;
+using Moq;
+
+namespace FriseurBooking.Tests;
+
+public class HairBookingServiceTests
+{
+    private readonly Mock<IHairServiceRepository> _repoMock;
+    private readonly IBookingService _hairBookingService;
+
+    public HairBookingServiceTests()
+    {
+        _repoMock = new Mock<IHairServiceRepository>();
+        _hairBookingService = new BookingService(_repoMock.Object);
+    }
+
+    // ==========================================
+    // 🟢 PHẦN 1: HAPPY PATH TESTS 
+    // ==========================================
+    [Fact]
+    public async Task GetAvailableSlots_WhenShopIsEmpty_ShouldReturnAllSlots()
+    {
+        var date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
+        var request = new GetAvailableSlotsRequest { ServiceId = Guid.NewGuid(), Date = date };
+
+        _repoMock.Setup(r => r.GetServiceTimeConfigAsync(request.ServiceId))
+            .ReturnsAsync(Result<ServiceTimeConfig>.Success(new ServiceTimeConfig(15, 0, 0, 15, 2, false)));
+
+        _repoMock.Setup(r => r.GetExistingAppointmentsAsync(date))
+            .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(new List<AppointmentTimeData>()));
+
+        // Act
+        var result = await _hairBookingService.GetAvailableSlotsAsync(request);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+
+        // Kiểm tra tính toàn vẹn của danh sách slot trả về
+        result.Value.AvailableSlots.Should().HaveCount(17);
+        result.Value.AvailableSlots.First().Should().Be("09:00");
+        result.Value.AvailableSlots.Last().Should().Be("18:00");
+    }
+
+    [Fact]
+    public async Task GetAvailableSlots_WhenShopIsEmpty_HasBufferZeit_ShouldReturnAllSlots()
+    {
+        var date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
+        var request = new GetAvailableSlotsRequest { ServiceId = Guid.NewGuid(), Date = date };
+
+        _repoMock.Setup(r => r.GetServiceTimeConfigAsync(request.ServiceId))
+            .ReturnsAsync(Result<ServiceTimeConfig>.Success(new ServiceTimeConfig(30, 0, 30, 30, 2, false)));
+
+        _repoMock.Setup(r => r.GetExistingAppointmentsAsync(date))
+            .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(new List<AppointmentTimeData>()));
+
+        // Act
+        var result = await _hairBookingService.GetAvailableSlotsAsync(request);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+
+        // Kiểm tra tính toàn vẹn của danh sách slot trả về
+        result.Value.AvailableSlots.Should().HaveCount(16);
+        result.Value.AvailableSlots.First().Should().Be("09:00");
+        result.Value.AvailableSlots.Last().Should().Be("17:30");
+    }
+
+    [Fact]
+    public async Task GetAvailableSlots_WhenHasExistingChemicalAppointment_ShouldAllowInterleavedNormalService()
+    {
+        // --- ARRANGE ---
+        var date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
+        var request = new GetAvailableSlotsRequest { ServiceId = Guid.NewGuid(), Date = date };
+
+        // Cấu hình khách mới: Ca cắt tóc thường tốn 2 blocks (30p cắt, 30p sấy)
+        _repoMock.Setup(r => r.GetServiceTimeConfigAsync(request.ServiceId))
+            .ReturnsAsync(Result<ServiceTimeConfig>.Success(new ServiceTimeConfig(30, 0, 30, 0, 2, false)));
+
+        // Giả lập lịch cũ: 1 ca Nhuộm bắt đầu từ 09:00 (Ô 0)
+        var existingAppointments = new List<AppointmentTimeData>
+        {
+            new AppointmentTimeData(
+                StartTime: date.ToDateTime(new TimeOnly(9, 0)), // 09:00 (Bắt đầu vào thuốc)
+                ServiceEnd: date.ToDateTime(new TimeOnly(10, 0)), // 10:00 (Vào thuốc xong, bắt đầu ủ)
+                WaitingEnd: date.ToDateTime(new TimeOnly(11, 0)), // 11:00 (Ủ thuốc xong, bắt đầu gội sấy)
+                EndTime: date.ToDateTime(new TimeOnly(11, 30)), // 11:30 (Hoàn thành, đi về)
+                IsChemical: true
+            )
+        };
+
+        _repoMock.Setup(r => r.GetExistingAppointmentsAsync(date))
+            .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(existingAppointments));
+
+        // --- ACT ---
+        var result = await _hairBookingService.GetAvailableSlotsAsync(request);
+
+        // --- ASSERT ---
+        result.IsSuccess.Should().BeTrue();
+
+        result.Value.AvailableSlots.Should().HaveCount(17);
+        // Kiểm tra các slot đan xen then chốt xuất hiện đúng như bộ test thực tế
+        result.Value.AvailableSlots.Should().Contain("10:00");
+        result.Value.AvailableSlots.Should().Contain("10:30");
+
+        // Không được chứa các ô bị phân mảnh gạt giò
+        result.Value.AvailableSlots.Should().NotContain("09:30");
+        result.Value.AvailableSlots.Should().NotContain("17:30");
+    }
+
+    [Fact]
+    public async Task GetAvailableSlots_WhenSingleStylist_NewChemicalShouldAvoidConflictAtStylingPhase()
+    {
+        var date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
+        var request = new GetAvailableSlotsRequest { ServiceId = Guid.NewGuid(), Date = date };
+
+        // Khách mới: Đặt ca hóa chất mới tốn tổng cộng 3 blocks (1 block vào thuốc, 1 block chờ, 1 block sấy va pufferzeit)
+        _repoMock.Setup(r => r.GetServiceTimeConfigAsync(request.ServiceId))
+            .ReturnsAsync(Result<ServiceTimeConfig>.Success(new ServiceTimeConfig(30, 30, 30, 15, 1, false)));
+
+        // Giả lập 1 ca hóa chất bắt đầu từ 09:00 (Ô 0)
+        var existingAppointments = new List<AppointmentTimeData>
+        {
+            new AppointmentTimeData(
+                StartTime: date.ToDateTime(new TimeOnly(9, 0)), // 09:00 (Vào thuốc ca cũ)
+                ServiceEnd: date.ToDateTime(new TimeOnly(10, 0)), // 10:00 (Xong pha đầu, chiếm ô 0 và ô 1)
+                WaitingEnd: date.ToDateTime(new TimeOnly(11, 0)), // 11:00 (Pha giữa ngồi chờ ngấm thuốc, ô 2 và ô 3)
+                EndTime: date.ToDateTime(new TimeOnly(11, 30)), // 11:30 (Pha cuối gội sấy)
+                IsChemical: true
+            )
+        };
+        _repoMock.Setup(r => r.GetExistingAppointmentsAsync(date))
+            .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(existingAppointments));
+
+        // --- ACT (Thực thi) ---
+        var result = await _hairBookingService.GetAvailableSlotsAsync(request);
+
+        // --- ASSERT (Xác thực logic) ---
+        result.IsSuccess.Should().BeTrue();
+        result.Value.AvailableSlots.Should().HaveCount(10);
+
+        // Cấm hoàn toàn dải từ 09:00 đến 11:00 vì thợ bị dính nghẽn cổ chai pha gội sấy lúc 11:00
+        result.Value.AvailableSlots.Should().NotContain(new[] { "09:00", "09:30", "10:00", "10:30", "11:00" });
+
+        // Hệ thống mở cửa an toàn từ 11:30 trở đi khi ca cũ đã cắp cặp đi về
+        result.Value.AvailableSlots.Should().Contain(new[] { "11:30", "12:30", "13:00" });
+
+        // Ca mới tốn 4 blocks (2 tiếng). Ô cuối cùng hợp lệ để bắt đầu là 17:00 (làm đến 19:00 về)
+        result.Value.AvailableSlots.Should().Contain("17:00");
+        result.Value.AvailableSlots.Should().NotContain("17:30");
+    }
+
+    [Fact]
+    public async Task GetAvailableSlots_WhenMaxParallelSlotsIsTwo_TwoHeavyChemicalServicesShouldInterleavePerfectly()
+    {
+        // --- ARRANGE ---
+        var date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
+        var request = new GetAvailableSlotsRequest { ServiceId = Guid.NewGuid(), Date = date };
+
+        // Khách mới: Đặt ca hóa chất lớn (Pha đầu 2 blocks = 60p | Pha giữa 2 blocks = 60p | Pha cuối 2 blocks = 60p)
+        _repoMock.Setup(r => r.GetServiceTimeConfigAsync(request.ServiceId))
+            .ReturnsAsync(Result<ServiceTimeConfig>.Success(new ServiceTimeConfig(60,60,60,15,2,true)));
+
+        // Giả lập lịch cũ: ĐÃ CÓ 1 ca hóa chất lớn y chang nằm chễm chệ lúc 09:00
+        var existingAppointments = new List<AppointmentTimeData>
+        {
+            new AppointmentTimeData(
+                StartTime: date.ToDateTime(new TimeOnly(9, 0)), // 09:00 (Bắt đầu ca cũ - bôi thuốc chiếm ô 0, 1)
+                ServiceEnd: date.ToDateTime(new TimeOnly(10, 0)), // 10:00 (Ca cũ chuyển sang u thuốc, ô 2, 3 thợ rảnh hóa chất)
+                WaitingEnd: date.ToDateTime(new TimeOnly(11, 0)), // 11:00 (Ca cũ u xong, quay lại gội sấy chiếm ô 4, 5)
+                EndTime: date.ToDateTime(new TimeOnly(12, 0)), // 12:00 (Ca cũ hoàn thành đi về)
+                IsChemical: true
+            )
+        };
+
+        _repoMock.Setup(r => r.GetExistingAppointmentsAsync(date))
+            .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(existingAppointments));
+
+        // --- ACT ---
+        var result = await _hairBookingService.GetAvailableSlotsAsync(request);
+
+        // --- ASSERT ---
+        result.IsSuccess.Should().BeTrue();
+
+        result.Value.AvailableSlots.Should().HaveCount(11);
+        // 1. Khách mới TUYỆT ĐỐI KHÔNG ĐƯỢC đặt trùng lúc 09:00 hay 09:30 (vì đè pha đầu hóa chất ca cũ)
+        result.Value.AvailableSlots.Should().NotContain(new[] { "09:00", "09:30" });
+
+        // 2. Chân lý đan xen: Slot 10:00 BẮT BUỘC PHẢI MỞ! 
+        // Vì lúc 10:00 ca cũ đi ủ thuốc rồi (chemicalTimeLine[2] = 0), thợ rảnh tay bôi thuốc ca mới.
+        // Và khi ca mới gội sấy lúc 12:00 (ô 6, 7), ca cũ đã về nên tiệm thừa sức gánh!
+        result.Value.AvailableSlots.Should().Contain("10:00");
+    }
+    
+    [Fact]
+    public async Task GetAvailableSlots_WhenShopIsEmpty_AndServiceIsSuperHeavy_ShouldOnlyReturnGoldenHourSlots()
+    {
+        // --- ARRANGE (Chuẩn bị bối cảnh) ---
+        var date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
+        var request = new GetAvailableSlotsRequest { ServiceId = Guid.NewGuid(), Date = date };
+    
+        // Cấu hình khách mới: Combo VIP ngốn 4 tiếng thô = 8 blocks tổng
+        // Ví dụ: 2 tiếng pha đầu (4 blocks), 1 tiếng pha giữa (2 blocks), 1 tiếng pha cuối (2 blocks)
+        _repoMock.Setup(r => r.GetServiceTimeConfigAsync(request.ServiceId))
+            .ReturnsAsync(Result<ServiceTimeConfig>.Success(new ServiceTimeConfig(120,60,60,0,2,true)));
+    
+        // Tiệm trống hoàn toàn, không có ai đặt lịch trước
+        _repoMock.Setup(r => r.GetExistingAppointmentsAsync(date))
+            .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(new List<AppointmentTimeData>()));
+    
+        // --- ACT (Thực thi) ---
+        var result = await _hairBookingService.GetAvailableSlotsAsync(request);
+    
+        // --- ASSERT (Xác thực logic) ---
+        result.IsSuccess.Should().BeTrue();
+
+        // 1. Hệ thống bắt buộc phải siết chặt, chỉ trả ra đúng duy nhất 2 slots
+        result.Value.AvailableSlots.Should().HaveCount(2);
+
+        // 2. Hai slots đó bắt buộc phải là Khung Giờ Vàng quy định trong code (ô 0 và ô 9)
+        result.Value.AvailableSlots.Should().Contain(new[] { "09:00", "13:30" });
+
+        // 3. Đập tan hoàn toàn các slot lửng lơ ở giữa để bảo vệ dòng thời gian
+        result.Value.AvailableSlots.Should().NotContain(new[] { "09:30", "10:00", "11:00", "14:00", "15:00" });
+    }
+}

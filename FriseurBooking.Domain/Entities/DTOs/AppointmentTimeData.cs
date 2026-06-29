@@ -1,6 +1,6 @@
 namespace FriseurBooking.Domain.Entities.DTOs;
 
-public abstract record AppointmentTimeData(
+public record AppointmentTimeData(
     DateTime StartTime,
     DateTime ServiceEnd,
     DateTime WaitingEnd,

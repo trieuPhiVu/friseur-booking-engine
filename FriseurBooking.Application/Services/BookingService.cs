@@ -8,7 +8,6 @@ namespace FriseurBooking.Application.Services;
 
 public class BookingService(IHairServiceRepository hairServiceRepository) : IBookingService
 {
-    private readonly IHairServiceRepository _hairServiceRepository = hairServiceRepository;
     private const int TotalBlocksInDay = 20;
 
     public async Task<Result<AvailableSlotsResponse>> GetAvailableSlotsAsync(GetAvailableSlotsRequest request)
@@ -16,9 +15,9 @@ public class BookingService(IHairServiceRepository hairServiceRepository) : IBoo
         // ==========================================
         // 1. KHỞI TẠO VÀ CẤU HÌNH DỮ LIỆU KHÁCH HÀNG MỚI
         // ==========================================
-
+        
         // Lấy cấu hình thời gian (phút) của dịch vụ được yêu cầu
-        var serviceTimeConfigResult = await _hairServiceRepository.GetServiceTimeConfigAsync(request.ServiceId);
+        var serviceTimeConfigResult = await hairServiceRepository.GetServiceTimeConfigAsync(request.ServiceId);
         if (serviceTimeConfigResult.IsFailure)
         {
             return Result<AvailableSlotsResponse>.Failure(serviceTimeConfigResult.ErrorInfo);
@@ -37,7 +36,7 @@ public class BookingService(IHairServiceRepository hairServiceRepository) : IBoo
         // 2. TÍNH TOÁN VÀ PHÂN BỔ TẢI CỦA CÁC LỊCH HẸN HIỆN TẠI (LỊCH CŨ)
         // ==========================================
 
-        var existingAppointmentsResult = await _hairServiceRepository.GetExistingAppointmentsAsync(request.Date);
+        var existingAppointmentsResult = await hairServiceRepository.GetExistingAppointmentsAsync(request.Date);
         if (existingAppointmentsResult.IsFailure)
         {
             return Result<AvailableSlotsResponse>.Failure(existingAppointmentsResult.ErrorInfo);
