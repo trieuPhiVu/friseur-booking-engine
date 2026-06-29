@@ -1,3 +1,6 @@
+using FluentValidation;
+using FluentValidation.AspNetCore;
+using FriseurBooking.Application.Features.Booking.Queries;
 using FriseurBooking.Application.Interfaces;
 using FriseurBooking.Application.Services;
 using FriseurBooking.Domain.Interfaces;
@@ -21,6 +24,8 @@ builder.Services.AddScoped<IPublicCatalogService, PublicCatalogService>();
 
 // Add Controllers
 builder.Services.AddControllers();
+builder.Services.AddValidatorsFromAssemblyContaining<GetAvailableSlotsRequestValidator>();
+builder.Services.AddFluentValidationAutoValidation();
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
