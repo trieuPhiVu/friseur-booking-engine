@@ -1,6 +1,7 @@
 using System.Data;
 using Dapper;
 using FriseurBooking.Domain.Entities;
+using FriseurBooking.Domain.Entities.DTOs;
 using FriseurBooking.Domain.Errors;
 using FriseurBooking.Domain.Interfaces;
 using FriseurBooking.Domain.Results;
@@ -51,6 +52,66 @@ public class HairServiceRepository : IHairServiceRepository
                 RepoErrors.QueryServicesError.Description + ex.Message,
                 RepoErrors.QueryServicesError
             );
+        }
+    }
+
+    public async Task<Result<ServiceTimeConfig?>> GetServiceTimeConfigAsync(Guid serviceId)
+    {
+        const string sql = @"
+            SELECT 
+                serviceminutes, 
+                waitingminutes, 
+                stylingminutes, 
+                bufferminutes,
+                maxparallelslots
+            FROM services 
+            WHERE id = @ServiceId;";
+        try
+        {
+            using IDbConnection connection = new NpgsqlConnection(_connectionString);
+
+            var serviceTimeConfig =
+                (await connection.QuerySingleOrDefaultAsync<ServiceTimeConfig>(sql, new { ServiceId = serviceId }));
+            
+            return Result<ServiceTimeConfig?>.Success(serviceTimeConfig);
+        }
+        catch (Exception ex)
+        {
+            return Result<ServiceTimeConfig?>.Failure(
+                $"{RepoErrors.ServiceTimeConfigFetchFailed.Description} | Details: {ex.Message}",
+                RepoErrors.ServiceTimeConfigFetchFailed);
+        }
+    }
+
+    public async Task<Result<IReadOnlyList<AppointmentTimeData>>> GetExistingAppointmentsAsync(DateOnly date)
+    {
+        // Tối ưu Index Scan: Chuyển DateOnly thành khoảng Start/End của ngày để tận dụng Index TIMESTAMPTZ
+        var startOfDay = date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var endOfDay = date.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
+        const string sql = @"
+                            SELECT 
+                                starttime, 
+                                serviceend, 
+                                waitingend, 
+                                endtime
+                            FROM appointments 
+                            WHERE starttime >= @StartOfDay 
+                              AND starttime <= @EndOfDay 
+                              AND status = 'Confirmed';";
+        try
+        {
+            using IDbConnection connection = new NpgsqlConnection(_connectionString);
+            var result =
+                await connection.QueryAsync<AppointmentTimeData>(sql,
+                    new { StartOfDay = startOfDay, EndOfDay = endOfDay });
+
+            return Result<IReadOnlyList<AppointmentTimeData>>.Success(result.ToList().AsReadOnly());
+        }
+        catch (Exception ex)
+        {
+            return Result<IReadOnlyList<AppointmentTimeData>>.Failure(
+                $"{RepoErrors.ExistingAppointmentsFetchFailed.Description} | Details: {ex.Message}",
+                RepoErrors.ExistingAppointmentsFetchFailed);
         }
     }
 }

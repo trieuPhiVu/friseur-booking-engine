@@ -28,4 +28,16 @@ public static class HairServiceErrors
 public static class RepoErrors
 {
     public static readonly Error QueryServicesError = new("Repo.ServicesError", $"Lỗi truy vấn danh mục dịch vụ:");
+
+    // Lỗi khi bốc cấu hình thời gian của Dịch vụ
+    public static readonly Error ServiceTimeConfigFetchFailed = new(
+        "Repo.Service.TimeConfigFetchFailed", 
+        "Fehler beim Laden der Service-Zeitkonfiguration." // Tiếng Đức cho anh Hưng đọc hoặc "Lỗi khi lấy cấu hình thời gian dịch vụ"
+    );
+
+    // Lỗi khi quét danh sách lịch bận của ngày
+    public static readonly Error ExistingAppointmentsFetchFailed = new(
+        "Repo.Appointment.ExistingFetchFailed", 
+        "Fehler beim Laden der bestehenden Termine für diesen Tag." // "Lỗi khi lấy danh sách lịch hẹn hiện tại trong ngày"
+    );
 }
