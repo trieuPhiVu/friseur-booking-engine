@@ -17,6 +17,7 @@ public class HairService
     public int MaxParallelSlots { get; private set; }
     public string? DisplayPrice { get; private set; }
     public int SortOrder { get; private set; }
+    public bool IsChemical { get; private set; }
 
     // --- CONSTRUCTOR CHÍNH (Được bọc lót bởi Guard Clauses) ---
     private HairService(
@@ -30,7 +31,8 @@ public class HairService
         int bufferMinutes, 
         int maxParallelSlots, 
         string? displayPrice, 
-        int sortOrder)
+        int sortOrder,
+        bool isChemical)
     {
         Id = id;
         CategoryName = categoryName;
@@ -43,6 +45,7 @@ public class HairService
         MaxParallelSlots = maxParallelSlots;
         DisplayPrice = displayPrice;
         SortOrder = sortOrder;
+        IsChemical = isChemical;
     }
 
     // --- FACTORY METHOD: Chốt chặn phòng thủ tối thượng ---
@@ -57,7 +60,8 @@ public class HairService
         int bufferMinutes,
         int maxParallelSlots,
         string? displayPrice,
-        int sortOrder)
+        int sortOrder,
+        bool isChemical)
     {
         // Phòng thủ chuỗi trống
         if (string.IsNullOrWhiteSpace(categoryName))
@@ -93,7 +97,8 @@ public class HairService
             bufferMinutes,
             maxParallelSlots,
             displayPrice?.Trim(),
-            sortOrder
+            sortOrder,
+            isChemical
         );
 
         return Result<HairService>.Success(hairService);

@@ -63,7 +63,8 @@ public class HairServiceRepository : IHairServiceRepository
                 waitingminutes, 
                 stylingminutes, 
                 bufferminutes,
-                maxparallelslots
+                maxparallelslots,
+                ischemical
             FROM services 
             WHERE id = @ServiceId;";
         try
@@ -88,16 +89,19 @@ public class HairServiceRepository : IHairServiceRepository
         // Tối ưu Index Scan: Chuyển DateOnly thành khoảng Start/End của ngày để tận dụng Index TIMESTAMPTZ
         var startOfDay = date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var endOfDay = date.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
+        // REFACTOR: INNER JOIN qua bảng services để bốc trúng cột ischemical của ca cũ đó lên
         const string sql = @"
-                            SELECT 
-                                starttime, 
-                                serviceend, 
-                                waitingend, 
-                                endtime
-                            FROM appointments 
-                            WHERE starttime >= @StartOfDay 
-                              AND starttime <= @EndOfDay 
-                              AND status = 'Confirmed';";
+                        SELECT 
+                            a.starttime AS StartTime, 
+                            a.serviceend AS ServiceEnd, 
+                            a.waitingend AS WaitingEnd, 
+                            a.endtime AS EndTime,
+                            s.ischemical AS IsChemical
+                        FROM appointments a
+                        INNER JOIN services s ON a.serviceid = s.id
+                        WHERE a.starttime >= @StartOfDay 
+                          AND a.starttime <= @EndOfDay 
+                          AND a.status = 'Confirmed';";
         try
         {
             using IDbConnection connection = new NpgsqlConnection(_connectionString);

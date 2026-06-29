@@ -6,5 +6,6 @@ public record ServiceTimeConfig(
     int WaitingMinutes, 
     int StylingMinutes, 
     int BufferMinutes,
-    int MaxParallelSlots
+    int MaxParallelSlots,
+    bool IsChemical
 );

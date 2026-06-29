@@ -2,9 +2,9 @@ using FluentValidation;
 
 namespace FriseurBooking.Application.Features.Booking.Queries;
 
-public class GetAvailableSlotsRequestValidator : AbstractValidator<GetAvailableSlotsRequest>
+public abstract class GetAvailableSlotsRequestValidator : AbstractValidator<GetAvailableSlotsRequest>
 {
-    public GetAvailableSlotsRequestValidator()
+    protected GetAvailableSlotsRequestValidator()
     {
         RuleFor(x => x.ServiceId)
             .NotEmpty().WithMessage("ServiceId ist erforderlich.");

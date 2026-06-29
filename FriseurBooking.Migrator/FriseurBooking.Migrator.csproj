@@ -24,6 +24,10 @@
       <EmbeddedResource Include="Scripts\Scripts0002_Seed_CatalogService_Data.sql">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </EmbeddedResource>
+      <None Remove="Scripts\Scripts0003_Add_IsChemical_To_Hair_Services.sql" />
+      <EmbeddedResource Include="Scripts\Scripts0003_Add_IsChemical_To_Hair_Services.sql">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </EmbeddedResource>
     </ItemGroup>
 
 </Project>

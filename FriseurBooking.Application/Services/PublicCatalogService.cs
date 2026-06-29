@@ -5,18 +5,11 @@ using FriseurBooking.Domain.Results;
 
 namespace FriseurBooking.Application.Services;
 
-public class PublicCatalogService : IPublicCatalogService
+public class PublicCatalogService(IHairServiceRepository hairRepository) : IPublicCatalogService
 {
-    private readonly IHairServiceRepository _hairRepository;
-
-    public PublicCatalogService(IHairServiceRepository hairRepository)
-    {
-        _hairRepository = hairRepository;
-    }
-
     public async Task<Result<IReadOnlyList<PublicServiceDto>>> GetAvailableServicesAsync()
     {
-        var repoResult = await _hairRepository.GetAllAsync();
+        var repoResult = await hairRepository.GetAllAsync();
         if (repoResult.IsFailure)
         {
             return Result<IReadOnlyList<PublicServiceDto>>.Failure(repoResult.ErrorInfo);

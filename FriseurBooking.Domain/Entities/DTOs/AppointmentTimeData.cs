@@ -4,5 +4,6 @@ public abstract record AppointmentTimeData(
     DateTime StartTime,
     DateTime ServiceEnd,
     DateTime WaitingEnd,
-    DateTime EndTime
+    DateTime EndTime,
+    bool IsChemical
 );
