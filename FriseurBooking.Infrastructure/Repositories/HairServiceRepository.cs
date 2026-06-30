@@ -23,7 +23,7 @@ public class HairServiceRepository : IHairServiceRepository
         const string sql = @"
                             SELECT Id, CategoryName, Name, HairLength, 
                                    ServiceMinutes, WaitingMinutes, StylingMinutes, BufferMinutes, 
-                                   MaxParallelSlots, DisplayPrice, SortOrder 
+                                   MaxParallelSlots, DisplayPrice, SortOrder, IsChemical
                             FROM Services 
                             ORDER BY 
                                 -- 1. Ưu tiên hàng đầu: Sắp xếp theo nhóm danh mục do anh Hưng cấu hình

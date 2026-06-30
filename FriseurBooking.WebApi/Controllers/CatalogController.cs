@@ -5,20 +5,13 @@ using Microsoft.AspNetCore.Mvc;
 namespace FriseurBooking.WebApi.Controllers;
 
 [ApiController]
-[Route("api/v1/[controller]")]
-public class CatalogController : ControllerBase
+[Route("api/v1/public/[controller]")]
+public class CatalogController(IPublicCatalogService catalogService) : ControllerBase
 {
-    private readonly IPublicCatalogService  _catalogService;
-
-    public CatalogController(IPublicCatalogService catalogService)
-    {
-        _catalogService = catalogService;
-    }
-
     [HttpGet]
     public async Task<IActionResult> GetAvailableServices()
     {
-        var result = await _catalogService.GetAvailableServicesAsync();
+        var result = await catalogService.GetAvailableServicesAsync();
         return result.ToActionResult();
     }
 }

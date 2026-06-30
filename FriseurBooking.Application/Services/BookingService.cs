@@ -124,8 +124,11 @@ public class BookingService(IHairServiceRepository hairServiceRepository, IDateT
 
             bool isSlotValid = true;
 
-            // QUY TẮC KHUNG GIỜ VÀNG: Ca siêu lớn (>= 4 tiếng) bắt buộc phải dồn về đầu buổi sáng (ô 0) hoặc đầu buổi chiều (ô 9)
-            if (totalBlocksNeeded >= 8 && i != 0 && i != 9)
+            // Tính toán vị trí block muộn nhất có thể bắt đầu trong ngày
+            int latestValidBlockIdx = TotalBlocksInDay - totalBlocksNeeded;
+            
+            // QUY TẮC KHUNG GIỜ VÀNG: Ca siêu lớn (>= 3,5 tiếng) bắt buộc phải dồn về đầu buổi sáng (ô 0) hoặc đầu buổi chiều (ô 9)
+            if (totalBlocksNeeded >= 7 && i != 0 && i != 9 && i != latestValidBlockIdx)
             {
                 continue;
             }

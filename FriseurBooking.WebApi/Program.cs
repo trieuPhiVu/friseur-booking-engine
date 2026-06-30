@@ -21,11 +21,15 @@ var connectionString = builder.Configuration.GetConnectionString("PostgresConnec
 // DI Repository and Services
 builder.Services.AddScoped<IHairServiceRepository>(provider=> new HairServiceRepository(connectionString));
 builder.Services.AddScoped<IPublicCatalogService, PublicCatalogService>();
+builder.Services.AddScoped<IBookingService, BookingService>();
+
+// Dùng Singleton vì nó không giữ trạng thái, cả hệ thống xài chung cho nhẹ bộ nhớ
+builder.Services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
 
 // Add Controllers
 builder.Services.AddControllers();
 builder.Services.AddValidatorsFromAssemblyContaining<GetAvailableSlotsRequestValidator>();
-builder.Services.AddFluentValidationAutoValidation();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.

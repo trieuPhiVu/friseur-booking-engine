@@ -184,7 +184,7 @@ public class HairBookingServiceTests
 
         // Khách mới: Đặt ca hóa chất lớn (Pha đầu 2 blocks = 60p | Pha giữa 2 blocks = 60p | Pha cuối 2 blocks = 60p)
         _repoMock.Setup(r => r.GetServiceTimeConfigAsync(request.ServiceId))
-            .ReturnsAsync(Result<ServiceTimeConfig>.Success(new ServiceTimeConfig(60, 60, 60, 15, 2, true)));
+            .ReturnsAsync(Result<ServiceTimeConfig>.Success(new ServiceTimeConfig(60, 60, 60, 0, 2, true)));
 
         // Giả lập lịch cũ: ĐÃ CÓ 1 ca hóa chất lớn y chang nằm chễm chệ lúc 09:00
         var existingAppointments = new List<AppointmentTimeData>
@@ -208,7 +208,7 @@ public class HairBookingServiceTests
         // --- ASSERT ---
         result.IsSuccess.Should().BeTrue();
 
-        result.Value.AvailableSlots.Should().HaveCount(11);
+        result.Value.AvailableSlots.Should().HaveCount(12);
         // 1. Khách mới TUYỆT ĐỐI KHÔNG ĐƯỢC đặt trùng lúc 09:00 hay 09:30 (vì đè pha đầu hóa chất ca cũ)
         result.Value.AvailableSlots.Should().NotContain(new[] { "09:00", "09:30" });
 
@@ -241,13 +241,13 @@ public class HairBookingServiceTests
         result.IsSuccess.Should().BeTrue();
 
         // 1. Hệ thống bắt buộc phải siết chặt, chỉ trả ra đúng duy nhất 2 slots
-        result.Value.AvailableSlots.Should().HaveCount(2);
+        result.Value.AvailableSlots.Should().HaveCount(3);
 
         // 2. Hai slots đó bắt buộc phải là Khung Giờ Vàng quy định trong code (ô 0 và ô 9)
-        result.Value.AvailableSlots.Should().Contain(new[] { "09:00", "13:30" });
+        result.Value.AvailableSlots.Should().Contain(new[] { "09:00", "13:30", "15:00" });
 
         // 3. Đập tan hoàn toàn các slot lửng lơ ở giữa để bảo vệ dòng thời gian
-        result.Value.AvailableSlots.Should().NotContain(new[] { "09:30", "10:00", "11:00", "14:00", "15:00" });
+        result.Value.AvailableSlots.Should().NotContain(new[] { "09:30", "10:00", "11:00", "14:00" });
     }
 
     // ==========================================
