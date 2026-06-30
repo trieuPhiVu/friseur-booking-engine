@@ -6,7 +6,7 @@ using FriseurBooking.Domain.Results;
 
 namespace FriseurBooking.Application.Services;
 
-public class BookingService(IHairServiceRepository hairServiceRepository) : IBookingService
+public class BookingService(IHairServiceRepository hairServiceRepository, IDateTimeProvider dateTimeProvider) : IBookingService
 {
     private const int TotalBlocksInDay = 20;
 
@@ -93,15 +93,31 @@ public class BookingService(IHairServiceRepository hairServiceRepository) : IBoo
         var resultSlots = new List<string>();
         int totalBlocksNeeded = newServiceSegment.TotalBlocks;
 
+        // Bốc giờ thời gian thực tại Đức ra để đối chiếu
+        DateTime berlinNow = dateTimeProvider.GetBerlinNow();
+        DateOnly berlinToday = DateOnly.FromDateTime(berlinNow);
+        
+        int cutoffBlockIdx = -1;
+
+        // Kiểm tra nếu khách đặt lịch cho chính ngày hôm nay
+        if (request.Date == berlinToday)
+        {
+            TimeOnly timeNow = TimeOnly.FromDateTime(berlinNow);
+            TimeOnly earliestAllowableTime = timeNow.AddMinutes(45); // 45p Lead Time
+            cutoffBlockIdx = AppointmentTimeSegment.ConvertTimeToBlockIndex(earliestAllowableTime);
+        }
         // Tính toán khoảng cách ngày nhằm phục vụ quy tắc giữ chỗ phòng thủ cho các ca lớn từ xa
-        TimeZoneInfo berlinTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
-        DateTime berlinToday = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, berlinTimeZone).Date;
-        DateTime bookingDate = request.Date.ToDateTime(TimeOnly.MinValue);
-        int daysUntilBooking = (bookingDate - berlinToday).Days;
+        int daysUntilBooking = request.Date.DayNumber - berlinToday.DayNumber;
 
         // Mô phỏng thử nghiệm đặt lịch tại từng chỉ mục thời gian (i) trong ngày
         for (int i = 0; i < TotalBlocksInDay; i++)
         {
+            // Nếu ô đang xét nằm trong quá khứ thì bỏ qua
+            if (i <= cutoffBlockIdx)
+            {
+                continue;
+            }
+            
             // QUY TẮC GIỜ ĐÓNG CỬA: Nếu thời gian hoàn thành vượt quá thời gian hoạt động của tiệm thì dừng quét
             if (i + totalBlocksNeeded > TotalBlocksInDay)
                 break;

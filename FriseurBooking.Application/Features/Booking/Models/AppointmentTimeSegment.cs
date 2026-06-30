@@ -40,6 +40,10 @@ public class AppointmentTimeSegment
         int minute = dateTime.Minute;
         return ((hour - OpenHour) * 60 + minute) / 30;
     }
+    public static int ConvertTimeToBlockIndex(TimeOnly timeOnly)
+    {
+        return ((timeOnly.Hour - OpenHour) * 60 + timeOnly.Minute) / 30;
+    }
     public static string ConvertBlockIndexToTimeString(int blockIndex)
     {
         int totalMinutes = blockIndex * 30;
