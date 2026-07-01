@@ -1,5 +1,6 @@
 using FluentValidation;
 using FluentValidation.AspNetCore;
+using FriseurBooking.Application.Common.Interfaces;
 using FriseurBooking.Application.Features.Booking.Queries;
 using FriseurBooking.Application.Interfaces;
 using FriseurBooking.Application.Services;
@@ -15,11 +16,11 @@ builder.Services.AddSwaggerGen();
 // Ép mọi URL Route trong hệ thống phải tự động viết thường (lowercase)
 builder.Services.Configure<RouteOptions>(options => options.LowercaseUrls = true);
 
-// Get ConnectionString from appsettings.json
-var connectionString = builder.Configuration.GetConnectionString("PostgresConnection")
-                       ?? throw new InvalidOperationException("Chưa cấu hình PostgresConnection trong appsettings.json");
+// Cắm giắc IDbConnectionFactory vào hệ thống ở chế độ Singleton
+builder.Services.AddSingleton<IDbConnectionFactory, DbConnectionFactory>();
+
 // DI Repository and Services
-builder.Services.AddScoped<IHairServiceRepository>(provider=> new HairServiceRepository(connectionString));
+builder.Services.AddScoped<IHairServiceRepository, HairServiceRepository>();
 builder.Services.AddScoped<IPublicCatalogService, PublicCatalogService>();
 builder.Services.AddScoped<IBookingService, BookingService>();
 

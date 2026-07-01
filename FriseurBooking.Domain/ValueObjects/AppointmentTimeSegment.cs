@@ -1,4 +1,4 @@
-namespace FriseurBooking.Application.Features.Booking.Models;
+namespace FriseurBooking.Domain.ValueObjects;
 
 public class AppointmentTimeSegment
 {

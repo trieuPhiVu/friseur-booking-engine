@@ -1,4 +1,4 @@
-using FriseurBooking.Application.Features.Booking.Models;
+using FriseurBooking.Domain.ValueObjects;
 using FriseurBooking.Application.Features.Booking.Queries;
 using FriseurBooking.Application.Interfaces;
 using FriseurBooking.Domain.Interfaces;

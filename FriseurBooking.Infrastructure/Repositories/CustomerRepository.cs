@@ -1,0 +1,34 @@
+using System.Data;
+using Dapper;
+using FriseurBooking.Application.Common.Interfaces;
+using FriseurBooking.Domain.Entities;
+using FriseurBooking.Domain.Errors;
+using FriseurBooking.Domain.Interfaces;
+using FriseurBooking.Domain.Results;
+
+namespace FriseurBooking.Infrastructure.Repositories;
+
+public class CustomerRepository(IDbConnectionFactory connectionFactory) : ICustomerRepository
+{
+    public async Task<Result<Guid>> UpsertCustomerAsync(Customer customer, IDbTransaction transaction)
+    {
+        const string sql = @"INSERT INTO Customers (id, fullname, phone, email, noshowcount, createdat)
+                             VALUES (@id, @fullname, @phone, @email, @noshowcount, @createdat)
+                             ON CONFLICT (phone)
+                             DO UPDATE SET
+                                fullname = EXCLUDED.fullname,                                
+                                email = COALESCE(EXCLUDED.email, customers.email)
+                             RETURNING id;";
+        try
+        {
+            var customerId = await transaction.Connection.ExecuteScalarAsync<Guid>(sql, customer, transaction);
+            return Result<Guid>.Success(customerId);
+        }
+        catch (Exception ex)
+        {
+            return Result<Guid>.Failure(
+                $"{RepoErrors.CustomerUpsertFailed.Description} | Details: {ex.Message}",
+                RepoErrors.CustomerUpsertFailed);
+        }
+    }
+}

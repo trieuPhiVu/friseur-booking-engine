@@ -1,5 +1,6 @@
 using System.Data;
 using Dapper;
+using FriseurBooking.Application.Common.Interfaces;
 using FriseurBooking.Domain.Entities;
 using FriseurBooking.Domain.Entities.DTOs;
 using FriseurBooking.Domain.Errors;
@@ -9,15 +10,8 @@ using Npgsql;
 
 namespace FriseurBooking.Infrastructure.Repositories;
 
-public class HairServiceRepository : IHairServiceRepository
+public class HairServiceRepository(IDbConnectionFactory connectionFactory) : IHairServiceRepository
 {
-    private readonly string _connectionString;
-
-    public HairServiceRepository(string connectionString)
-    {
-        _connectionString = connectionString;
-    }
-
     public async Task<Result<IReadOnlyList<HairService>>> GetAllAsync()
     {
         const string sql = @"
@@ -40,7 +34,7 @@ public class HairServiceRepository : IHairServiceRepository
                                 END ASC;";
         try
         {
-            using IDbConnection connection = new NpgsqlConnection(_connectionString);
+            using var connection = await connectionFactory.CreateConnectionAsync();
 
             var hairService = (await connection.QueryAsync<HairService>(sql)).ToList();
 
@@ -69,7 +63,7 @@ public class HairServiceRepository : IHairServiceRepository
             WHERE id = @ServiceId;";
         try
         {
-            using IDbConnection connection = new NpgsqlConnection(_connectionString);
+            using var connection = await connectionFactory.CreateConnectionAsync();
 
             var serviceTimeConfig =
                 (await connection.QuerySingleOrDefaultAsync<ServiceTimeConfig>(sql, new { ServiceId = serviceId }));
@@ -104,7 +98,7 @@ public class HairServiceRepository : IHairServiceRepository
                           AND a.status = 'Confirmed';";
         try
         {
-            using IDbConnection connection = new NpgsqlConnection(_connectionString);
+            using var connection = await connectionFactory.CreateConnectionAsync();
             var result =
                 await connection.QueryAsync<AppointmentTimeData>(sql,
                     new { StartOfDay = startOfDay, EndOfDay = endOfDay });

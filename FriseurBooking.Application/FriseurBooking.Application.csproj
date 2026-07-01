@@ -12,6 +12,7 @@
 
     <ItemGroup>
       <Folder Include="Features\" />
+      <Folder Include="Features\Booking\Models\" />
     </ItemGroup>
 
     <ItemGroup>

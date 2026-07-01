@@ -40,4 +40,46 @@ public static class RepoErrors
         "Repo.Appointment.ExistingFetchFailed", 
         "Fehler beim Laden der bestehenden Termine für diesen Tag." // "Lỗi khi lấy danh sách lịch hẹn hiện tại trong ngày"
     );
+
+    public static readonly Error CustomerUpsertFailed = new(
+        "Repo.Customer.UpsertFailed",
+        "Fehler beim Upsert der bestehenden Customer Info.");
+}
+
+public static class CustomerErrors
+{
+    // --- (FACTORY VALIDATION ERRORS) ---
+    public static readonly Error InvalidName = new(
+        "Customer.InvalidName",
+        "Der Name darf nicht leer sein oder nur aus Leerzeichen bestehen." // Tên không được để trống hoặc chỉ chứa khoảng trắng
+    );
+
+    public static readonly Error NameTooShort = new(
+        "Customer.NameTooShort",
+        "Der Name ist zu kurz. Er muss mindestens 2 Zeichen lang sein." // Tên quá ngắn, phải từ 2 ký tự trở lên
+    );
+
+    public static readonly Error InvalidPhone = new(
+        "Customer.InvalidPhone",
+        "Die Telefonnummer ist ungültig oder fehlt." // Số điện thoại không hợp lệ hoặc bị thiếu
+    );
+
+    public static readonly Error InvalidEmail = new(
+        "Customer.InvalidEmail",
+        "Die E-Mail-Adresse hat ein ungültiges Format." // Định dạng địa chỉ Email không hợp lệ
+    );
+    
+    public static readonly Error InvalidNoShowCount = new(
+        "Customer.InvalidNoShowCount",
+        "Die Anzahl der nicht wahrgenommenen Termine (No-Show) darf nicht negativ sein." // Số lần No-Show không được là số âm
+    );
+
+
+    // --- (BUSINESS LOGIC ERRORS) ---
+
+    // Lỗi chí mạng khi khách bùng lịch quá 3 lần dính Blacklist, API 3 sẽ gọi con lỗi này để chặn đứng đặt lịch
+    public static readonly Error AccountBlacklisted = new(
+        "Customer.AccountBlacklisted",
+        "Buchung abgelehnt. Dieses Konto wurde aufgrund zu vieler verpasster Termine gesperrt." // Đặt lịch bị từ chối. Tài khoản này đã bị khóa do bỏ hẹn quá nhiều lần.
+    );
 }
