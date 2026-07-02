@@ -49,7 +49,7 @@ public class HairServiceRepository(IDbConnectionFactory connectionFactory) : IHa
         }
     }
 
-    public async Task<Result<ServiceTimeConfig?>> GetServiceTimeConfigAsync(Guid serviceId)
+    public async Task<Result<ServiceTimeConfig?>> GetServiceTimeConfigAsync(Guid serviceId, CancellationToken cancellationToken = default)
     {
         const string sql = @"
             SELECT 
@@ -58,12 +58,13 @@ public class HairServiceRepository(IDbConnectionFactory connectionFactory) : IHa
                 stylingminutes, 
                 bufferminutes,
                 maxparallelslots,
-                ischemical
+                ischemical,
+                displayprice,
             FROM services 
             WHERE id = @ServiceId;";
         try
         {
-            using var connection = await connectionFactory.CreateConnectionAsync();
+            using var connection = await connectionFactory.CreateConnectionAsync(cancellationToken);
 
             var serviceTimeConfig =
                 (await connection.QuerySingleOrDefaultAsync<ServiceTimeConfig>(sql, new { ServiceId = serviceId }));
@@ -75,41 +76,6 @@ public class HairServiceRepository(IDbConnectionFactory connectionFactory) : IHa
             return Result<ServiceTimeConfig?>.Failure(
                 $"{RepoErrors.ServiceTimeConfigFetchFailed.Description} | Details: {ex.Message}",
                 RepoErrors.ServiceTimeConfigFetchFailed);
-        }
-    }
-
-    public async Task<Result<IReadOnlyList<AppointmentTimeData>>> GetExistingAppointmentsAsync(DateOnly date)
-    {
-        // Tối ưu Index Scan: Chuyển DateOnly thành khoảng Start/End của ngày để tận dụng Index TIMESTAMPTZ
-        var startOfDay = date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var endOfDay = date.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
-        // REFACTOR: INNER JOIN qua bảng services để bốc trúng cột ischemical của ca cũ đó lên
-        const string sql = @"
-                        SELECT 
-                            a.starttime AS StartTime, 
-                            a.serviceend AS ServiceEnd, 
-                            a.waitingend AS WaitingEnd, 
-                            a.endtime AS EndTime,
-                            s.ischemical AS IsChemical
-                        FROM appointments a
-                        INNER JOIN services s ON a.serviceid = s.id
-                        WHERE a.starttime >= @StartOfDay 
-                          AND a.starttime <= @EndOfDay 
-                          AND a.status = 'Confirmed';";
-        try
-        {
-            using var connection = await connectionFactory.CreateConnectionAsync();
-            var result =
-                await connection.QueryAsync<AppointmentTimeData>(sql,
-                    new { StartOfDay = startOfDay, EndOfDay = endOfDay });
-
-            return Result<IReadOnlyList<AppointmentTimeData>>.Success(result.ToList().AsReadOnly());
-        }
-        catch (Exception ex)
-        {
-            return Result<IReadOnlyList<AppointmentTimeData>>.Failure(
-                $"{RepoErrors.ExistingAppointmentsFetchFailed.Description} | Details: {ex.Message}",
-                RepoErrors.ExistingAppointmentsFetchFailed);
         }
     }
 }

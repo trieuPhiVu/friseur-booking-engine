@@ -21,6 +21,8 @@ builder.Services.AddSingleton<IDbConnectionFactory, DbConnectionFactory>();
 
 // DI Repository and Services
 builder.Services.AddScoped<IHairServiceRepository, HairServiceRepository>();
+builder.Services.AddScoped<IAppointmentRepository, AppointmentRepository>();
+builder.Services.AddScoped<ICustomerRepository, CustomerRepository>();
 builder.Services.AddScoped<IPublicCatalogService, PublicCatalogService>();
 builder.Services.AddScoped<IBookingService, BookingService>();
 
@@ -30,7 +32,7 @@ builder.Services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
 // Add Controllers
 builder.Services.AddControllers();
 builder.Services.AddValidatorsFromAssemblyContaining<GetAvailableSlotsRequestValidator>();
-
+builder.Services.AddValidatorsFromAssemblyContaining<CreateBookingRequestValidator>();
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.

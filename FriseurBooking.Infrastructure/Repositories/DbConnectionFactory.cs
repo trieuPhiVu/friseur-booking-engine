@@ -1,4 +1,5 @@
 using System.Data;
+using System.Data.Common;
 using FriseurBooking.Application.Common.Interfaces;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
@@ -12,10 +13,10 @@ public class DbConnectionFactory(IConfiguration configuration) : IDbConnectionFa
                                                     nameof(configuration),
                                                     "Chưa cấu hình chuỗi PostgresConnection trong appsettings.json");
 
-    public async Task<IDbConnection> CreateConnectionAsync()
+    public async Task<DbConnection> CreateConnectionAsync(CancellationToken cancellationToken = default)
     {
         var connection = new NpgsqlConnection(_connectionString);
-        await connection.OpenAsync();
+        await connection.OpenAsync(cancellationToken);
         return connection;
     }
 }

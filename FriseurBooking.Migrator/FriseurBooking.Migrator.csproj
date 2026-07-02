@@ -28,6 +28,10 @@
       <EmbeddedResource Include="Scripts\Scripts0003_Add_IsChemical_To_Hair_Services.sql">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </EmbeddedResource>
+      <None Remove="Scripts\Scripts0004_Add_Vitueller_Mitarbeiter_To_Staff_Table.sql" />
+      <EmbeddedResource Include="Scripts\Scripts0004_Add_Vitueller_Mitarbeiter_To_Staff_Table.sql">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </EmbeddedResource>
     </ItemGroup>
 
 </Project>

@@ -6,5 +6,5 @@ using FriseurBooking.Domain.Results;
 
 public interface ICustomerRepository
 {
-    Task<Result<Guid>> UpsertCustomerAsync(Customer customer, IDbTransaction transaction);
+    Task<Result<Guid>> UpsertCustomerAsync(Customer customer, IDbTransaction transaction, CancellationToken cancellationToken = default);
 }

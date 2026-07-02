@@ -7,5 +7,6 @@ public record ServiceTimeConfig(
     int StylingMinutes, 
     int BufferMinutes,
     int MaxParallelSlots,
-    bool IsChemical
+    bool IsChemical,
+    string DisplayPrice
 );

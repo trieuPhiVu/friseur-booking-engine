@@ -3,7 +3,12 @@ namespace FriseurBooking.Domain.Errors;
 public record Error(string Code, string Description)
 {
     public static readonly Error None = new(string.Empty, string.Empty);
+    public static readonly Error ValidationError = new(
+        "Validation.InvalidInput",
+        "Die eingegebenen Daten sind ungültig." // Tiếng Đức: Dữ liệu nhập vào không hợp lệ.
+    );
 }
+
 public static class HairServiceErrors
 {
     public static readonly Error InvalidCategory = new(
@@ -31,19 +36,24 @@ public static class RepoErrors
 
     // Lỗi khi bốc cấu hình thời gian của Dịch vụ
     public static readonly Error ServiceTimeConfigFetchFailed = new(
-        "Repo.Service.TimeConfigFetchFailed", 
+        "Repo.Service.TimeConfigFetchFailed",
         "Fehler beim Laden der Service-Zeitkonfiguration." // Tiếng Đức cho anh Hưng đọc hoặc "Lỗi khi lấy cấu hình thời gian dịch vụ"
     );
 
     // Lỗi khi quét danh sách lịch bận của ngày
     public static readonly Error ExistingAppointmentsFetchFailed = new(
-        "Repo.Appointment.ExistingFetchFailed", 
+        "Repo.Appointment.ExistingFetchFailed",
         "Fehler beim Laden der bestehenden Termine für diesen Tag." // "Lỗi khi lấy danh sách lịch hẹn hiện tại trong ngày"
     );
 
     public static readonly Error CustomerUpsertFailed = new(
         "Repo.Customer.UpsertFailed",
         "Fehler beim Upsert der bestehenden Customer Info.");
+    
+    public static readonly Error AppointmentInsertFailed = new(
+        "Repo.Appointment.InsertFailed",
+        "Ein unerwarteter Fehler ist beim Speichern des Termins aufgetreten." // Đã xảy ra lỗi không mong muốn khi lưu lịch hẹn.
+    );
 }
 
 public static class CustomerErrors
@@ -68,7 +78,7 @@ public static class CustomerErrors
         "Customer.InvalidEmail",
         "Die E-Mail-Adresse hat ein ungültiges Format." // Định dạng địa chỉ Email không hợp lệ
     );
-    
+
     public static readonly Error InvalidNoShowCount = new(
         "Customer.InvalidNoShowCount",
         "Die Anzahl der nicht wahrgenommenen Termine (No-Show) darf nicht negativ sein." // Số lần No-Show không được là số âm
@@ -81,5 +91,77 @@ public static class CustomerErrors
     public static readonly Error AccountBlacklisted = new(
         "Customer.AccountBlacklisted",
         "Buchung abgelehnt. Dieses Konto wurde aufgrund zu vieler verpasster Termine gesperrt." // Đặt lịch bị từ chối. Tài khoản này đã bị khóa do bỏ hẹn quá nhiều lần.
+    );
+}
+
+public static class AppointmentErrors
+{
+    // --- (FACTORY & VALIDATION ERRORS) ---
+    public static readonly Error InvalidServiceId = new(
+        "Appointment.InvalidServiceId",
+        "Die Service-ID ist ungültig oder fehlt." // ID dịch vụ không hợp lệ hoặc bị thiếu
+    );
+
+    public static readonly Error InvalidStartTime = new(
+        "Appointment.InvalidStartTime",
+        "Die Startzeit darf nicht in der Vergangenheit liegen." // Thời gian bắt đầu không được nằm trong quá khứ
+    );
+
+    public static readonly Error LeadTimeNotMet = new(
+        "Appointment.LeadTimeNotMet",
+        "Termine müssen mindestens 45 Minuten im Voraus gebucht werden." // Lịch hẹn phải được đặt trước ít nhất 45 phút (Lead Time nước Đức)
+    );
+
+    public static readonly Error InvalidTimeline = new(
+        "Appointment.InvalidTimeline",
+        "Die Zeitabschnitte des Termins sind ungültig. Die Reihenfolge der Phasen stimmt nicht." // Các giai đoạn thời gian không hợp lệ. Thứ tự các pha bị sai.
+    );
+    // --- (BUSINESS LOGIC ERRORS) ---
+
+    // 422 Unprocessable: Slot giờ vừa bị người khác giật mất ở Bước 5
+    public static readonly Error TimeSlotOccupied = new(
+        "Appointment.TimeSlotOccupied",
+        "Dieser Termin ist leider bereits vergeben." // Lịch hẹn này rất tiếc đã có người đặt mất rồi.
+    );
+
+    // 422 Unprocessable / Concurrency: Nghẽn mạch tranh chấp giây cuối (Npgsql 40001) tại Block Catch
+    public static readonly Error ConcurrentCollision = new(
+        "Appointment.ConcurrentCollision",
+        "Ein temporärer Konflikt ist aufgetreten. Bitte versuchen Sie es noch einmal." // Có lỗi xung đột tạm thời xảy ra. Vui lòng thử lại!
+    );
+
+    // Bổ sung: Lỗi khi cố chuyển trạng thái bậy bạ (ví dụ lịch đã Done rồi mà còn đòi hủy)
+    public static readonly Error InvalidStatusTransition = new(
+        "Appointment.InvalidStatusTransition",
+        "Der Status dieses Termins kann nicht geändert werden." // Không thể thay đổi trạng thái của lịch hẹn này.
+    );
+
+    // Bổ sung: Lỗi khi cố hủy một lịch hẹn đã hoàn thành hoặc đã bị hủy trước đó
+    public static readonly Error CannotCancelFinishedAppointment = new(
+        "Appointment.CannotCancelFinishedAppointment",
+        "Ein bereits abgeschlossener oder stornierter Termin kann nicht mehr geändert werden." // Lịch hẹn đã hoàn thành hoặc đã hủy thì không thể thay đổi nữa.
+    );
+
+    // 500 Internal Server Error: Sập mạng DB hoặc chèn lịch thất bại ở Bước 7
+    public static readonly Error InsertFailed = new(
+        "Repo.Appointment.InsertFailed",
+        "Ein unerwarteter Fehler ist aufgetreten." // Đã xảy ra lỗi không mong muốn hệ thống.
+    );
+}
+
+public static class StaffErrors
+{
+    // --- (VALIDATION & BUSINESS ERRORS) ---
+    
+    // Lỗi khi cố tình truyền vào một Guid trống (Guid.Empty) để gán cho thợ thật
+    public static readonly Error InvalidStaffId = new(
+        "Staff.InvalidStaffId",
+        "Die Mitarbeiter-ID ist ungültig oder fehlt." // ID nhân viên không hợp lệ hoặc bị thiếu
+    );
+
+    // Thêm sẵn lỗi phòng thủ nếu thợ đó đã nghỉ việc hoặc không còn hoạt động (IsActive = False)
+    public static readonly Error StaffNotActive = new(
+        "Staff.StaffNotActive",
+        "Dieser Mitarbeiter ist zurzeit nicht aktiv und kann keine Termine khách übernehmen." // Nhân viên này hiện không hoạt động và không thể nhận lịch hẹn.
     );
 }

@@ -10,7 +10,7 @@ namespace FriseurBooking.Infrastructure.Repositories;
 
 public class CustomerRepository(IDbConnectionFactory connectionFactory) : ICustomerRepository
 {
-    public async Task<Result<Guid>> UpsertCustomerAsync(Customer customer, IDbTransaction transaction)
+    public async Task<Result<Guid>> UpsertCustomerAsync(Customer customer, IDbTransaction transaction, CancellationToken cancellationToken)
     {
         const string sql = @"INSERT INTO Customers (id, fullname, phone, email, noshowcount, createdat)
                              VALUES (@id, @fullname, @phone, @email, @noshowcount, @createdat)
