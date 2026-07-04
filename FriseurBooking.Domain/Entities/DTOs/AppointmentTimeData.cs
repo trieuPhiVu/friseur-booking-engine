@@ -5,5 +5,6 @@ public record AppointmentTimeData(
     DateTime ServiceEnd,
     DateTime WaitingEnd,
     DateTime EndTime,
-    bool IsChemical
+    bool IsChemical,
+    bool IsCutting
 );

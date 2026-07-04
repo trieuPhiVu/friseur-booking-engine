@@ -73,8 +73,8 @@ public class BookingService(
         }
 
         // Gọi Domain dựng mảng RAM cục bộ
-        var (staffTimeLine, chemicalTimeLine) = BookingEngine.BuildTimelines(existingAppointmentsResult.Value);
-        var timelinesCtx = new TimeLinesCtx(staffTimeLine, chemicalTimeLine);
+        var (staffTimeLine, chemicalTimeLine, cuttingTimeLine) = BookingEngine.BuildTimelines(existingAppointmentsResult.Value);
+        var timelinesCtx = new TimeLinesCtx(staffTimeLine, chemicalTimeLine, cuttingTimeLine);
 
         // ==========================================
         // 3. TÍNH TOÁN BỐI CẢNH THỜI GIAN THỰC TẠI ĐỨC
@@ -156,8 +156,8 @@ public class BookingService(
         // ==========================================
         // ⚡ BƯỚC 3: MỞ ĐƯỜNG ỐNG VÀ KÍCH HOẠT TRANSACTION SERIALIZABLE ASYNC
         // ==========================================
-        using var connection = await connectionFactory.CreateConnectionAsync(cancellationToken);
-        using var transaction = await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        await using var connection = await connectionFactory.CreateConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
 
         // ==========================================
         // 🧠 BƯỚC 4: ĐỌC CẤU HÌNH THỜI GIAN TRÊN RAM
@@ -188,8 +188,8 @@ public class BookingService(
         }
 
         // Gọi bộ não Domain dựng Bản đồ tải trên RAM
-        var (staffTimeLine, chemicalTimeLine) = BookingEngine.BuildTimelines(existingAppointmentsResult.Value);
-        var timelinesCtx = new TimeLinesCtx(staffTimeLine, chemicalTimeLine);
+        var (staffTimeLine, chemicalTimeLine, cuttingTimeLine) = BookingEngine.BuildTimelines(existingAppointmentsResult.Value);
+        var timelinesCtx = new TimeLinesCtx(staffTimeLine, chemicalTimeLine, cuttingTimeLine);
 
         // Tính bối cảnh gác cổng thời gian thực nước Đức
         DateTime berlinNow = dateTimeProvider.GetBerlinNow();

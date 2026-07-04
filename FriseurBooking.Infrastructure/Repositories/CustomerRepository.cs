@@ -1,4 +1,5 @@
 using System.Data;
+using System.Data.Common;
 using Dapper;
 using FriseurBooking.Application.Common.Interfaces;
 using FriseurBooking.Domain.Entities;
@@ -10,7 +11,7 @@ namespace FriseurBooking.Infrastructure.Repositories;
 
 public class CustomerRepository(IDbConnectionFactory connectionFactory) : ICustomerRepository
 {
-    public async Task<Result<Guid>> UpsertCustomerAsync(Customer customer, IDbTransaction transaction, CancellationToken cancellationToken)
+    public async Task<Result<Guid>> UpsertCustomerAsync(Customer customer, DbTransaction transaction, CancellationToken cancellationToken)
     {
         const string sql = @"INSERT INTO Customers (id, fullname, phone, email, noshowcount, createdat)
                              VALUES (@id, @fullname, @phone, @email, @noshowcount, @createdat)
@@ -21,7 +22,14 @@ public class CustomerRepository(IDbConnectionFactory connectionFactory) : ICusto
                              RETURNING id;";
         try
         {
-            var customerId = await transaction.Connection.ExecuteScalarAsync<Guid>(sql, customer, transaction);
+            var connection = transaction?.Connection;
+
+            // Nếu nó bị null (hoặc không có transaction), lúc này mới mở kết nối mới bằng Async
+            if (connection is null)
+            {
+                connection = await connectionFactory.CreateConnectionAsync(cancellationToken);
+            }
+            var customerId = await connection.ExecuteScalarAsync<Guid>(sql, customer, transaction);
             return Result<Guid>.Success(customerId);
         }
         catch (Exception ex)

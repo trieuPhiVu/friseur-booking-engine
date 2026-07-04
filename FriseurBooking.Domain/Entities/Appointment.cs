@@ -61,7 +61,9 @@ public class Appointment
 
         // 2. Tự động nặn Token bảo mật (Dùng để gửi link hủy lịch qua WhatsApp/Email sau này)
         string secureToken = Convert.ToBase64String(Guid.NewGuid().ToByteArray())
-            .Replace("/", "").Replace("+", "").Substring(0, 32);
+            .Replace("/", "")
+            .Replace("+", "")
+            .Replace("=", ""); // Chuỗi ra sạch sẽ ~22 ký tự, KHÔNG dùng Substring nữa.
 
         var appointment = new Appointment(
             id: Guid.NewGuid(),

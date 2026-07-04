@@ -32,6 +32,10 @@
       <EmbeddedResource Include="Scripts\Scripts0004_Add_Vitueller_Mitarbeiter_To_Staff_Table.sql">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </EmbeddedResource>
+      <None Remove="Scripts\Script0001_Seed_Services_Data_Final.sql" />
+      <EmbeddedResource Include="Scripts\Script0001_Seed_Services_Data_Final.sql">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </EmbeddedResource>
     </ItemGroup>
 
 </Project>

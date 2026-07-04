@@ -8,5 +8,6 @@ public record ServiceTimeConfig(
     int BufferMinutes,
     int MaxParallelSlots,
     bool IsChemical,
+    bool IsCutting,
     string DisplayPrice
 );
