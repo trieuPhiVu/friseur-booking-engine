@@ -25,7 +25,7 @@ public class HairBookingServiceTests_CreateAppointment
     private readonly Mock<IValidator<GetAvailableSlotsRequest>> _getSlotsValidatorMock;
     private readonly Mock<IValidator<CreateBookingRequest>> _createBookingValidatorMock;
     private readonly Mock<IDateTimeProvider> _dateTimeMock;
-    
+
     private readonly IBookingService _hairBookingService;
 
     public HairBookingServiceTests_CreateAppointment()
@@ -46,7 +46,7 @@ public class HairBookingServiceTests_CreateAppointment
         _createBookingValidatorMock
             .Setup(v => v.ValidateAsync(It.IsAny<CreateBookingRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new FluentValidation.Results.ValidationResult());
-        
+
         _hairBookingService = new BookingService(
             _connectionFactoryMock.Object,
             _hairServiceRepoMock.Object,
@@ -65,8 +65,8 @@ public class HairBookingServiceTests_CreateAppointment
 
         // Setup cho hàm BeginTransactionAsync trả về cái transaction giả
         dbConnectionMock.Protected()
-            .Setup<ValueTask<DbTransaction>>("BeginDbTransactionAsync", 
-                ItExpr.IsAny<IsolationLevel>(), 
+            .Setup<ValueTask<DbTransaction>>("BeginDbTransactionAsync",
+                ItExpr.IsAny<IsolationLevel>(),
                 ItExpr.IsAny<CancellationToken>())
             .ReturnsAsync(dbTransactionMock.Object);
 
@@ -76,7 +76,7 @@ public class HairBookingServiceTests_CreateAppointment
 
         return (dbConnectionMock, dbTransactionMock);
     }
-    
+
     [Fact]
     public async Task CreateBookingAsync_WhenSalonPoolIsEmpty_ShouldAssignVirtualStaffAndReturnSuccessGuid()
     {
@@ -90,43 +90,45 @@ public class HairBookingServiceTests_CreateAppointment
             Email = "ban.trieu@domain.de",
             Notes = "Kein Haarspray"
         };
-        
+
         var (connectionMock, transactionMock) = SetupDbTransactionMock();
         // 1. Validator trả về hợp lệ
         _createBookingValidatorMock.Setup(x => x.ValidateAsync(request, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ValidationResult());
-        
+
         // 2. Cấu hình dịch vụ (Cắt tóc 30p, không chờ, 15p sấy, 15p dọn dẹp)
         var config = new ServiceTimeConfig(30, 0, 15, 15, 15, false, true, "35");
         _hairServiceRepoMock.Setup(x => x.GetServiceTimeConfigAsync(request.ServiceId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<ServiceTimeConfig>.Success(config));
-        
+
         // 3. Tiệm vắng không có lịch hẹn nào
-        _appointmentRepoMock.Setup(x => x.GetExistingAppointmentsAsync(It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(new List<AppointmentTimeData>().AsReadOnly()));
-        
+        _appointmentRepoMock.Setup(x =>
+                x.GetExistingAppointmentsAsync(It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(
+                Result<IReadOnlyList<AppointmentTimeData>>.Success(new List<AppointmentTimeData>().AsReadOnly()));
+
         // 4. Giả lập giờ Berlin hiện tại (Để tính Lead Time)
         _dateTimeMock.Setup(x => x.GetBerlinNow()).Returns(new DateTime(2026, 7, 15, 10, 0, 0, DateTimeKind.Utc));
-        
+
         // 5. Upsert Customer ra ID mới ngon lành
         var customerId = Guid.NewGuid();
         _customerRepoMock.Setup(x => x.UpsertCustomerAsync(
-                It.IsAny<Customer>(), 
-                It.IsAny<DbTransaction>(), 
+                It.IsAny<Customer>(),
+                It.IsAny<DbTransaction>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<Guid>.Success(customerId));
-        
+
         // 6. Insert Appointment thành công
         var expectedAppointmentId = Guid.NewGuid();
         _appointmentRepoMock.Setup(x => x.InsertAppointmentAsync(
-                It.IsAny<Appointment>(), 
-                It.IsAny<DbTransaction>(), 
+                It.IsAny<Appointment>(),
+                It.IsAny<DbTransaction>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<Guid>.Success(expectedAppointmentId));
-        
+
         // Act
         var result = await _hairBookingService.CreateBookingAsync(request, CancellationToken.None);
-        
+
         // Assert
         Assert.True(result.IsSuccess);
         Assert.NotEqual(Guid.Empty, result.Value);
@@ -137,9 +139,10 @@ public class HairBookingServiceTests_CreateAppointment
             It.Is<Appointment>(a => a.CustomerId == customerId && a.StaffId == SystemConstants.Staff.UnassignedStaffId),
             It.IsAny<DbTransaction>(),
             It.IsAny<CancellationToken>()), Times.Once);
-        
+
         _customerRepoMock.Verify(x => x.UpsertCustomerAsync(
-            It.Is<Customer>(c => c.FullName == "Bân Triệu" && c.Phone == "+4917685992706"), // Đã qua PhoneHelper chuẩn hóa
+            It.Is<Customer>(c =>
+                c.FullName == "Bân Triệu" && c.Phone == "+4917685992706"), // Đã qua PhoneHelper chuẩn hóa
             It.IsAny<DbTransaction>(),
             It.IsAny<CancellationToken>()), Times.Once);
 
@@ -148,7 +151,7 @@ public class HairBookingServiceTests_CreateAppointment
             It.Is<Appointment>(a => a.CustomerId == customerId && a.StaffId == SystemConstants.Staff.UnassignedStaffId),
             It.IsAny<DbTransaction>(),
             It.IsAny<CancellationToken>()), Times.Once);
-    
+
         // Kiểm tra xem Transaction có được Commit thành công không
         transactionMock.Verify(x => x.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -168,35 +171,35 @@ public class HairBookingServiceTests_CreateAppointment
             Email = "khach3@domain.de",
             Notes = "Dịch vụ nhẹ, lọt ghế cuối"
         };
-        
+
         var (connectionMock, transactionMock) = SetupDbTransactionMock();
-    
+
         _createBookingValidatorMock.Setup(x => x.ValidateAsync(request, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ValidationResult());
-    
+
         // Khách thứ 3 làm dịch vụ nhẹ: Cắt 30p, không chờ, sấy 15p
         var lightServiceConfig = new ServiceTimeConfig(30, 0, 15, 0, 1, false, true, "35");
         _hairServiceRepoMock.Setup(x => x.GetServiceTimeConfigAsync(request.ServiceId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<ServiceTimeConfig>.Success(lightServiceConfig));
-        
+
         // ========================================================
         // 📐 BƯỚC 3: DỰNG BẢN ĐỒ TẢI - 2 CA HÓA CHẤT GỐI ĐẦU NHAU MẪU MỰC
         // ========================================================
         var existingAppointments = new List<AppointmentTimeData>
         {
-            new AppointmentTimeData 
-            ( 
+            new AppointmentTimeData
+            (
                 new DateTime(2026, 7, 15, 14, 0, 0, DateTimeKind.Utc),
-                new DateTime(2026, 7, 15, 15, 0, 0, DateTimeKind.Utc), 
+                new DateTime(2026, 7, 15, 15, 0, 0, DateTimeKind.Utc),
                 new DateTime(2026, 7, 15, 16, 0, 0, DateTimeKind.Utc), // Đang chiếm ghế chờ tại 14:30
                 new DateTime(2026, 7, 15, 17, 00, 0, DateTimeKind.Utc),
                 true,
                 false
             ),
-            new AppointmentTimeData 
-            ( 
+            new AppointmentTimeData
+            (
                 StartTime: new DateTime(2026, 7, 15, 15, 00, 0, DateTimeKind.Utc),
-                ServiceEnd: new DateTime(2026, 7, 15, 16, 00, 0, DateTimeKind.Utc), 
+                ServiceEnd: new DateTime(2026, 7, 15, 16, 00, 0, DateTimeKind.Utc),
                 WaitingEnd: new DateTime(2026, 7, 15, 17, 00, 0, DateTimeKind.Utc), // Đang chiếm ghế chờ tại 14:30
                 EndTime: new DateTime(2026, 7, 15, 17, 30, 0, DateTimeKind.Utc),
                 IsChemical: true,
@@ -204,23 +207,27 @@ public class HairBookingServiceTests_CreateAppointment
             ),
         }.AsReadOnly();
 
-        _appointmentRepoMock.Setup(x => x.GetExistingAppointmentsAsync(It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
+        _appointmentRepoMock.Setup(x =>
+                x.GetExistingAppointmentsAsync(It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(existingAppointments));
-        
+
         // Giả lập giờ Berlin hiện tại
         _dateTimeMock.Setup(x => x.GetBerlinNow()).Returns(new DateTime(2026, 7, 15, 10, 0, 0, DateTimeKind.Utc));
-    
+
         var customerId = Guid.NewGuid();
-        _customerRepoMock.Setup(x => x.UpsertCustomerAsync(It.IsAny<Customer>(), It.IsAny<DbTransaction>(), It.IsAny<CancellationToken>()))
+        _customerRepoMock.Setup(x =>
+                x.UpsertCustomerAsync(It.IsAny<Customer>(), It.IsAny<DbTransaction>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<Guid>.Success(customerId));
-    
+
         var expectedAppointmentId = Guid.NewGuid();
-        _appointmentRepoMock.Setup(x => x.InsertAppointmentAsync(It.IsAny<Appointment>(), It.IsAny<DbTransaction>(), It.IsAny<CancellationToken>()))
+        _appointmentRepoMock.Setup(x =>
+                x.InsertAppointmentAsync(It.IsAny<Appointment>(), It.IsAny<DbTransaction>(),
+                    It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<Guid>.Success(expectedAppointmentId));
-    
+
         // Act
         var result = await _hairBookingService.CreateBookingAsync(request, CancellationToken.None);
-    
+
         // Assert
         Assert.True(result.IsSuccess); // Khẳng định thuật toán tối ưu slot chạy đúng!
 
@@ -241,8 +248,8 @@ public class HairBookingServiceTests_CreateAppointment
         var expectedEndTime = expectedWaitingEnd.AddMinutes(15);
 
         _appointmentRepoMock.Verify(x => x.InsertAppointmentAsync(
-            It.Is<Appointment>(a => 
-                a.CustomerId == customerId && 
+            It.Is<Appointment>(a =>
+                a.CustomerId == customerId &&
                 a.StaffId == SystemConstants.Staff.UnassignedStaffId && // Phải thuộc về hàng chờ chung
                 a.ServiceId == request.ServiceId &&
                 a.StartTime == request.StartTime.UtcDateTime &&
