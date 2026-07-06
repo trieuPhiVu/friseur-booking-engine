@@ -24,7 +24,8 @@ public class AppointmentRepository(IDbConnectionFactory connectionFactory) : IAp
                             a.serviceend AS ServiceEnd, 
                             a.waitingend AS WaitingEnd, 
                             a.endtime AS EndTime,
-                            s.ischemical AS IsChemical
+                            s.ischemical AS IsChemical,
+                            s.iscutting AS IsCutting
                         FROM appointments a
                         INNER JOIN services s ON a.serviceid = s.id
                         WHERE a.starttime >= @StartOfDay 

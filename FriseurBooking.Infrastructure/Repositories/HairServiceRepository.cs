@@ -17,7 +17,7 @@ public class HairServiceRepository(IDbConnectionFactory connectionFactory) : IHa
         const string sql = @"
                             SELECT Id, CategoryName, Name, HairLength, 
                                    ServiceMinutes, WaitingMinutes, StylingMinutes, BufferMinutes, 
-                                   MaxParallelSlots, DisplayPrice, SortOrder, IsChemical
+                                   MaxParallelSlots, DisplayPrice, SortOrder, IsChemical, IsCutting
                             FROM Services 
                             ORDER BY 
                                 -- 1. Ưu tiên hàng đầu: Sắp xếp theo nhóm danh mục do anh Hưng cấu hình
@@ -59,7 +59,8 @@ public class HairServiceRepository(IDbConnectionFactory connectionFactory) : IHa
                 bufferminutes,
                 maxparallelslots,
                 ischemical,
-                displayprice,
+                iscutting,
+                displayprice
             FROM services 
             WHERE id = @ServiceId;";
         try
