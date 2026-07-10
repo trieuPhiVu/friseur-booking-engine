@@ -1,0 +1,38 @@
+@using FriseurBooking.LandingPage.States
+
+<div class="p-6 md:p-8 bg-[#FDFBF7]/40">
+    
+    <div class="flex items-center justify-between max-w-md mx-auto mb-8 border-b border-[#2D362E]/5 pb-4">
+        <div class="flex items-center space-x-2">
+            <span class="h-5 w-5 rounded-sm text-[10px] flex items-center justify-center font-bold @(State.CurrentStage == 1 ? "bg-[#2D362E] text-white" : "bg-[#2D362E]/5 text-[#2D362E]")">1</span>
+            <span class="text-[10px] uppercase tracking-wider font-medium @(State.CurrentStage == 1 ? "text-[#2D362E] font-semibold" : "text-[#2D362E]/40")">Leistung</span>
+        </div>
+        <div class="w-8 h-[1px] transition-colors duration-300 @(State.CurrentStage >= 2 ? "bg-[#2D362E]" : "bg-[#2D362E]/10")"></div>
+        
+        <div class="flex items-center space-x-2">
+            <span class="h-5 w-5 rounded-sm text-[10px] flex items-center justify-center font-bold @(State.CurrentStage == 2 ? "bg-[#2D362E] text-white" : "bg-[#2D362E]/5 text-[#2D362E]")">2</span>
+            <span class="text-[10px] uppercase tracking-wider font-medium @(State.CurrentStage == 2 ? "text-[#2D362E] font-semibold" : "text-[#2D362E]/40")">Uhrzeit</span>
+        </div>
+        <div class="w-8 h-[1px] transition-colors duration-300 @(State.CurrentStage >= 3 ? "bg-[#2D362E]" : "bg-[#2D362E]/10")"></div>
+        
+        <div class="flex items-center space-x-2">
+            <span class="h-5 w-5 rounded-sm text-[10px] flex items-center justify-center font-bold @(State.CurrentStage == 3 ? "bg-[#2D362E] text-white" : "bg-[#2D362E]/5 text-[#2D362E]")">3</span>
+            <span class="text-[10px] uppercase tracking-wider font-medium @(State.CurrentStage == 3 ? "text-[#2D362E] font-semibold" : "text-[#2D362E]/40")">Daten</span>
+        </div>
+    </div>
+
+    <div class="transition-all duration-300">
+        @if (State.CurrentStage == 1)
+        {
+            <ServiceSelectionStage />
+        }
+        else if (State.CurrentStage == 2)
+        {
+            <DateTimePickerStage />
+        }
+        else if (State.CurrentStage == 3)
+        {
+            <CustomerInfoStage />
+        }
+    </div>
+</div>

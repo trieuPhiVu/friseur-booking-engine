@@ -31,6 +31,6 @@ public class PublicCatalogService(IHairServiceRepository hairRepository) : IPubl
                 TotalDurationMinutes = s.ServiceMinutes + s.WaitingMinutes + s.StylingMinutes + s.BufferMinutes
             })
             .ToList();
-        return Result<IReadOnlyList<PublicServiceDto>>.Success(publicServiceDtos);
+        return Result<IReadOnlyList<PublicServiceDto>>.Success(publicServiceDtos.AsReadOnly());
     }
 }

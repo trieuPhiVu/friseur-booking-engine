@@ -1,0 +1,173 @@
+@using FriseurBooking.Application.Features.Booking.Queries
+@using FriseurBooking.Application.Interfaces
+@using Microsoft.AspNetCore.Components
+
+<div class="space-y-6">
+    <!-- NÚT QUAY LẠI TỐI GIẢN -->
+    <button @onclick="HandleBack" type="button"
+            class="text-[11px] uppercase tracking-widest text-[#2D362E]/50 hover:text-[#2D362E] flex items-center space-x-1.5 transition-colors duration-300">
+        <span>← Zurück zur Serviceauswahl</span>
+    </button>
+
+    <!-- KHUNG LỊCH VÀ GIỜ: Góc vuông rounded-sm, chìm tiệp vào nền form -->
+    <div
+        class="grid grid-cols-1 md:grid-cols-12 gap-8 bg-[#FDFBF7] p-6 md:p-8 rounded-sm border border-[#2D362E]/10 shadow-sm">
+
+        <!-- CỘT TRÁI: CALENDAR CONTAINER -->
+        <div class="md:col-span-7 space-y-6">
+            <!-- HEADER CHUYỂN THÁNG -->
+            <div class="flex items-center justify-between border-b border-[#2D362E]/10 pb-4">
+                <h4 class="text-xs font-semibold text-[#2D362E] uppercase tracking-[0.2em] font-sans">
+                    @State.CurrentMonth.ToString("MMMM yyyy", new System.Globalization.CultureInfo("de-DE"))
+                </h4>
+                <div class="flex space-x-1">
+                    <button @onclick="() => ChangeMonth(-1)" type="button"
+                            class="p-1.5 hover:bg-[#2D362E]/5 rounded-sm text-[#2D362E] transition-colors">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"></path>
+                        </svg>
+                    </button>
+                    <button @onclick="() => ChangeMonth(1)" type="button"
+                            class="p-1.5 hover:bg-[#2D362E]/5 rounded-sm text-[#2D362E] transition-colors">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- THỨ TRONG TUẦN -->
+            <div
+                class="grid grid-cols-7 gap-2 text-center text-[10px] font-medium text-[#2D362E]/40 uppercase tracking-widest">
+                <div>Mo</div>
+                <div>Di</div>
+                <div>Mi</div>
+                <div>Do</div>
+                <div>Fr</div>
+                <div>Sa</div>
+                <div>So</div>
+            </div>
+
+            <!-- Ô NGÀY TRONG THÁNG -->
+            <div class="grid grid-cols-7 gap-2">
+                @for (int i = 1; i < EmptySlotsBeforeFirstDay; i++)
+                {
+                    <div></div>
+                }
+
+                @foreach (var day in DaysInMonth)
+                {
+                    var isSelected = day == State.SelectedDate;
+                    var isPastOrSunday = day < DateTime.Today || day.DayOfWeek == DayOfWeek.Sunday;
+
+                    <!-- FIX 1: Ép chết opacity cực thấp cho ngày cũ, chặn hover và chặn click -->
+                    <button @onclick="() => SelectDate(day)" disabled="@isPastOrSunday" type="button"
+                            class="h-9 w-9 mx-auto flex items-center justify-center text-xs font-medium rounded-sm transition-all duration-300
+                                   @(isSelected ? "bg-[#2D362E] text-[#FDFBF7] font-semibold shadow-sm" : "")
+                                   @(isPastOrSunday ? "opacity-[0.07] line-through cursor-not-allowed pointer-events-none" : "text-[#2D362E] hover:bg-[#C2B29E]/30")">
+                        @day.Day
+                    </button>
+                }
+            </div>
+        </div>
+
+        <!-- CỘT PHẢI: TIME SLOTS CONTAINER -->
+        <div
+            class="md:col-span-5 border-t md:border-t-0 md:border-l border-[#2D362E]/10 pt-6 md:pt-0 md:pl-6 flex flex-col justify-between min-h-[340px]">
+
+            <div class="space-y-6">
+                <div class="space-y-1">
+                    <h4 class="text-[11px] font-semibold text-[#2D362E] uppercase tracking-[0.2em]">Verfügbare
+                        Uhrzeiten</h4>
+                    <p class="text-[10px] text-[#2D362E]/50 font-light">Gewähltes
+                        Datum: @State.SelectedDate.ToString("dd.MM.yyyy")</p>
+                </div>
+
+                @if (State.IsLoadingSlots)
+                {
+                    <div class="space-y-4 animate-pulse">
+                        <div class="h-3 bg-[#2D362E]/5 rounded-sm w-1/4"></div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div class="h-8 bg-[#2D362E]/5 rounded-sm"></div>
+                            <div class="h-8 bg-[#2D362E]/5 rounded-sm"></div>
+                            <div class="h-8 bg-[#2D362E]/5 rounded-sm"></div>
+                        </div>
+                    </div>
+                }
+                else if (!string.IsNullOrEmpty(State.ErrorMessage))
+                {
+                    <div class="text-[11px] text-red-600 font-light p-3 bg-red-50 rounded-sm border border-red-100">
+                        @State.ErrorMessage
+                    </div>
+                }
+                else if (!State.RealTimeSlots.Any())
+                {
+                    <div
+                        class="text-xs text-[#2D362E]/50 font-light py-10 text-center bg-[#2D362E]/5 rounded-sm border border-dashed border-[#2D362E]/10 space-y-1">
+                        <p>Leider keine Termine frei.</p>
+                        <p class="text-[10px] text-[#C2B29E]">Bitte wählen Sie ein anderes Datum.</p>
+                    </div>
+                }
+                else
+                {
+                    <!-- FIX 2: Tăng khoảng giãn space-y-7 giữa các buổi lớn -->
+                    <div class="space-y-7 max-h-[280px] overflow-y-auto pr-1 scrollbar-thin">
+                        @foreach (var period in new[] { "Vormittag", "Nachmittag", "Abend" })
+                        {
+                            var slots = GetSlotsByPeriod(period).ToList();
+                            if (slots.Any())
+                            {
+                                <!-- Tăng space-y-3.5 để đẩy ô giờ xuống dưới tiêu đề buổi thoáng hơn -->
+                                <div class="space-y-3.5 pt-2 first:pt-0 border-t first:border-t-0 border-[#2D362E]/5">
+                                    <span
+                                        class="text-[9px] text-[#C2B29E] font-semibold uppercase tracking-[0.2em] block">
+                                        @period
+                                    </span>
+
+                                    <div class="grid grid-cols-3 gap-2">
+                                        @foreach (var slot in slots)
+                                        {
+                                            var isTimeSelected = State.SelectedTimeSlot == slot;
+                                            <button @onclick="() => SelectedTimeSlot(slot)" type="button"
+                                                    class="py-2 text-xs font-medium rounded-sm border transition-all duration-300 transform active:scale-95
+                                                           @(isTimeSelected
+                                                                                                                          ? "bg-[#2D362E] border-[#2D362E] text-[#FDFBF7] font-semibold shadow-sm"
+                                                                                                                          : "border-[#2D362E]/10 bg-white text-[#2D362E] hover:border-[#C2B29E]")">
+                                                @slot
+                                            </button>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        }
+                    </div>
+                }
+            </div>
+
+            <!-- BƯỚC ĐI TIẾP -->
+            <div class="mt-6 pt-4 border-t border-[#2D362E]/10 space-y-4 transition-all duration-500
+                        @(string.IsNullOrEmpty(State.SelectedTimeSlot) ? "opacity-0 translate-y-2 pointer-events-none" : "opacity-100 translate-y-0")">
+
+                <div class="flex items-center space-x-2">
+                    <span
+                        class="text-[10px] text-[#C2B29E] font-semibold uppercase tracking-widest block">Ihre Auswahl:</span>
+                    <span
+                        class="text-xs font-medium text-[#2D362E] font-serif bg-[#2D362E]/5 px-2 py-1 rounded-sm border border-[#2D362E]/5">
+                        @State.SelectedDate.ToString("dd.MM") um @State.SelectedTimeSlot Uhr
+                    </span>
+                </div>
+
+                <button @onclick="ProceedToStep3"
+                        type="button"
+                        class="w-full inline-flex items-center justify-center space-x-2 text-[#FDFBF7] bg-[#2D362E] hover:bg-[#C2B29E] hover:text-[#2D362E] font-semibold uppercase tracking-widest text-[11px] rounded-sm px-6 py-3.5 shadow-sm active:scale-98 transition-all duration-300 group">
+                    <span>Weiter zum Kontakt</span>
+                    <svg class="w-4 h-4 transform group-hover:translate-x-1 transition-transform" fill="none"
+                         stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
+                    </svg>
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>

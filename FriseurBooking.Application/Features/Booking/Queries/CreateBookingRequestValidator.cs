@@ -37,6 +37,7 @@ public partial class CreateBookingRequestValidator : AbstractValidator<CreateBoo
 
         // Kiểm tra định dạng thô của số điện thoại Đức (Chấp nhận gõ thoáng, gõ 0049, khoảng trắng)
         RuleFor(x => x.Phone)
+            .Cascade(CascadeMode.Stop) // 🎯 THẦN CHÚ NGẮT MẠCH: Thằng này tạch là nghỉ quét mấy thằng sau!
             .NotEmpty().WithMessage("Die Telefonnummer ist erforderlich.")
             .Must(BeAValidPhoneThroughput).WithMessage("Bitte geben Sie eine gültige deutsche Telefonnummer ein.");
             

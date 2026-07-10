@@ -1,0 +1,553 @@
+@page "/"
+@using FriseurBooking.LandingPage.Components.Booking
+@using FriseurBooking.Domain
+<PageTitle>Friseur Hung Style | Premium Friseur & Styling Berlin</PageTitle>
+
+<div class="min-h-screen bg-[#FDFBF7] antialiased text-[#2D362E] scroll-smooth selection:bg-[#C2B29E]/30">
+
+    <!-- HERO SECTION (Tối giản phong cách tạp chí Châu Âu, sáng sủa và đầy thanh lịch) -->
+    <section class="max-w-6xl mx-auto px-6 pt-20 pb-28 grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
+        <div class="space-y-8 text-left order-2 lg:order-1">
+            <span
+                class="inline-block text-[#2D362E] text-[10px] font-semibold tracking-[0.2em] uppercase bg-[#2D362E]/5 px-3 py-1.5 rounded-sm">
+                Meisterbetrieb in Berlin
+            </span>
+            <h1 class="text-4xl md:text-5xl font-normal tracking-tight text-[#2D362E] font-serif leading-tight">
+                Natürliche Bewegung.<br/>
+                <span class="italic text-[#C2B29E]">Perfekter Schnitt.</span>
+            </h1>
+            <p class="text-sm text-[#2D362E]/70 font-light max-w-md leading-relaxed">
+                Erleben Sie erstklassige Haarschnitte und lebendige, natürlich fließende Haarfarben. Wählen Sie einfach
+                Ihre Wunschbehandlung aus, um sich Ihren Termin zu sichern – für ein professionelles Haarerlebnis ganz
+                ohne Wartezeiten.
+            </p>
+            <div class="pt-2">
+                <!-- NÚT CTA: Đồng bộ cấu trúc Premium phẳng, hiệu ứng chuyển màu mượt mà kèm icon -->
+                <a href="#booking-engine"
+                   class="inline-flex items-center space-x-3 text-[#FDFBF7] bg-[#2D362E] hover:bg-[#C2B29E] hover:text-[#2D362E] font-semibold uppercase tracking-widest text-[11px] rounded-sm px-6 py-3.5 shadow-md shadow-[#2D362E]/5 active:scale-98 transition-all duration-300 group">
+                    <span>Termin online buchen</span>
+                    <svg class="w-4 h-4 transform group-hover:translate-x-1 transition-transform" fill="none"
+                         stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                              d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
+                    </svg>
+                </a>
+            </div>
+        </div>
+
+        <!-- HÌNH ẢNH HERO: Góc vuông đồng bộ phong cách phẳng cao cấp -->
+        <div
+            class="w-full h-[400px] md:h-[480px] bg-zinc-50 rounded-sm overflow-hidden shadow-sm border border-[#2D362E]/5 order-1 lg:order-2">
+            <img class="w-full h-full object-cover"
+                 src="https://images.unsplash.com/photo-1560066984-138dadb4c035?q=80&w=1000"
+                 alt="Hung Style Berlin Salon Ambiente"/>
+        </div>
+    </section>
+
+    <!-- SECTION: Über uns (Đan xen nền trắng nhẹ để tách biệt không gian thị giác) -->
+    <div class="bg-white border-y border-[#2D362E]/5">
+        <section class="max-w-6xl mx-auto px-6 py-24 grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
+            <!-- CỘT TRÁI: Hình ảnh thực tế -->
+            <div
+                class="w-full h-[400px] md:h-[500px] bg-zinc-50 rounded-sm overflow-hidden border border-[#2D362E]/5 shadow-sm">
+                <img class="w-full h-full object-cover grayscale-[20%] hover:grayscale-0 transition-all duration-1000"
+                     src="https://images.unsplash.com/photo-1621605815971-fbc98d665033?q=80&w=800"
+                     alt="Friseur Hung Style Berlin Handwerk"/>
+            </div>
+
+            <!-- CỘT PHẢI: Câu chuyện thương hiệu -->
+            <div class="space-y-6">
+                <div class="space-y-3">
+                    <span class="text-[#C2B29E] text-xs font-semibold uppercase tracking-[0.2em] block">
+                        Über uns
+                    </span>
+                    <h2 class="text-3xl font-normal text-[#2D362E] font-serif tracking-tight leading-tight">
+                        Wer steht hinter<br/>
+                        <span class="italic text-[#C2B29E]">Friseur HUNG STYLE?</span>
+                    </h2>
+                </div>
+
+                <div class="space-y-4 text-sm text-[#2D362E]/70 font-light leading-relaxed max-w-xl">
+                    <p>
+                        Friseur HUNG STYLE ist mehr als nur ein Haarschnitt auf der Müllerstraße – es ist das Ergebnis
+                        von
+                        meisterhafter Leidenschaft und gelebter Präzision. Gegründet von Master Stylist Hung, steht
+                        unser
+                        Salon in Berlin-Wedding für ehrliches, maßgeschneidertes Friseurhandwerk auf höchstem Niveau.
+                    </p>
+                    <p>
+                        Unsere Philosophie verbindet das Beste aus zwei Welten: die feine, asiatische Detailverliebtheit
+                        und
+                        Millimeterarbeit mit den strengen, exakten Qualitätsstandards des deutschen Meisterbetriebs. Wir
+                        betrachten Haar nicht als bloßes Material, sondern als lebendige Struktur. Jeder Schnitt wird
+                        individuell an Ihre Gesichtsform und Haarstruktur angepasst.
+                    </p>
+                    <p>
+                        Bei uns erwartet Sie kein oberflächlicher Schnickschnack, sondern ein eingespieltes Team, das
+                        sein
+                        Handwerk versteht. Wir kreieren zeitlose Looks, die nicht nur direkt nach dem Salonbesuch
+                        perfekt
+                        sitzen, sondern sich auch im Alltag mühelos von selbst in Form bringen lassen.
+                    </p>
+                </div>
+
+                <div class="pt-4 border-t border-[#2D362E]/5 max-w-xl">
+                    <span class="block text-xs font-serif italic text-[#C2B29E] tracking-wide">
+                        "Ein perfekter Schnitt ist Handwerk, das man nicht sieht, sondern spürt." – Hung (Inhaber)
+                    </span>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- SERVICES & PRICING SECTION (Giữ nền Linen ấm áp) -->
+    <section id="services" class="max-w-6xl mx-auto px-6 pt-28 pb-24 space-y-16 bg-[#FDFBF7]">
+        <div class="text-center space-y-3">
+            <span class="text-[#C2B29E] text-xs font-semibold uppercase tracking-[0.2em] block">Preise & Wunschbehandlung</span>
+            <h2 class="text-3xl font-normal text-[#2D362E] font-serif tracking-tight">Unsere Leistungen</h2>
+            <div class="w-12 h-[1px] bg-[#C2B29E] mx-auto my-1"></div>
+            <p class="text-[#2D362E]/60 max-w-md mx-auto text-xs font-light leading-relaxed">
+                Erleben Sie professionelle Haarpflege auf höchstem Niveau. Unsere transparenten Preise sind nach den
+                jeweiligen Servicekategorien sortiert.
+            </p>
+        </div>
+
+        @if (ServiceResult == null)
+        {
+            <div class="max-w-3xl mx-auto space-y-6 animate-pulse">
+                <div class="flex justify-center space-x-3">
+                    <div class="h-8 bg-zinc-200/60 rounded-sm w-24"></div>
+                    <div class="h-8 bg-zinc-200/60 rounded-sm w-24"></div>
+                </div>
+                <div class="h-64 bg-white border border-[#2D362E]/5 rounded-sm shadow-sm"></div>
+            </div>
+        }
+        else if (!ServiceResult.IsSuccess || ServiceResult.Value == null || !ServiceResult.Value.Any())
+        {
+            <div
+                class="text-center py-12 bg-white rounded-sm border border-[#2D362E]/5 max-w-2xl mx-auto space-y-2 shadow-sm">
+                <p class="text-xs text-[#2D362E]/50 font-light">Zurzeit sind keine Leistungen verfügbar.</p>
+                @if (!ServiceResult.IsSuccess)
+                {
+                    <span
+                        class="text-[10px] font-mono text-red-500 block">Error: @ServiceResult.ErrorInfo.Description</span>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="flex flex-wrap justify-center gap-2 border-b border-[#2D362E]/5 pb-6 max-w-2xl mx-auto">
+                @foreach (var catName in UniqueCategories)
+                {
+                    <button @onclick="() => SelectCategory(catName)" type="button"
+                            class="px-5 py-2 text-xs font-medium tracking-wider rounded-sm transition-all duration-300 uppercase active:scale-[0.97] transform
+                               @(ActiveCategory == catName
+                                                                      ? "bg-[#2D362E] text-white shadow-sm"
+                                                                      : "text-[#2D362E]/60 hover:text-[#2D362E] hover:bg-[#2D362E]/5")">
+                        @catName
+                    </button>
+                }
+            </div>
+
+            <div
+                class="max-w-3xl mx-auto bg-white p-6 md:p-10 rounded-sm border border-[#2D362E]/5 shadow-sm space-y-8 transition-all duration-500">
+                <div class="divide-y divide-[#2D362E]/5">
+                    @foreach (var service in FilteredServices)
+                    {
+                        <div class="flex justify-between items-end py-4 first:pt-0 last:pb-0 group transition-all">
+                            <div class="space-y-1.5 pr-4 flex-1">
+                                <div class="flex items-baseline">
+                                    <h4 class="font-medium text-sm md:text-base text-[#2D362E] group-hover:text-[#C2B29E] transition-colors duration-300">
+                                        @service.Name
+                                    </h4>
+                                    <span
+                                        class="flex-1 border-b border-dashed border-[#2D362E]/10 mx-2 group-hover:border-[#C2B29E]/30 transition-colors"></span>
+                                </div>
+
+                                <div
+                                    class="flex items-center space-x-3 text-[11px] text-[#2D362E]/40 font-light tracking-wide">
+                                <span class="flex items-center">
+                                    <svg class="w-3 h-3 mr-1 opacity-60" fill="none" stroke="currentColor"
+                                         stroke-width="1.5" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round"
+                                              d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"></path>
+                                    </svg>
+                                    @service.TotalDurationMinutes Min
+                                </span>
+                                    @if (!string.Equals(service.HairLength, "All", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        <span>• Haar: @service.HairLength</span>
+                                    }
+                                </div>
+                            </div>
+
+                            <div class="text-right z-10 bg-white pl-2">
+                            <span class="font-semibold text-sm md:text-base text-[#2D362E] tracking-tight">
+                                @(string.IsNullOrEmpty(service.DisplayPrice) ? "Auf Anfrage" : service.DisplayPrice)
+                            </span>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </section>
+
+    <!-- BOOKING ENGINE SECTION (Đổi sang nền Trắng tinh khôi, kẹp border sang trọng đúng điệu) -->
+    <div class="bg-white border-y border-[#2D362E]/5">
+        <section id="booking-engine" class="max-w-4xl mx-auto px-6 py-28 relative z-20">
+            <div class="text-center space-y-3 mb-12">
+                <span class="text-[#C2B29E] text-xs font-semibold uppercase tracking-[0.2em] block">Reservierung</span>
+                <h2 class="text-3xl font-normal text-[#2D362E] tracking-tight font-serif">Termin online buchen</h2>
+                <div class="w-12 h-[1px] bg-[#C2B29E] mx-auto my-1"></div>
+                <p class="text-[#2D362E]/60 text-xs font-light max-w-sm mx-auto leading-relaxed">
+                    Sichern Sie sich Ihren Wunschtermin in wenigen Sekunden. Live, direkt und absolut wartezeitfrei.
+                </p>
+            </div>
+
+            <!-- Khung Form: Đổi nền sang Linen nhạt bên trong nền trắng để tạo độ sâu nổi bật (Visual Depth) -->
+            <div
+                class="bg-[#FDFBF7] rounded-sm border border-[#2D362E]/10 overflow-hidden shadow-sm transition-all duration-500 hover:border-[#C2B29E]/40">
+                <div class="px-4 py-5 flex items-center justify-between border-b border-[#2D362E]/10 bg-[#FDFBF7]">
+                    <div class="flex items-center space-x-3">
+                    <span class="relative flex h-2 w-2">
+                        <span
+                            class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#C2B29E] opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2 w-2 bg-[#C2B29E]"></span>
+                    </span>
+                        <span
+                            class="text-[10px] md:text-[11px] font-medium tracking-[0.2em] uppercase text-[#2D362E] opacity-80 font-sans">
+                        Online-Terminvereinbarung
+                    </span>
+                    </div>
+                    <span
+                        class="text-[9px] text-[#C2B29E] font-medium tracking-widest uppercase border border-[#C2B29E]/30 px-2 py-0.5 rounded-sm font-sans bg-white/50">
+                    3 Schritte
+                </span>
+                </div>
+
+                <div class="p-4 bg-[#FDFBF7]">
+                    <BookingWizardCoordinator @rendermode="InteractiveServer"/>
+                </div>
+            </div>
+
+            <div
+                class="mt-4 flex flex-col sm:flex-row items-center justify-between text-[11px] text-[#2D362E]/50 font-light px-1 gap-2">
+            <span class="flex items-center">
+                <svg class="w-3.5 h-3.5 mr-1.5 text-[#C2B29E]" fill="none" stroke="currentColor" stroke-width="1.5"
+                     viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                          d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                Kostenlose Stornierung bis zu 24 Std. vorher
+            </span>
+                <span class="font-mono text-[10px] opacity-60">SignalR Secured Connection</span>
+            </div>
+        </section>
+    </div>
+
+    <!-- PORTFOLIO SECTION -->
+    <div class="bg-white border-y border-[#2D362E]/5">
+        <section class="max-w-6xl mx-auto px-6 py-24 space-y-12">
+            <div class="text-center space-y-3">
+                <span class="text-[#C2B29E] text-xs font-semibold uppercase tracking-[0.2em] block">Inspiration</span>
+                <h2 class="text-3xl font-normal tracking-tight text-[#2D362E] font-serif">Unsere Galerie</h2>
+                <div class="w-12 h-[1px] bg-[#C2B29E] mx-auto my-1"></div>
+                <p class="text-[#2D362E]/60 text-xs font-light max-w-sm mx-auto leading-relaxed">
+                    Ein Einblick in unsere tägliche Arbeit, moderne Schnitte und das minimalistische Salon-Ambiente.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div
+                    class="aspect-[3/4] bg-zinc-50 rounded-sm overflow-hidden group border border-[#2D362E]/5 relative cursor-pointer">
+                    <img
+                        class="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                        src="https://images.unsplash.com/photo-1560066984-138dadb4c035?q=80&w=500"
+                        alt="Salon Ambiente"/>
+                    <div
+                        class="absolute inset-0 bg-[#2D362E]/20 opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex items-end p-4">
+                        <span class="text-white text-[10px] tracking-widest uppercase font-medium">Ambiente</span>
+                    </div>
+                </div>
+                <div
+                    class="aspect-[3/4] bg-zinc-50 rounded-sm overflow-hidden group border border-[#2D362E]/5 relative cursor-pointer">
+                    <img
+                        class="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                        src="https://images.unsplash.com/photo-1621605815971-fbc98d665033?q=80&w=500"
+                        alt="Herren Style"/>
+                    <div
+                        class="absolute inset-0 bg-[#2D362E]/20 opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex items-end p-4">
+                        <span class="text-white text-[10px] tracking-widest uppercase font-medium">Men's Cut</span>
+                    </div>
+                </div>
+                <div
+                    class="aspect-[3/4] bg-zinc-50 rounded-sm overflow-hidden group border border-[#2D362E]/5 relative cursor-pointer">
+                    <img
+                        class="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                        src="https://images.unsplash.com/photo-1593702295094-aea22597af65?q=80&w=500"
+                        alt="Damen Frisur"/>
+                    <div
+                        class="absolute inset-0 bg-[#2D362E]/20 opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex items-end p-4">
+                        <span
+                            class="text-white text-[10px] tracking-widest uppercase font-medium">Color & Styling</span>
+                    </div>
+                </div>
+                <div
+                    class="aspect-[3/4] bg-zinc-50 rounded-sm overflow-hidden group border border-[#2D362E]/5 relative cursor-pointer">
+                    <img
+                        class="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                        src="https://images.unsplash.com/photo-1521590832167-7bcbfaa6381f?q=80&w=500"
+                        alt="Salon Interieur"/>
+                    <div
+                        class="absolute inset-0 bg-[#2D362E]/20 opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex items-end p-4">
+                        <span class="text-white text-[10px] tracking-widest uppercase font-medium">Details</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- TEAM SECTION -->
+    <section id="team" class="max-w-6xl mx-auto px-6 py-24 space-y-16 bg-[#FDFBF7]">
+        <div class="text-center space-y-3">
+            <span
+                class="text-[#C2B29E] text-xs font-semibold uppercase tracking-[0.2em] block">Handwerk & Leidenschaft</span>
+            <h2 class="text-3xl font-normal text-[#2D362E] tracking-tight font-serif">Unser Team</h2>
+            <div class="w-12 h-[1px] bg-[#C2B29E] mx-auto my-1"></div>
+            <p class="text-[#2D362E]/60 text-xs font-light max-w-md mx-auto leading-relaxed">
+                Erleben Sie meisterhafte Präzision und eine persönliche Beratung, die perfekt auf Ihre individuelle
+                Struktur abgestimmt ist.
+            </p>
+        </div>
+
+        <div class="flex flex-wrap justify-center gap-12 md:gap-16">
+            <div class="text-center space-y-4 w-48 group">
+                <div
+                    class="w-48 h-60 bg-white rounded-sm overflow-hidden border border-[#2D362E]/10 p-1.5 shadow-sm transition-all duration-500 group-hover:border-[#C2B29E]">
+                    <img
+                        class="w-full h-full object-cover rounded-sm grayscale-[30%] group-hover:grayscale-0 transition-all duration-700 ease-out group-hover:scale-102"
+                        src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=400"
+                        alt="Mr. Hưng - Master Stylist"/>
+                </div>
+                <div class="space-y-1">
+                    <h4 class="font-medium text-sm text-[#2D362E] tracking-wide transition-colors duration-300 group-hover:text-[#C2B29E]">
+                        Mr. Hưng
+                    </h4>
+                    <span class="text-[10px] text-[#C2B29E] font-semibold uppercase tracking-widest block">Inhaber / Master Stylist</span>
+                    <p class="text-[11px] text-[#2D362E]/50 font-light pt-1 border-t border-[#2D362E]/5 italic">
+                        Spezialist für Präzisionsschnitte</p>
+                </div>
+            </div>
+
+            <div class="text-center space-y-4 w-48 group">
+                <div
+                    class="w-48 h-60 bg-white rounded-sm overflow-hidden border border-[#2D362E]/10 p-1.5 shadow-sm transition-all duration-500 group-hover:border-[#C2B29E]">
+                    <img
+                        class="w-full h-full object-cover rounded-sm grayscale-[30%] group-hover:grayscale-0 transition-all duration-700 ease-out group-hover:scale-102"
+                        src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=400"
+                        alt="Alex - Top Stylist"/>
+                </div>
+                <div class="space-y-1">
+                    <h4 class="font-medium text-sm text-[#2D362E] tracking-wide transition-colors duration-300 group-hover:text-[#C2B29E]">
+                        Alex
+                    </h4>
+                    <span class="text-[10px] text-[#2D362E]/50 font-semibold uppercase tracking-widest block">Top Stylist</span>
+                    <p class="text-[11px] text-[#2D362E]/50 font-light pt-1 border-t border-[#2D362E]/5 italic">Experte
+                        für Balayage & Coloration</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- TESTIMONIALS SECTION -->
+    <section id="reviews" class="bg-[#FDFBF7] border-t border-[#2D362E]/5 py-24">
+        <div class="max-w-6xl mx-auto px-6 space-y-16">
+            <div class="text-center space-y-3">
+                <span class="text-[#C2B29E] text-xs font-semibold uppercase tracking-[0.2em] block">Stimmen unserer Kunden</span>
+                <h2 class="text-3xl font-normal text-[#2D362E] tracking-tight font-serif">Kundenbewertungen</h2>
+                <div class="w-12 h-[1px] bg-[#C2B29E] mx-auto my-1"></div>
+
+                <div class="flex items-center justify-center space-x-2 pt-1">
+                    <div class="flex text-[#C2B29E] text-[10px] space-x-0.5 tracking-wider">
+                        <span>★</span><span>★</span><span>★</span><span>★</span><span>★</span>
+                    </div>
+                    <a href="https://share.google/kIrpd0dG21gpEKL9r" target="_blank"
+                       class="text-[#2D362E]/70 text-[11px] font-light tracking-wide hover:text-[#C2B29E] transition-colors duration-300 underline underline-offset-4 decoration-[#C2B29E]/40 group">
+                        <strong class="font-medium text-[#2D362E]">4.7 von 5 Sternen</strong> basierend auf Google
+                        Reviews
+                        <span
+                            class="inline-block transform group-hover:translate-x-0.5 transition-transform text-[10px] text-[#C2B29E] ml-0.5">→</span>
+                    </a>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- Review 1 -->
+                <div
+                    class="bg-white p-8 rounded-sm border border-[#2D362E]/5 shadow-sm space-y-4 relative group hover:border-[#C2B29E]/30 transition-all duration-300">
+                    <span class="absolute top-4 right-6 text-3xl font-serif text-[#C2B29E]/15 select-none">“</span>
+                    <p class="text-xs text-[#2D362E]/80 font-light italic leading-relaxed pt-2">
+                        "Endlich ein Friseur in Berlin-Wedding, der sein Handwerk absolut versteht. Herr Hung arbeitet
+                        mit einer unglaublichen Präzision, die man selten findet. Der Haarschnitt sitzt auch nach Wochen
+                        noch perfekt von selbst. Absolute Empfehlung!"
+                    </p>
+                    <div class="flex items-center space-x-2 pt-3 border-t border-[#2D362E]/5">
+                        <div class="w-1.5 h-1.5 rounded-full bg-[#C2B29E]"></div>
+                        <span
+                            class="text-[11px] font-medium tracking-wide text-[#2D362E]">- Maximilian K. (Berlin)</span>
+                    </div>
+                </div>
+
+                <!-- Review 2 -->
+                <div
+                    class="bg-white p-8 rounded-sm border border-[#2D362E]/5 shadow-sm space-y-4 relative group hover:border-[#C2B29E]/30 transition-all duration-300">
+                    <span class="absolute top-4 right-6 text-3xl font-serif text-[#C2B29E]/15 select-none">“</span>
+                    <p class="text-xs text-[#2D362E]/80 font-light italic leading-relaxed pt-2">
+                        "Tiệm anh Hưng cắt siêu đỉnh và cực kỳ kỹ tính luôn mọi người ơi. Từng đường kéo đều rất tỉ mỉ,
+                        không gian tiệm tối giản, sạch sẽ và tạo cảm giác rất thư giãn. Sẽ trung thành với tiệm dài
+                        dài!"
+                    </p>
+                    <div class="flex items-center space-x-2 pt-3 border-t border-[#2D362E]/5">
+                        <div class="w-1.5 h-1.5 rounded-full bg-[#C2B29E]"></div>
+                        <span class="text-[11px] font-medium tracking-wide text-[#2D362E]">- Phương Nguyễn</span>
+                    </div>
+                </div>
+
+                <!-- Review 3 -->
+                <div
+                    class="bg-white p-8 rounded-sm border border-[#2D362E]/5 shadow-sm space-y-4 relative group hover:border-[#C2B29E]/30 transition-all duration-300">
+                    <span class="absolute top-4 right-6 text-3xl font-serif text-[#C2B29E]/15 select-none">“</span>
+                    <p class="text-xs text-[#2D362E]/80 font-light italic leading-relaxed pt-2">
+                        "Tolles Ambiente und ein sehr eingespieltes Team. Die Online-Terminvereinbarung läuft super
+                        geschmeidig – ich bin pünktlich drangekommen und hatte keinerlei Wartezeit. Professioneller
+                        Service von Anfang bis Ende."
+                    </p>
+                    <div class="flex items-center space-x-2 pt-3 border-t border-[#2D362E]/5">
+                        <div class="w-1.5 h-1.5 rounded-full bg-[#C2B29E]"></div>
+                        <span class="text-[11px] font-medium tracking-wide text-[#2D362E]">- Laura Schmidt</span>
+                    </div>
+                </div>
+
+                <!-- Review 4 -->
+                <div
+                    class="bg-white p-8 rounded-sm border border-[#2D362E]/5 shadow-sm space-y-4 relative group hover:border-[#C2B29E]/30 transition-all duration-300">
+                    <span class="absolute top-4 right-6 text-3xl font-serif text-[#C2B29E]/15 select-none">“</span>
+                    <p class="text-xs text-[#2D362E]/80 font-light italic leading-relaxed pt-2">
+                        "Thích nhất là hệ thống đặt lịch trước của tiệm, đến nơi là được vào làm ngay không phải ngồi
+                        xếp hàng mệt mỏi như các tiệm khác ở Berlin. Anh chủ vui vẻ, tay nghề thợ cứng, giá cả lại rất
+                        minh bạch."
+                    </p>
+                    <div class="flex items-center space-x-2 pt-3 border-t border-[#2D362E]/5">
+                        <div class="w-1.5 h-1.5 rounded-full bg-[#C2B29E]"></div>
+                        <span class="text-[11px] font-medium tracking-wide text-[#2D362E]">- Minh Trần (Mitte)</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CONTACT & MAPS SECTION -->
+    <section id="contact"
+             class="max-w-6xl mx-auto px-6 py-24 grid grid-cols-1 md:grid-cols-2 gap-16 items-center bg-[#FDFBF7]">
+        <div class="space-y-8">
+            <div class="space-y-3">
+                <span
+                    class="text-[#C2B29E] text-xs font-semibold uppercase tracking-[0.2em] block">Anfahrt & Termine</span>
+                <h2 class="text-3xl font-normal text-[#2D362E] tracking-tight font-serif">Kontakt & Anfahrt</h2>
+                <div class="w-12 h-[1px] bg-[#C2B29E] my-1"></div>
+            </div>
+
+            <div class="space-y-4 text-xs text-[#2D362E]/80 font-light">
+                <p class="flex items-center group">
+                    <span class="text-sm opacity-70">📍</span>
+                    <a href="https://maps.app.goo.gl/" target="_blank"
+                       class="ml-3 font-medium text-[#2D362E] hover:text-[#C2B29E] transition-colors underline underline-offset-4 decoration-[#C2B29E]/30">
+                        Müllerstraße 123, 13349 Berlin-Wedding
+                    </a>
+                </p>
+                <p class="flex items-center">
+                    <span class="text-sm opacity-70">📞</span>
+                    <a href="tel:+49301234567"
+                       class="ml-3 font-medium text-[#2D362E] hover:text-[#C2B29E] transition-colors">
+                        +49 30 1234567
+                    </a>
+                </p>
+
+                <div class="pt-4 flex items-center space-x-6 border-t border-[#2D362E]/5">
+                    <span
+                        class="text-[11px] font-medium uppercase tracking-wider text-[#2D362E]/50">Folgen Sie uns:</span>
+                    <a href="https://instagram.com" target="_blank"
+                       class="flex items-center space-x-2 text-[#2D362E]/70 hover:text-[#C2B29E] transition-colors duration-300 group">
+                        <svg class="w-4 h-4 text-[#2D362E]/70 group-hover:text-[#C2B29E] transition-colors duration-300"
+                             fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                            <rect x="2" y="2" width="20" h="20" rx="5" ry="5"></rect>
+                            <path d="M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37z"></path>
+                            <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+                        </svg>
+                        <span class="font-medium text-xs">Instagram</span>
+                    </a>
+
+                    <a href="https://facebook.com" target="_blank"
+                       class="flex items-center space-x-2 text-[#2D362E]/70 hover:text-[#C2B29E] transition-colors duration-300 group">
+                        <svg class="w-4 h-4 text-[#2D362E]/70 group-hover:text-[#C2B29E] transition-colors duration-300"
+                             fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                            <path d="M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z"></path>
+                        </svg>
+                        <span class="font-medium text-xs">Facebook</span>
+                    </a>
+                </div>
+
+                <div class="pt-6 space-y-3 border-t border-[#2D362E]/5">
+                    <p class="font-semibold text-[#2D362E] text-xs font-serif uppercase tracking-wider">
+                        Öffnungszeiten</p>
+                    <div class="grid grid-cols-2 max-w-xs gap-y-1.5 font-light text-[#2D362E]/70">
+                        <span>Montag - Freitag:</span><span class="font-medium text-[#2D362E]">09:00 - 18:30 Uhr</span>
+                        <span>Samstag:</span><span class="font-medium text-[#2D362E]">09:00 - 16:00 Uhr</span>
+                        <span>Sonntag:</span><span class="font-medium text-[#C2B29E] italic">Geschlossen</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="space-y-4">
+            <div
+                class="w-full h-80 bg-white rounded-sm border border-[#2D362E]/10 overflow-hidden shadow-sm transition-all duration-500 hover:border-[#C2B29E] relative group">
+                <iframe
+                    src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2426.6711904791557!2d13.344!3d52.55!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x47a8517e543!2zTcO8bGxlcnN0cmHDn2UsIEJlcmxpbg!5e0!3m2!1sde!2sde!4v1710000000000!5m2!1sde!2sde"
+                    class="w-full h-full border-0 grayscale contrast-[1.1] sepia-[20%] opacity-85 group-hover:grayscale-0 group-hover:sepia-0 group-hover:opacity-100 transition-all duration-700 ease-out"
+                    allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade">
+                </iframe>
+                <div class="absolute inset-0 pointer-events-none border border-[#2D362E]/5 rounded-sm"></div>
+            </div>
+
+            <div class="flex items-center justify-between text-[11px] text-[#2D362E]/40 font-light px-1 tracking-wide">
+                <span class="italic">Warst du schon bei uns?</span>
+                <a href="https://maps.app.goo.gl/" target="_blank"
+                   class="text-[#C2B29E] font-medium hover:text-[#2D362E] transition-colors underline underline-offset-4 decoration-[#C2B29E]/30">
+                    Jetzt auf Google bewerten →
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- FOOTER SECTION -->
+    <footer
+        class="bg-[#FDFBF7] text-[#2D362E]/50 pt-20 pb-12 text-center text-xs space-y-4 tracking-wide border-t border-[#2D362E]/5">
+        <div class="space-x-8 font-light">
+            <a href="/impressum"
+               class="hover:text-[#C2B29E] transition-colors duration-300 underline underline-offset-4 decoration-[#2D362E]/10">Impressum</a>
+            <a href="/datenschutz"
+               class="hover:text-[#C2B29E] transition-colors duration-300 underline underline-offset-4 decoration-[#2D362E]/10">Datenschutz</a>
+        </div>
+
+        <p class="text-[10px] opacity-60 font-light max-w-md mx-auto leading-relaxed">
+            Mitglied der Handwerkskammer Berlin. Alle Preise verstehen sich inkl. gesetzlicher MwSt.
+        </p>
+
+        <div class="pt-4 text-[11px] opacity-70 font-light border-t border-[#2D362E]/5 max-w-xs mx-auto">
+            <p>© 2026 Friseursalon Hung Style. All Rights Reserved.</p>
+            <p class="text-[9px] opacity-40 mt-1 uppercase tracking-widest font-mono">Structure by Bân Blueprint</p>
+        </div>
+    </footer>
+</div>

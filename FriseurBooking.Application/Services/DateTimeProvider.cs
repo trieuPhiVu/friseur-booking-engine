@@ -4,7 +4,8 @@ namespace FriseurBooking.Application.Services;
 
 public class DateTimeProvider : IDateTimeProvider
 {
-    private static readonly TimeZoneInfo BerlinTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
+    // Chuyển thành public để tầng ngoài dùng chung
+    public TimeZoneInfo BerlinTimeZone { get; } = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
 
     public DateTime UtcNow => DateTime.UtcNow;
 

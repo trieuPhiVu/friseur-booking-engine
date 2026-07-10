@@ -20,14 +20,15 @@ public class BookingService(
     IHairServiceRepository hairServiceRepository,
     ICustomerRepository customerRepository,
     IAppointmentRepository appointmentRepository,
-    IValidator<GetAvailableSlotsRequest>  getAvailableSlotsRequestValidator,
+    IValidator<GetAvailableSlotsRequest> getAvailableSlotsRequestValidator,
     IValidator<CreateBookingRequest> createBookingRequestValidator,
     IDateTimeProvider dateTimeProvider)
     : IBookingService
 {
     private const int TotalBlocksInDay = 20;
 
-    public async Task<Result<AvailableSlotsResponse>> GetAvailableSlotsAsync(GetAvailableSlotsRequest request, CancellationToken cancellationToken = default)
+    public async Task<Result<AvailableSlotsResponse>> GetAvailableSlotsAsync(GetAvailableSlotsRequest request,
+        CancellationToken cancellationToken = default)
     {
         // ==========================================
         // 📑 BƯỚC 1: GÁC CỔNG ĐẦU VÀO (FLUENTVALIDATION)
@@ -41,13 +42,14 @@ public class BookingService(
                 .AsReadOnly();
             return Result<AvailableSlotsResponse>.ValidationError(errors);
         }
-        
+
         // ==========================================
         // 1. LẤY CẤU HÌNH VÀ KHỞI TẠO ĐỐI TƯỢNG DOMAIN
         // ==========================================
 
         // Lấy cấu hình thời gian (phút) của dịch vụ được yêu cầu
-        var serviceTimeConfigResult = await hairServiceRepository.GetServiceTimeConfigAsync(request.ServiceId, cancellationToken);
+        var serviceTimeConfigResult =
+            await hairServiceRepository.GetServiceTimeConfigAsync(request.ServiceId, cancellationToken);
         if (serviceTimeConfigResult.IsFailure)
         {
             return Result<AvailableSlotsResponse>.Failure(serviceTimeConfigResult.ErrorInfo);
@@ -66,14 +68,16 @@ public class BookingService(
         // 2. TÍNH TOÁN VÀ PHÂN BỔ TẢI CỦA CÁC LỊCH HẸN HIỆN TẠI (LỊCH CŨ)
         // ==========================================
 
-        var existingAppointmentsResult = await appointmentRepository.GetExistingAppointmentsAsync(request.Date, cancellationToken);
+        var existingAppointmentsResult =
+            await appointmentRepository.GetExistingAppointmentsAsync(request.Date, cancellationToken);
         if (existingAppointmentsResult.IsFailure)
         {
             return Result<AvailableSlotsResponse>.Failure(existingAppointmentsResult.ErrorInfo);
         }
 
         // Gọi Domain dựng mảng RAM cục bộ
-        var (staffTimeLine, chemicalTimeLine, cuttingTimeLine) = BookingEngine.BuildTimelines(existingAppointmentsResult.Value);
+        var (staffTimeLine, chemicalTimeLine, cuttingTimeLine) =
+            BookingEngine.BuildTimelines(existingAppointmentsResult.Value);
         var timelinesCtx = new TimeLinesCtx(staffTimeLine, chemicalTimeLine, cuttingTimeLine);
 
         // ==========================================
@@ -144,12 +148,21 @@ public class BookingService(
         // ==========================================
         // 🧼 BƯỚC 2: GỌT RỬA VÀ CHUẨN HÓA DỮ LIỆU
         // ==========================================
-        // Ép số giây và mili-giây về 0 để bảo toàn tính toán băm block trên RAM
-        var rawStartTime = request.StartTime.UtcDateTime;
-        var sanitizedStartTime = new DateTime(
-            rawStartTime.Year, rawStartTime.Month, rawStartTime.Day,
-            rawStartTime.Hour, rawStartTime.Minute, 0, 0, DateTimeKind.Utc);
+        var berlinZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
 
+        // 1. Chuyển đổi Request Time về đúng múi giờ Berlin (Giữ nguyên gốc DateTimeOffset của .NET)
+        var berlinTimeOffset = TimeZoneInfo.ConvertTime(request.StartTime, berlinZone);
+
+        // 2. Lấy ra NGÀY VẬT LÝ thực tế tại nước Đức trước khi bị UTC kéo lùi giờ
+        var targetDate = DateOnly.FromDateTime(berlinTimeOffset.DateTime);
+
+        // 3. Gọt sạch số giây và mili-giây trên kim đồng hồ nước Đức
+        var sanitizedBerlinTime = new DateTime(
+            berlinTimeOffset.Year, berlinTimeOffset.Month, berlinTimeOffset.Day,
+            berlinTimeOffset.Hour, berlinTimeOffset.Minute, 0, 0, DateTimeKind.Unspecified);
+
+        // 4. Quy đổi cục đã sạch về lại UTC chuẩn chỉ để nạp xuống Postgres TIMESTAMPTZ
+        var sanitizedStartTime = TimeZoneInfo.ConvertTimeToUtc(sanitizedBerlinTime, berlinZone);
         // Chuẩn hóa sdt về chuẩn quốc tế +49...
         string normalizedPhone = PhoneHelper.NormalizeGermanPhone(request.Phone);
 
@@ -157,7 +170,8 @@ public class BookingService(
         // ⚡ BƯỚC 3: MỞ ĐƯỜNG ỐNG VÀ KÍCH HOẠT TRANSACTION SERIALIZABLE ASYNC
         // ==========================================
         await using var connection = await connectionFactory.CreateConnectionAsync(cancellationToken);
-        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        await using var transaction =
+            await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
 
         // ==========================================
         // 🧠 BƯỚC 4: ĐỌC CẤU HÌNH THỜI GIAN TRÊN RAM
@@ -180,15 +194,16 @@ public class BookingService(
         // 📐 BƯỚC 5: TRIỆU HỒI DOMAIN CHECK TẢI TỔNG CỦA CẢ TIỆM (SALON POOL)
         // ==========================================
         // Lôi sạch lịch cũ của cả tiệm lên (Dữ liệu của toàn bộ thợ gộp lại để tính tổng tải gánh)
-        var targetDate = DateOnly.FromDateTime(sanitizedStartTime);
-        var existingAppointmentsResult = await appointmentRepository.GetExistingAppointmentsAsync(targetDate, cancellationToken);
+        var existingAppointmentsResult =
+            await appointmentRepository.GetExistingAppointmentsAsync(targetDate, cancellationToken);
         if (existingAppointmentsResult.IsFailure)
         {
             return Result<Guid>.Failure(existingAppointmentsResult.ErrorInfo);
         }
 
         // Gọi bộ não Domain dựng Bản đồ tải trên RAM
-        var (staffTimeLine, chemicalTimeLine, cuttingTimeLine) = BookingEngine.BuildTimelines(existingAppointmentsResult.Value);
+        var (staffTimeLine, chemicalTimeLine, cuttingTimeLine) =
+            BookingEngine.BuildTimelines(existingAppointmentsResult.Value);
         var timelinesCtx = new TimeLinesCtx(staffTimeLine, chemicalTimeLine, cuttingTimeLine);
 
         // Tính bối cảnh gác cổng thời gian thực nước Đức
@@ -212,7 +227,7 @@ public class BookingService(
             NewServiceSegment: newServiceSegment
         );
 
-        int targetBlockIdx = AppointmentTimeSegment.ConvertTimeToBlockIndex(TimeOnly.FromDateTime(sanitizedStartTime));
+        int targetBlockIdx = AppointmentTimeSegment.ConvertTimeToBlockIndex(TimeOnly.FromDateTime(sanitizedBerlinTime));
         // Domain kiểm tra xem Block được chọn hợp lệ.
         bool isSlotStillAvailable = BookingEngine.IsSlotValid(targetBlockIdx, reqCtx, timelinesCtx);
         if (!isSlotStillAvailable)
@@ -231,7 +246,8 @@ public class BookingService(
             return Result<Guid>.Failure(customerResult.ErrorInfo);
         }
 
-        var customerIdResult = await customerRepository.UpsertCustomerAsync(customerResult.Value, transaction, cancellationToken);
+        var customerIdResult =
+            await customerRepository.UpsertCustomerAsync(customerResult.Value, transaction, cancellationToken);
         if (customerIdResult.IsFailure)
         {
             return Result<Guid>.Failure(customerIdResult.ErrorInfo);

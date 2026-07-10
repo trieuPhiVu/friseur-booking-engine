@@ -1,0 +1,204 @@
+@using FriseurBooking.Application.DTOs
+@using FriseurBooking.Application.Services
+@using FriseurBooking.Domain.Results
+
+<div class="space-y-6">
+    @if (!IsSuccess)
+    {
+        <!-- NÚT QUAY LẠI TỐI GIẢN -->
+        <button @onclick="HandleBack" disabled="@IsSubmitting" type="button"
+                class="text-[11px] uppercase tracking-widest text-[#2D362E]/50 hover:text-[#2D362E] flex items-center space-x-1.5 transition-colors disabled:opacity-50">
+            <span>← Zurück zur Uhrzeit</span>
+        </button>
+
+        <!-- KHUNG THÔNG TIN KHÁCH HÀNG: Ép phẳng về góc vuông rounded-sm, tiệp màu nền form -->
+        <div
+            class="grid grid-cols-1 md:grid-cols-12 gap-8 bg-[#FDFBF7] p-6 md:p-8 rounded-sm border border-[#2D362E]/10 shadow-sm">
+
+            <EditForm EditContext="_editContext" OnValidSubmit="HandleSubmitAsync" class="md:col-span-7 space-y-5">
+                <FluentValidationValidator/>
+
+                <div class="space-y-1">
+                    <h3 class="font-serif text-base font-normal uppercase tracking-wide text-[#2D362E]">
+                        Kontaktinformationen
+                    </h3>
+                    <p class="text-[11px] font-light text-[#2D362E]/60">
+                        Bitte füllen Sie Ihre Daten korrekt aus, um eine Bestätigung zu erhalten.
+                    </p>
+                </div>
+
+                @if (!string.IsNullOrEmpty(ErrorMessage))
+                {
+                    <div
+                        class="text-[11px] text-red-600 font-light p-3 bg-red-50 rounded-sm border border-red-100 flex items-start space-x-2">
+                        <span>⚠️</span>
+                        <span>@ErrorMessage</span>
+                    </div>
+                }
+
+                <!-- KHỐI INPUT CHUẨN FLAT MAGAZINE: Nền trắng, viền mảnh chuyển màu Yến mạch khi focus -->
+                <div class="space-y-4 pt-2">
+                    <div class="space-y-1.5">
+                        <label class="text-[10px] font-medium uppercase tracking-widest text-[#2D362E]/50">Vor- &
+                            Nachname *</label>
+                        <InputText @bind-Value="State.CustomerForm.FullName" disabled="@IsSubmitting" @bind-Value:after="TriggerValidation"
+                                   placeholder="z.B. Max Mustermann"
+                                   class="w-full px-4 py-3 bg-white text-xs rounded-sm border border-[#2D362E]/10 text-[#2D362E] focus:outline-none focus:border-[#C2B29E] transition-colors duration-300 shadow-sm placeholder:text-[#2D362E]/30"/>
+                        <ValidationMessage For="@(() => State.CustomerForm.FullName)"
+                                           class="text-red-500 text-[10px] block mt-1"/>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="space-y-1.5">
+                            <label class="text-[10px] font-medium uppercase tracking-widest text-[#2D362E]/50">Telefonnummer
+                                *</label>
+                            <InputText @bind-Value="State.CustomerForm.Phone" type="tel" disabled="@IsSubmitting" @bind-Value:after="TriggerValidation" 
+                                       placeholder="z.B. +49 176..."
+                                       class="w-full px-4 py-3 bg-white text-xs rounded-sm border border-[#2D362E]/10 text-[#2D362E] focus:outline-none focus:border-[#C2B29E] transition-colors duration-300 shadow-sm placeholder:text-[#2D362E]/30"/>
+                            <ValidationMessage For="@(() => State.CustomerForm.Phone)"
+                                               class="text-red-500 text-[10px] block mt-1"/>
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <label class="text-[10px] font-medium uppercase tracking-widest text-[#2D362E]/50">E-Mail-Adresse
+                                *</label>
+                            <InputText @bind-Value="State.CustomerForm.Email" type="email" disabled="@IsSubmitting" @bind-Value:after="TriggerValidation"
+                                       placeholder="max@example.de"
+                                       class="w-full px-4 py-3 bg-white text-xs rounded-sm border border-[#2D362E]/10 text-[#2D362E] focus:outline-none focus:border-[#C2B29E] transition-colors duration-300 shadow-sm placeholder:text-[#2D362E]/30"/>
+                            <ValidationMessage For="@(() => State.CustomerForm.Email)"
+                                               class="text-red-500 text-[10px] block mt-1"/>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label class="text-[10px] font-medium uppercase tracking-widest text-[#2D362E]/50">Hinweise für
+                            Ihren Stylisten (Optional)</label>
+                        <InputTextArea @bind-Value="State.CustomerForm.Notes" disabled="@IsSubmitting" rows="3"
+                                       placeholder="Besondere Anmerkungen für den Stylisten..."
+                                       class="w-full px-4 py-3 bg-white text-xs rounded-sm border border-[#2D362E]/10 text-[#2D362E] focus:outline-none focus:border-[#C2B29E] transition-colors duration-300 shadow-sm placeholder:text-[#2D362E]/30 resize-none min-h-[80px]"/>
+                        <ValidationMessage For="@(() => State.CustomerForm.Notes)" class="text-red-500 text-[10px] block mt-1"/>
+                    </div>
+                </div>
+
+                <!-- NÚT XÁC NHẬN ĐẶT LỊCH CHÍNH THỨC: Đảo cực màu nền Yến mạch khi hover -->
+                <div class="pt-4">
+                    <button type="submit" disabled="@IsSubmitting"
+                            class="w-full inline-flex items-center justify-center space-x-2 text-[#FDFBF7] bg-[#2D362E] hover:bg-[#C2B29E] hover:text-[#2D362E] font-semibold uppercase tracking-widest text-[11px] rounded-sm px-6 py-3.5 shadow-md shadow-[#2D362E]/5 active:scale-98 transition-all duration-300 group">
+                        <div class="flex items-center justify-center space-x-2 py-0.5">
+                            @if (IsSubmitting)
+                            {
+                                <span
+                                    class="w-3.5 h-3.5 border-2 border-[#FDFBF7]/30 border-t-[#FDFBF7] rounded-sm animate-spin block shrink-0"></span>
+                                <span class="tracking-widest uppercase font-semibold text-[11px] animate-pulse">Wird verarbeitet...</span>
+                            }
+                            else
+                            {
+                                <span class="tracking-widest uppercase font-semibold text-[11px]">Termin verbindlich buchen</span>
+                            }
+                        </div>
+                    </button>
+
+                    <span
+                        class="block text-center text-[10px] font-light text-[#2D362E]/40 mt-3 leading-normal tracking-wide">
+                        Mit Klick auf den Button wird Ihr Termin fest in unserem System reserviert.
+                    </span>
+                </div>
+            </EditForm>
+
+            <!-- CỘT PHẢI: TỔNG HỢP ĐƠN HÀNG (ZUSAMMENFASSUNG) -->
+            <div
+                class="md:col-span-5 border-t md:border-t-0 md:border-l border-[#2D362E]/10 pt-6 md:pt-0 md:pl-6 flex flex-col justify-between">
+                <div class="space-y-4">
+                    <h4 class="text-[11px] font-semibold text-[#2D362E] uppercase tracking-[0.2em]">Zusammenfassung</h4>
+
+                    <div class="bg-white p-4 rounded-sm border border-[#2D362E]/5 space-y-3.5 text-xs shadow-sm">
+                        <div>
+                            <span class="text-[9px] text-[#C2B29E] font-semibold uppercase tracking-widest block">Datum & Uhrzeit</span>
+                            <p class="font-serif font-normal text-[#2D362E] text-sm mt-0.5">
+                                @if (State.TargetDateTime.HasValue)
+                                {
+                                    @State.TargetDateTime.Value.ToString("dd.MM.yyyy") @(" um ") @State.TargetDateTime.Value.ToString("HH:mm") @(" Uhr")
+                                }
+                                else
+                                {
+                                    <span class="text-red-500">Kein Termin gewählt</span>
+                                }
+                            </p>
+                        </div>
+                        <div class="border-t 
+border-[#2D362E]/5 pt-2.5">
+                            <span class="text-[9px] text-[#C2B29E] font-semibold uppercase tracking-widest block">System-Zeitzone</span>
+                            <p class="text-[10px] font-mono text-[#2D362E]/60 mt-0.5">Berlin Zeit (CET/CEST)</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div
+                    class="text-[10px] font-light leading-relaxed text-[#2D362E]/40 pt-6 border-t border-[#2D362E]/5 mt-6">
+                    Ihre Daten werden nach DSGVO-Richtlinien verarbeitet und ausschließlich für die Verwaltung von Terminen im Salon verwendet.
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <!-- TRẠNG THÁI: ĐẶT LỊCH THÀNH CÔNG GÓC VUÔNG CAO CẤP (100% DEUTSCH) -->
+        <div
+            class="text-center py-12 bg-white rounded-sm border border-[#2D362E]/10 p-6 md:p-10 max-w-xl mx-auto space-y-6 animate-in fade-in zoom-in-95 duration-500 shadow-sm overflow-hidden relative">
+
+            <!-- Đường kẻ chỉ màu Yến mạch tinh tế phía trên voucher -->
+            <div class="absolute top-0 inset-x-0 h-1 bg-[#C2B29E]"></div>
+
+            <!-- Icon tích góc vuông tối giản -->
+            <div
+                class="h-12 w-12 border border-[#2D362E]/20 text-[#2D362E] rounded-sm flex items-center justify-center mx-auto text-xl bg-[#FDFBF7]">
+                ✓
+            </div>
+
+            <div class="space-y-2">
+                <h3 class="font-serif text-2xl text-[#2D362E] tracking-tight">Vielen Dank für Ihre Buchung!</h3>
+                <p class="text-xs text-[#2D362E]/60 font-light leading-relaxed max-w-sm mx-auto">
+                    Ihr Wunschtermin wurde erfolgreich registriert. Eine Bestätigungs-E-Mail wurde automatisch an <span
+                        class="font-medium text-[#2D362E]">@State.CustomerForm.Email</span> gesendet.
+                </p>
+            </div>
+
+            <!-- VOUCHER TÓM TẮT GÓC VUÔNG -->
+            <div
+                class="bg-[#FDFBF7] p-5 rounded-sm border border-[#2D362E]/5 text-xs text-left space-y-3 max-w-sm mx-auto shadow-sm">
+                <div class="flex justify-between items-center pb-1">
+                    <span
+                        class="text-[9px] text-[#C2B29E] font-semibold uppercase tracking-widest">Buchungsdetails</span>
+                    <span
+                        class="text-[9px] font-mono bg-[#2D362E]/5 px-2 py-0.5 rounded-sm text-[#2D362E]">ID: #@CreatedBookingId.ToString().Substring(0, 5).ToUpper()</span>
+                </div>
+
+                <p class="text-[#2D362E]/70 font-light flex justify-between border-t border-dashed border-[#2D362E]/10 pt-2.5">
+                    <span>Datum:</span>
+                    <span class="font-medium text-[#2D362E]">@State.TargetDateTime?.ToString("dd.MM.yyyy")</span>
+                </p>
+                <p class="text-[#2D362E]/70 font-light flex justify-between border-t border-dashed border-[#2D362E]/10 pt-2.5">
+                    <span>Uhrzeit:</span>
+                    <span class="font-medium text-[#2D362E]">@State.TargetDateTime?.ToString("HH:mm") Uhr</span>
+                </p>
+                <p class="text-[#2D362E]/70 font-light flex justify-between border-t border-dashed border-[#2D362E]/10 pt-2.5">
+                    <span>Standort:</span>
+                    <span class="font-medium text-[#2D362E]">Friseur Hung Style Berlin</span>
+                </p>
+            </div>
+
+            <!-- HỆ THỐNG ACTION BUTTONS GÓC VUÔNG ĐỒNG BỘ -->
+            <div class="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3 max-w-sm mx-auto">
+                <a href="/" @onclick="CompleteBookingSession"
+                   class="w-full sm:w-auto text-center px-6 py-3 bg-[#2D362E] hover:bg-[#C2B29E] text-[#FDFBF7] hover:text-[#2D362E] text-[11px] font-semibold tracking-widest uppercase rounded-sm transition-all duration-300 shadow-sm active:scale-[0.98]">
+                    Zur Startseite
+                </a>
+
+                <button type="button" @onclick="AddToCalendarAsync"
+                        class="w-full sm:w-auto text-center px-6 py-3 bg-white hover:bg-zinc-50 text-[#2D362E] border border-[#2D362E]/20 text-[11px] font-semibold tracking-widest uppercase rounded-sm transition-all duration-300 active:scale-[0.98]">
+                    Kalender +
+                </button>
+            </div>
+        </div>
+    }
+</div>

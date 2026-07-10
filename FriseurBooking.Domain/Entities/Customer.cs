@@ -15,7 +15,7 @@ public partial class Customer
     public string FullName { get; private set; }
     public string Phone { get; private set; }
     public string? Email { get; private set; }
-    private int NoShowCount  { get; set; }
+    public int NoShowCount  { get; set; }
     public DateTime CreatedAt { get; private set; }
     
     private Customer(Guid id, string fullName, string phone, string? email, int noShowCount, DateTime createdAt)
