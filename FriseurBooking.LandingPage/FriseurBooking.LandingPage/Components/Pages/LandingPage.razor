@@ -152,7 +152,9 @@
             <div
                 class="max-w-3xl mx-auto bg-white p-6 md:p-10 rounded-sm border border-[#2D362E]/5 shadow-sm space-y-8 transition-all duration-500">
                 <div class="divide-y divide-[#2D362E]/5">
-                    @foreach (var service in FilteredServices)
+
+                    @* 🎯 CHÌA KHÓA VÀNG: Ép vòng lặp chỉ lấy 5 đứa nếu chưa được bấm Mở Rộng *@
+                    @foreach (var service in (IsAllServicesExpanded ? FilteredServices : FilteredServices.Take(5)))
                     {
                         <div class="flex justify-between items-end py-4 first:pt-0 last:pb-0 group transition-all">
                             <div class="space-y-1.5 pr-4 flex-1">
@@ -166,14 +168,14 @@
 
                                 <div
                                     class="flex items-center space-x-3 text-[11px] text-[#2D362E]/40 font-light tracking-wide">
-                                <span class="flex items-center">
-                                    <svg class="w-3 h-3 mr-1 opacity-60" fill="none" stroke="currentColor"
-                                         stroke-width="1.5" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round"
-                                              d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"></path>
-                                    </svg>
-                                    @service.TotalDurationMinutes Min
-                                </span>
+                        <span class="flex items-center">
+                            <svg class="w-3 h-3 mr-1 opacity-60" fill="none" stroke="currentColor" stroke-width="1.5"
+                                 viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                      d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"></path>
+                            </svg>
+                            @service.TotalDurationMinutes Min
+                        </span>
                                     @if (!string.Equals(service.HairLength, "All", StringComparison.OrdinalIgnoreCase))
                                     {
                                         <span>• Haar: @service.HairLength</span>
@@ -182,10 +184,36 @@
                             </div>
 
                             <div class="text-right z-10 bg-white pl-2">
-                            <span class="font-semibold text-sm md:text-base text-[#2D362E] tracking-tight">
-                                @(string.IsNullOrEmpty(service.DisplayPrice) ? "Auf Anfrage" : service.DisplayPrice)
-                            </span>
+                    <span class="font-semibold text-sm md:text-base text-[#2D362E] tracking-tight">
+                        @(string.IsNullOrEmpty(service.DisplayPrice) ? "Auf Anfrage" : service.DisplayPrice)
+                    </span>
                             </div>
+                        </div>
+                    }
+
+                    @* NÚT THU MỞ PHẲNG (Giữ nguyên logic chuẩn của anh) *@
+                    @if (FilteredServices.Count > 5)
+                    {
+                        <div class="text-center pt-6 border-t border-[#2D362E]/5">
+                            <button @onclick="ToggleServicesExpand" type="button"
+                                    class="inline-flex items-center space-x-2 text-[10px] font-semibold tracking-widest uppercase text-[#C2B29E] hover:text-[#2D362E] transition-colors duration-300 underline underline-offset-8 decoration-[#C2B29E]/30">
+                                @if (IsAllServicesExpanded)
+                                {
+                                    <span>Weniger anzeigen (Thu gọn bảng giá)</span>
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                                              d="M5 15l7-7 7 7"></path>
+                                    </svg>
+                                }
+                                else
+                                {
+                                    <span>Alle @FilteredServices.Count Leistungen anzeigen (Xem tất cả)</span>
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                                              d="M19 9l-7 7-7-7"></path>
+                                    </svg>
+                                }
+                            </button>
                         </div>
                     }
                 </div>

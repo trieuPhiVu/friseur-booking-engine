@@ -9,8 +9,7 @@ namespace FriseurBooking.LandingPage.Components.Pages;
 public partial class LandingPage
 {
     // 1. Đảm bảo có cái này để file HTML gọi CatalogService (hoặc dùng để chạy OnInitializedAsync)
-    [Inject]
-    protected IPublicCatalogService CatalogService { get; set; } = null!;
+    [Inject] protected IPublicCatalogService CatalogService { get; set; } = null!;
 
     // 2. Đảm bảo có biến này để khối @if (ServiceResult == null) ngoài HTML bắt trạng thái Loading/Error
     protected Result<IReadOnlyList<PublicServiceDto>>? ServiceResult;
@@ -20,8 +19,19 @@ public partial class LandingPage
 
     // 4. Đảm bảo có biến này để thuật toán kiểm tra Tab nào đang được chọn (Active) nhằm đổi màu nút bấm
     protected string ActiveCategory = "";
+
     // Danh sách service đã lọc theo Tab hiện tại (Dùng cái này thay cho hàm giúp tối ưu Re-render)
     protected List<PublicServiceDto> FilteredServices = [];
+
+    // Biến trạng thái kiểm tra xem khách có bấm mở rộng bảng giá hay không
+    protected bool IsAllServicesExpanded { get; set; } = false;
+
+    // Hàm bổ trợ chuyển đổi trạng thái thu mở bảng giá
+    protected void ToggleServicesExpand()
+    {
+        IsAllServicesExpanded = !IsAllServicesExpanded;
+        StateHasChanged();
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -34,7 +44,7 @@ public partial class LandingPage
             {
                 UniqueCategories = ServiceResult.Value.Select(x => x.CategoryName).Distinct().ToList();
                 ActiveCategory = UniqueCategories.FirstOrDefault() ?? "";
-                
+
                 // Lọc dữ liệu lần đầu tiên khi vừa tải trang xong
                 FilterServicesByActiveCategory();
             }
@@ -52,6 +62,7 @@ public partial class LandingPage
         if (ActiveCategory == categoryName) return;
 
         ActiveCategory = categoryName;
+        IsAllServicesExpanded = false;
         FilterServicesByActiveCategory(); // Cập nhật lại danh sách hiển thị
         StateHasChanged();
     }
