@@ -32,6 +32,11 @@ public class BookingState
     // BƯỚC 3: THÔNG TIN KHÁCH
     public CustomerFormModel CustomerForm { get; set; } = new();
 
+    // BƯỚC 3: TRẠNG THÁI SUBMIT (nâng lên State để Master Footer ở component cha đọc được
+    // nhằm hiển thị spinner / khoá nút / ẩn footer khi đặt lịch thành công)
+    public bool IsSubmitting { get; set; }
+    public bool IsSuccess { get; set; }
+
     // ==========================================
     // 4. CƠ CHẾ ĐỒNG BỘ GIAO DIỆN
     // ==========================================
@@ -63,6 +68,12 @@ public class BookingState
         ErrorMessage = null;
         TargetDateTime = null;
         CustomerForm = new();
+        IsSubmitting = false;
+        IsSuccess = false;
         NotifyStateChanged();
     }
+    // 🎯 ĐIỂM BỔ SUNG: Thuộc tính tự động truy vết ngược dịch vụ từ ID lưu trong State
+    // Giúp Stage 2 và Stage 3 lôi tên, giá tiền ra hiển thị một cách reactive mượt mà
+    public PublicServiceDto? SelectedService => 
+        ServiceResult?.Value?.FirstOrDefault(x => x.Id == TargetServiceId);
 }

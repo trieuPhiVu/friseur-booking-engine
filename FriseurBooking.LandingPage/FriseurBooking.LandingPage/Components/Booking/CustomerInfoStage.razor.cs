@@ -14,9 +14,8 @@ public partial class CustomerInfoStage : IDisposable
 
     [Inject] protected BookingCoordinator Coordinator { get; set; } = null!;
 
-    // Hứng 2 tài sản tối cao từ bộ điều phối cha truyền sang
-    protected bool IsSubmitting = false;
-    protected bool IsSuccess = false;
+    // IsSubmitting/IsSuccess đã được nâng lên BookingState để Master Footer (component cha) đọc chung;
+    // ở đây chỉ giữ các trạng thái cục bộ thuần cho màn Success của Stage này.
     protected string? ErrorMessage;
     protected Guid CreatedBookingId;
 
@@ -96,11 +95,6 @@ public partial class CustomerInfoStage : IDisposable
             _editContext.OnFieldChanged -= HandleFieldChanged;
         }
     }
-    protected void HandleBack()
-    {
-        Coordinator.MoveBack();
-    }
-
     protected async Task HandleSubmitAsync()
     {
         if (_editContext is null) return;
@@ -114,8 +108,9 @@ public partial class CustomerInfoStage : IDisposable
         {
             return;
         }
-        IsSubmitting = true;
+        State.IsSubmitting = true;
         ErrorMessage = null;
+        State.NotifyStateChanged(); // Master Footer hiện spinner + khoá nút
 
         // Giao quyền submit cho nhạc trưởng và truyền EditContext qua để map lỗi nếu có thất bại
         var result = await Coordinator.ConfirmAndSubmitAsync(_editContext, _messageStore!);
@@ -123,7 +118,7 @@ public partial class CustomerInfoStage : IDisposable
         if (result.IsSuccess)
         {
             CreatedBookingId = result.Value;
-            IsSuccess = true;
+            State.IsSuccess = true;
         }
         else if (result.ValidationErrors == null || !result.ValidationErrors.Any())
         {
@@ -131,7 +126,8 @@ public partial class CustomerInfoStage : IDisposable
             ErrorMessage = result.Message ?? "Etwas schief gelaufen";
         }
 
-        IsSubmitting = false;
+        State.IsSubmitting = false;
+        State.NotifyStateChanged(); // Master Footer ẩn (khi thành công) hoặc mở khoá nút lại
     }
 
     private void AddToCalendarAsync()

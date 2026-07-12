@@ -1,3 +1,77 @@
 @import "tailwindcss";
 
 @source "../**/*.razor";
+
+/* Breakpoint riêng cho thanh NavMenu: đủ chỗ cho 8 link mới hiện hàng ngang,
+   dưới ngưỡng này thu về nút hamburger. */
+@theme {
+    --breakpoint-nav: 70rem; /* 1120px */
+}
+
+
+/* =========================================================================
+   POPUP ĐẶT LỊCH — animation mở/đóng (Tailwind không biểu diễn được @starting-style)
+   Desktop: mờ dần + trượt nhẹ. Mobile: trượt lên kiểu bottom-sheet.
+   
+   Suy biến an toàn: trình duyệt cũ không hỗ trợ @starting-style thì hiện tức thì.
+   ========================================================================= */
+#bookingModal {
+    opacity: 1;
+    transform: translateY(0);
+    transition:
+        opacity 0.35s ease,
+        transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+        overlay 0.35s ease allow-discrete,
+        display 0.35s ease allow-discrete;
+}
+
+/* Trạng thái ẩn (trước khi mở & sau khi đóng) */
+#bookingModal:not([open]) {
+    opacity: 0;
+    transform: translateY(1rem);
+}
+
+/* Trạng thái bắt đầu ngay khi mở (enter) */
+@starting-style {
+    #bookingModal[open] {
+        opacity: 0;
+        transform: translateY(1rem);
+    }
+}
+
+/* Nền mờ (backdrop) cũng mờ dần theo */
+#bookingModal::backdrop {
+    opacity: 1;
+    transition:
+        opacity 0.35s ease,
+        overlay 0.35s ease allow-discrete,
+        display 0.35s ease allow-discrete;
+}
+#bookingModal:not([open])::backdrop {
+    opacity: 0;
+}
+@starting-style {
+    #bookingModal[open]::backdrop {
+        opacity: 0;
+    }
+}
+
+/* Mobile: trượt trọn từ dưới lên như bottom-sheet */
+@media (max-width: 767px) {
+    #bookingModal:not([open]) {
+        transform: translateY(100%);
+    }
+    @starting-style {
+        #bookingModal[open] {
+            transform: translateY(100%);
+        }
+    }
+}
+
+/* Footer hành động cố định của wizard (fixed/sticky bottom-0 trong từng stage):
+   cộng thêm Safe Area iPhone vào đệm đáy để nút CTA không dán sát mép dưới /
+   không bị home indicator che. Trên desktop env()=0 nên giữ nguyên đệm gốc. */
+#bookingModal .fixed.bottom-0,
+#bookingModal .sticky.bottom-0 {
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+}

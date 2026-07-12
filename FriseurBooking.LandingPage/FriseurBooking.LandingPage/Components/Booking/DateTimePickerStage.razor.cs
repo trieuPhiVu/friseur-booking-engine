@@ -92,26 +92,5 @@ namespace FriseurBooking.LandingPage.Components.Booking
             State.SelectedTimeSlot = slot;
             State.NotifyStateChanged();
         }
-        protected async Task ProceedToStep3()
-        {
-            if (string.IsNullOrEmpty(State.SelectedTimeSlot)) return;
-
-            var timeParts = State.SelectedTimeSlot.Split(':');
-            int hours = int.Parse(timeParts[0]);
-            int minutes = int.Parse(timeParts[1]);
-
-            var localDateTime = new DateTime(State.SelectedDate.Year, State.SelectedDate.Month, State.SelectedDate.Day, hours, minutes, 0,
-                DateTimeKind.Unspecified);
-            TimeZoneInfo berlinZone = TimeZoneInfo.FindSystemTimeZoneById("W. Europe Standard Time");
-            DateTimeOffset finalBookingTime = new DateTimeOffset(localDateTime, berlinZone.GetUtcOffset(localDateTime));
-
-            // Báo cho nhạc trưởng chốt hạ để nhảy sang bước 3
-            Coordinator.SelectDateTime(finalBookingTime, State.SelectedTimeSlot);
-        }
-
-        protected void HandleBack()
-        {
-            Coordinator.MoveBack();
-        }
     }
 }

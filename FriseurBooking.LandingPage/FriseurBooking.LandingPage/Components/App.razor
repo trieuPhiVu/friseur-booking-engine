@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="utf-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"/>
     <base href="/"/>
     <link rel="stylesheet" href="css/app.css"/> <!-- Nhớ kiểm tra lại đường dẫn file app.css của anh nha -->
     <link rel="stylesheet" href="FriseurBooking.LandingPage.styles.css"/>
@@ -14,6 +14,51 @@
 <body>
 <Routes @rendermode="InteractiveServer" />
 <script src="_framework/blazor.web.js"></script>
+<script>
+    // Cuộn mượt tới section theo id, dùng cho các NavLink (tránh lỗi phải bấm 2 lần của Blazor router)
+    window.scrollToSection = (id) => {
+        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    // ===== POPUP ĐẶT LỊCH (bottom-sheet mobile / card desktop) =====
+    // Mở popup + khóa cuộn nền (tránh scroll-bleed trên iOS Safari)
+    window.openBooking = () => {
+        const d = document.getElementById('bookingModal');
+        if (!d) return;
+        if (!d.open) d.showModal();
+        document.body.classList.add('overflow-hidden');
+    };
+
+    // Đóng popup (sự kiện 'close' bên dưới sẽ tự mở khóa cuộn + reset wizard)
+    window.closeBooking = () => {
+        document.getElementById('bookingModal')?.close();
+    };
+
+    // Được BookingWizardCoordinator gọi 1 lần để gắn listener và cầu nối .NET
+    window.registerBookingDialog = (dotNetRef) => {
+        const d = document.getElementById('bookingModal');
+        if (!d || d.dataset.bound === 'true') return;
+        d.dataset.bound = 'true';
+
+        // Bấm ra vùng nền (::backdrop) thì đóng popup
+        d.addEventListener('click', (e) => {
+            if (e.target === d) d.close();
+        });
+
+        // Khi đóng (nút ✕, phím Esc, bấm nền): mở khóa cuộn nền + báo .NET reset wizard
+        d.addEventListener('close', () => {
+            document.body.classList.remove('overflow-hidden');
+            dotNetRef.invokeMethodAsync('OnDialogClosed');
+        });
+
+        // Bàn phím ảo: đưa ô đang nhập vào giữa vùng nhìn thấy để không bị che
+        d.addEventListener('focusin', (e) => {
+            if (e.target.matches('input, textarea, select')) {
+                setTimeout(() => e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }), 100);
+            }
+        });
+    };
+</script>
 </body>
 
 </html>

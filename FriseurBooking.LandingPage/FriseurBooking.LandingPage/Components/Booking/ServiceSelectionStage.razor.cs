@@ -11,9 +11,6 @@ public partial class ServiceSelectionStage
     [Inject] protected BookingState State { get; set; } = null!;
     [Inject] protected BookingCoordinator Coordinator { get; set; } = null!;
 
-    // Biến này chỉ dùng để bind tạm thời trạng thái click lún trên UI hiện tại
-    protected Guid CurrentSelectedId = Guid.Empty;
-    
     #region TOÀN BỘ QUẢN LÝ TAILWIND CLASS Ở ĐÂY
 
         // 1. Quản lý màu sắc cốt lõi (Nếu đổi màu tiệm, chỉ cần đổi mã HEX tại đây)
@@ -48,36 +45,24 @@ public partial class ServiceSelectionStage
 
         #endregion
 
-    // Hàm Property rút gọn để lấy dịch vụ đang chọn
-    protected PublicServiceDto? SelectedService => State.ServiceResult?.Value?.FirstOrDefault(x => x.Id == CurrentSelectedId);
-
     protected override async Task OnInitializedAsync()
     {
+        // Danh sách dịch vụ + trạng thái chọn (State.TargetServiceId) đều đã nằm trong kho,
+        // nên quay lại từ Bước 2 sẽ tự khôi phục highlight mà không cần biến cục bộ.
         await Coordinator.LoadAvailableServicesAsync();
-
-        // Khôi phục lại trạng thái nếu user từ bước 2 bấm back về bước 1
-        if (State.TargetServiceId.HasValue)
-        {
-            CurrentSelectedId = State.TargetServiceId.Value;
-        }
     }
 
     protected void ChangeCategory(string catName)
     {
         State.ActiveCategory = catName;
-        CurrentSelectedId = Guid.Empty; // Xóa bóng ma chọn nhầm dịch vụ ở tab cũ
-        State.NotifyStateChanged();     // Bắn tín hiệu làm tươi giao diện
-    }
-    protected void SelectService(Guid id)
-    {
-        CurrentSelectedId = (CurrentSelectedId == id) ? Guid.Empty : id;
+        State.TargetServiceId = null;   // Xóa bóng ma chọn nhầm dịch vụ ở tab cũ
+        State.NotifyStateChanged();     // Bắn tín hiệu làm tươi giao diện (kể cả Master Footer)
     }
 
-    protected async Task ConfirmAndProceed()
+    // Chọn/bỏ chọn dịch vụ: ghi thẳng vào kho để Master Footer ở component cha phản ứng ngay
+    protected void SelectService(Guid id)
     {
-        if (CurrentSelectedId != Guid.Empty)
-        {
-            Coordinator.SelectService(CurrentSelectedId);
-        }
+        State.TargetServiceId = (State.TargetServiceId == id) ? null : id;
+        State.NotifyStateChanged();
     }
 }
