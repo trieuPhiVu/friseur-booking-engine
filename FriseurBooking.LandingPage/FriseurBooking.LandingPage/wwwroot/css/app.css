@@ -578,9 +578,6 @@
   .mr-1 {
     margin-right: var(--spacing);
   }
-  .mr-auto {
-    margin-right: auto;
-  }
   .mb-0 {
     margin-bottom: 0;
   }
@@ -719,8 +716,8 @@
   .h-\[1px\] {
     height: 1px;
   }
-  .h-\[85dvh\] {
-    height: 85dvh;
+  .h-\[90dvh\] {
+    height: 90dvh;
   }
   .h-\[360px\] {
     height: 360px;
@@ -743,11 +740,17 @@
   .max-h-\[600px\] {
     max-height: 600px;
   }
+  .max-h-full {
+    max-height: 100%;
+  }
   .min-h-\[2\.75rem\] {
     min-height: 2.75rem;
   }
   .min-h-\[90px\] {
     min-height: 90px;
+  }
+  .min-h-\[100px\] {
+    min-height: 100px;
   }
   .min-h-\[340px\] {
     min-height: 340px;
@@ -1564,8 +1567,8 @@
   .pb-24 {
     padding-bottom: calc(var(--spacing) * 24);
   }
-  .pb-\[max\(1rem\,env\(safe-area-inset-bottom\)\)\] {
-    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  .pb-\[max\(1\.1rem\,calc\(0\.5rem\+env\(safe-area-inset-bottom\)\)\)\] {
+    padding-bottom: max(1.1rem, calc(0.5rem + env(safe-area-inset-bottom)));
   }
   .pl-2 {
     padding-left: calc(var(--spacing) * 2);
@@ -1835,6 +1838,10 @@
   }
   .shadow-2xl {
     --tw-shadow: 0 25px 50px -12px var(--tw-shadow-color, rgb(0 0 0 / 0.25));
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  .shadow-\[0_-4px_20px_rgba\(0\,0\,0\,0\.02\)\] {
+    --tw-shadow: 0 -4px 20px var(--tw-shadow-color, rgba(0,0,0,0.02));
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   .shadow-\[0_4px_20px_rgba\(45\,54\,46\,0\.02\)\] {
@@ -2489,6 +2496,11 @@
       grid-template-columns: repeat(12, minmax(0, 1fr));
     }
   }
+  .md\:gap-6 {
+    @media (width >= 48rem) {
+      gap: calc(var(--spacing) * 6);
+    }
+  }
   .md\:gap-12 {
     @media (width >= 48rem) {
       gap: calc(var(--spacing) * 12);
@@ -2590,6 +2602,11 @@
   .lg\:flex-row {
     @media (width >= 64rem) {
       flex-direction: row;
+    }
+  }
+  .lg\:gap-8 {
+    @media (width >= 64rem) {
+      gap: calc(var(--spacing) * 8);
     }
   }
   .lg\:gap-16 {
