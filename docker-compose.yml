@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  # 1. Database PostgreSQL
+  friseur-db:
+    image: postgres:16-alpine
+    container_name: friseur_postgres_db
+    restart: always
+    environment:
+      POSTGRES_USER: postgres       # Chuyển về user mặc định để DbUp (EnsureDatabase) có quyền tối cao tạo DB
+      POSTGRES_PASSWORD: admin      # Đồng bộ mật khẩu giống dưới máy local của anh cho tiện
+      POSTGRES_DB: FriseurBooking   # Đổi tên DB khớp với appsettings.json của anh luôn
+    ports:
+      - "5433:5432"
+    volumes:
+      - friseur_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # 2. Chạy Migration tạo bảng (DbUp)
+  friseur-migrator:
+    container_name: friseur_db_migrator
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime-migrator # Chỉ định chạy Stage 5 trong Dockerfile
+    environment:
+      - ConnectionStrings__PostgresConnection=Server=friseur-db;Port=5432;Database=FriseurBooking;User Id=postgres;Password=admin;
+    depends_on:
+      friseur-db:
+        condition: service_healthy # Chỉ chạy migrator khi Postgres đã pass healthcheck
+
+  # 3. Web LandingPage Blazor (Kết nối trực tiếp DB)
+  friseur-landing:
+    container_name: friseur_landing_page
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime-landing # Chỉ định chạy Stage 4 trong Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__PostgresConnection=Server=friseur-db;Port=5432;Database=FriseurBooking;User Id=postgres;Password=admin;
+    depends_on:
+      friseur-migrator:
+        condition: service_completed_successfully # Chỉ bật Web khi DB đã migrate xong
+
+volumes:
+  friseur_pgdata:
