@@ -13,7 +13,7 @@ public class CustomerRepository(IDbConnectionFactory connectionFactory) : ICusto
 {
     public async Task<Result<Guid>> UpsertCustomerAsync(Customer customer, DbTransaction transaction, CancellationToken cancellationToken)
     {
-        const string sql = @"INSERT INTO Customers (id, fullname, phone, email, noshowcount, createdat)
+        const string sql = @"INSERT INTO customers (id, fullname, phone, email, noshowcount, createdat)
                              VALUES (@id, @fullname, @phone, @email, @noshowcount, @createdat)
                              ON CONFLICT (phone)
                              DO UPDATE SET

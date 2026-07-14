@@ -15,23 +15,20 @@ public class HairServiceRepository(IDbConnectionFactory connectionFactory) : IHa
     public async Task<Result<IReadOnlyList<HairService>>> GetAllAsync()
     {
         const string sql = @"
-                            SELECT Id, CategoryName, Name, HairLength, 
-                                   ServiceMinutes, WaitingMinutes, StylingMinutes, BufferMinutes, 
-                                   MaxParallelSlots, DisplayPrice, SortOrder, IsChemical, IsCutting
-                            FROM Services 
-                            ORDER BY 
-                                -- 1. Ưu tiên hàng đầu: Sắp xếp theo nhóm danh mục do anh Hưng cấu hình
-                                SortOrder ASC, 
-                                -- 2. Ưu tiên 2: Gom các dịch vụ cùng tên lại với nhau
-                                Name ASC, 
-                                -- 3. Ưu tiên 3: Ép mốc thời gian/độ dài tóc hiển thị chuẩn quy ước tiệm tóc Đức
-                                CASE HairLength
-                                    WHEN 'All'    THEN 1
-                                    WHEN 'Kurz'   THEN 2
-                                    WHEN 'Mittel' THEN 3
-                                    WHEN 'Lang'   THEN 4
-                                    ELSE 5 
-                                END ASC;";
+                            SELECT id, categoryname, name, hairlength, 
+       serviceminutes, waitingminutes, stylingminutes, bufferminutes, 
+       maxparallelslots, displayprice, sortorder, ischemical, iscutting
+FROM services 
+ORDER BY 
+    sortorder ASC, 
+    name ASC, 
+    CASE hairlength
+        WHEN 'All'    THEN 1
+        WHEN 'Kurz'   THEN 2
+        WHEN 'Mittel' THEN 3
+        WHEN 'Lang'   THEN 4
+        ELSE 5 
+    END ASC;";
         try
         {
             using var connection = await connectionFactory.CreateConnectionAsync();
@@ -49,7 +46,8 @@ public class HairServiceRepository(IDbConnectionFactory connectionFactory) : IHa
         }
     }
 
-    public async Task<Result<ServiceTimeConfig?>> GetServiceTimeConfigAsync(Guid serviceId, CancellationToken cancellationToken = default)
+    public async Task<Result<ServiceTimeConfig?>> GetServiceTimeConfigAsync(Guid serviceId,
+        CancellationToken cancellationToken = default)
     {
         const string sql = @"
             SELECT 
@@ -69,7 +67,7 @@ public class HairServiceRepository(IDbConnectionFactory connectionFactory) : IHa
 
             var serviceTimeConfig =
                 (await connection.QuerySingleOrDefaultAsync<ServiceTimeConfig>(sql, new { ServiceId = serviceId }));
-            
+
             return Result<ServiceTimeConfig?>.Success(serviceTimeConfig);
         }
         catch (Exception ex)

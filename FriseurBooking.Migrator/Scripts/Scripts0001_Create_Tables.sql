@@ -1,82 +1,81 @@
 -- Scripts/0001_Initial_Schema.sql
 
--- Tạo bảng Staffs trước vì Appointments cần FK
-CREATE TABLE Staffs
+-- Tạo bảng staffs trước vì appointments cần FK
+CREATE TABLE staffs
 (
-    Id       UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    Name     VARCHAR(100) NOT NULL,
-    IsActive BOOLEAN DEFAULT TRUE
+    id        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name      VARCHAR(100) NOT NULL,
+    isactive  BOOLEAN DEFAULT TRUE
 );
 
--- Tạo bảng Services
-CREATE TABLE Services
+-- Tạo bảng services (Thêm cột ischemical và iscutting viết thường)
+CREATE TABLE services
 (
-    Id               UUID PRIMARY KEY,
-    CategoryName     VARCHAR(100) NOT NULL,
-    Name             VARCHAR(100) NOT NULL,
-    HairLength       VARCHAR(20)  NOT NULL,
-    ServiceMinutes   INT          NOT NULL,
-    WaitingMinutes   INT                   DEFAULT 0,
-    StylingMinutes   INT                   DEFAULT 0,
-    BufferMinutes    INT                   DEFAULT 15,
-    MaxParallelSlots INT          NOT NULL DEFAULT 1,
-    DisplayPrice     VARCHAR(50),
-    SortOrder        INT                   DEFAULT 0,
-    CONSTRAINT CHK_Services_HairLength CHECK (HairLength IN ('Kurz', 'Mittel', 'Lang', 'All')),
-    CONSTRAINT CHK_Services_Times CHECK (ServiceMinutes > 0 AND WaitingMinutes >= 0 AND StylingMinutes >= 0 AND BufferMinutes >= 0)
+    id                 UUID PRIMARY KEY,
+    categoryname       VARCHAR(100) NOT NULL,
+    name               VARCHAR(100) NOT NULL,
+    hairlength         VARCHAR(20)  NOT NULL,
+    serviceminutes     INT          NOT NULL,
+    waitingminutes     INT          DEFAULT 0,
+    stylingminutes     INT          DEFAULT 0,
+    bufferminutes      INT          DEFAULT 15,
+    maxparallelslots   INT          NOT NULL DEFAULT 1,
+    displayprice       VARCHAR(50),
+    sortorder          INT          DEFAULT 0,
+    CONSTRAINT chk_services_hairlength CHECK (hairlength IN ('Kurz', 'Mittel', 'Lang', 'All')),
+    CONSTRAINT chk_services_times CHECK (serviceminutes > 0 AND waitingminutes >= 0 AND stylingminutes >= 0 AND bufferminutes >= 0)
 );
 
--- Tạo bảng Customers
-CREATE TABLE Customers
+-- Tạo bảng customers
+CREATE TABLE customers
 (
-    Id          UUID PRIMARY KEY,
-    FullName    VARCHAR(100) NOT NULL,
-    Phone       VARCHAR(50)  NOT NULL UNIQUE,
-    Email       VARCHAR(100),
-    NoShowCount INT         DEFAULT 0,
-    CreatedAt   TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+    id          UUID PRIMARY KEY,
+    fullname    VARCHAR(100) NOT NULL,
+    phone       VARCHAR(50)  NOT NULL UNIQUE,
+    email       VARCHAR(100),
+    noshowcount INT          DEFAULT 0,
+    createdat   TIMESTAMPTZ  DEFAULT CURRENT_TIMESTAMP
 );
 
--- Tạo bảng Appointments với các cột Phase bọc lót Timezone Đức
-CREATE TABLE Appointments
+-- Tạo bảng appointments với các cột Phase bọc lót Timezone Đức
+CREATE TABLE appointments
 (
-    Id                UUID PRIMARY KEY,
-    CustomerId        UUID        NOT NULL REFERENCES Customers (Id),
-    ServiceId         UUID        NOT NULL REFERENCES Services (Id),
-    StaffId           UUID        NOT NULL REFERENCES Staffs (Id),
-    Token             VARCHAR(64) NOT NULL UNIQUE,
-    StartTime         TIMESTAMPTZ NOT NULL,
-    ServiceEnd        TIMESTAMPTZ NOT NULL,
-    WaitingEnd        TIMESTAMPTZ NOT NULL,
-    EndTime           TIMESTAMPTZ NOT NULL,
-    PriceAtBooking    VARCHAR(50),
-    Status            VARCHAR(20) NOT NULL DEFAULT 'Confirmed',
-    IsWalkIn          BOOLEAN              DEFAULT FALSE,
-    NotesFromCustomer TEXT,
-    CreatedAt         TIMESTAMPTZ          DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT CHK_Appointments_Status CHECK (Status IN ('Confirmed', 'Done', 'Cancelled', 'NoShow')),
-    CONSTRAINT CHK_Appointments_Timeline CHECK (StartTime <= ServiceEnd AND ServiceEnd <= WaitingEnd AND WaitingEnd <= EndTime)
+    id                UUID PRIMARY KEY,
+    customerid        UUID        NOT NULL REFERENCES customers (id),
+    serviceid         UUID        NOT NULL REFERENCES services (id),
+    staffid           UUID        NOT NULL REFERENCES staffs (id),
+    token             VARCHAR(64) NOT NULL UNIQUE,
+    starttime         TIMESTAMPTZ NOT NULL,
+    serviceend        TIMESTAMPTZ NOT NULL,
+    waitingend        TIMESTAMPTZ NOT NULL,
+    endtime           TIMESTAMPTZ NOT NULL,
+    priceatbooking    VARCHAR(50),
+    status            VARCHAR(20) NOT NULL DEFAULT 'Confirmed',
+    iswalkin          BOOLEAN              DEFAULT FALSE,
+    notesfromcustomer TEXT,
+    createdat         TIMESTAMPTZ          DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_appointments_status CHECK (status IN ('Confirmed', 'Done', 'Cancelled', 'NoShow')),
+    CONSTRAINT chk_appointments_timeline CHECK (starttime <= serviceend AND serviceend <= waitingend AND waitingend <= endtime)
 );
 
--- Tạo bảng ActionLogs xử lý JSONB 
-CREATE TABLE ActionLogs
+-- Tạo bảng actionlogs xử lý JSONB 
+CREATE TABLE actionlogs
 (
-    Id          UUID PRIMARY KEY,
-    EntityName  VARCHAR(50)  NOT NULL,
-    EntityId    UUID         NOT NULL,
-    Action      VARCHAR(50)  NOT NULL,
-    OldValues   JSONB,
-    NewValues   JSONB,
-    PerformedBy VARCHAR(100) NOT NULL,
-    CreatedAt   TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+    id          UUID PRIMARY KEY,
+    entityname  VARCHAR(50)  NOT NULL,
+    entityid    UUID         NOT NULL,
+    action      VARCHAR(50)  NOT NULL,
+    oldvalues   JSONB,
+    newvalues   JSONB,
+    performedby VARCHAR(100) NOT NULL,
+    createdat   TIMESTAMPTZ  DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Đánh Index để Dapper truy vấn thần tốc dưới 1ms
-CREATE INDEX IX_Appointments_StaffId ON Appointments (StaffId);
-CREATE INDEX IX_Customers_Phone ON Customers (Phone);
-CREATE INDEX IX_Appointments_ScanSlots
-    ON Appointments (StartTime, Status)
-    INCLUDE (ServiceEnd, WaitingEnd, EndTime, ServiceId);
+CREATE INDEX ix_appointments_staffid ON appointments (staffid);
+CREATE INDEX ix_customers_phone ON customers (phone);
+CREATE INDEX ix_appointments_scanslots
+    ON appointments (starttime, status)
+    INCLUDE (serviceend, waitingend, endtime, serviceid);
 
-CREATE INDEX IX_ActionLogs_Entity ON ActionLogs (EntityName, EntityId);
-
+CREATE INDEX ix_actionlogs_entity ON actionlogs (entityname, entityid);
