@@ -18,7 +18,9 @@
 
     <ItemGroup>
       <None Remove="Scripts\Scripts0001_Create_Tables.sql" />
-      <EmbeddedResource Include="Scripts\Scripts0001_Create_Tables.sql" />
+      <EmbeddedResource Include="Scripts\Scripts0001_Create_Tables.sql">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </EmbeddedResource>
       <None Update="appsettings.json">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
@@ -39,6 +41,9 @@
       <EmbeddedResource Include="Scripts\Scripts0005_Add_IsCutting_And_Business_Rules.sql">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </EmbeddedResource>
+      <None Update="appsettings.Development.json">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </None>
     </ItemGroup>
 
 </Project>

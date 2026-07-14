@@ -1,4 +1,4 @@
-using System.Net.Sockets;
+﻿using System.Net.Sockets;
 using System.Reflection;
 using DbUp;
 using Microsoft.Extensions.Configuration;
@@ -10,21 +10,34 @@ namespace FriseurBooking.Migrator
     {
         static int Main(string[] args)
         {
-            // 1. Đọc cấu hình: appsettings.json làm nền, biến môi trường (Docker Compose) đè lên trên.
-            //    Vì AddEnvironmentVariables() được gọi SAU cùng nên nó luôn thắng giá trị trong json.
-            //    optional: true => trong container có thể chạy hoàn toàn bằng biến môi trường mà không cần file json.
+            // 1. Đọc cấu hình thông minh:
+            //    - Đọc appsettings.json làm nền.
+            //    - Đọc appsettings.Development.json nếu đang chạy ở máy local (giúp lấy mật khẩu DB local của anh Bân).
+            //    - Cuối cùng, biến môi trường (Docker Compose / Render) đè lên trên cùng để làm cấu hình chạy thật.
+
+            // Mặc định là Production nếu không cấu hình môi trường dưới local
+            // 1. Tự động nhận diện môi trường thông minh
+            #if DEBUG
+                var environment = "Development"; // Chạy dưới máy local (F5 hoặc dotnet run mặc định) luôn là Development
+            #else
+                var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Production"; // Chạy trong Docker / Render
+            #endif
+
             var configuration = new ConfigurationBuilder()
                 .SetBasePath(Directory.GetCurrentDirectory())
                 .AddJsonFile("appsettings.json", optional: true, reloadOnChange: false)
+                .AddJsonFile($"appsettings.{environment}.json", optional: false, reloadOnChange: false) 
                 .AddEnvironmentVariables()
                 .Build();
 
             var connectionString = configuration.GetConnectionString("PostgresConnection");
-
+            // Dòng này trong code của anh sẽ in ra chuỗi kết nối thực tế mà App đang cầm găm trong tay
+            Console.WriteLine($"[INFO] Connection target => {MaskPassword(connectionString)}");
             if (string.IsNullOrWhiteSpace(connectionString))
             {
                 Console.ForegroundColor = ConsoleColor.Red;
-                Console.WriteLine("Lỗi: Không tìm thấy 'PostgresConnection'. Hãy set ConnectionStrings__PostgresConnection hoặc appsettings.json.");
+                Console.WriteLine(
+                    "Lỗi: Không tìm thấy 'PostgresConnection'. Hãy set ConnectionStrings__PostgresConnection hoặc appsettings.json.");
                 Console.ResetColor();
                 return -1;
             }
@@ -64,9 +77,9 @@ namespace FriseurBooking.Migrator
                 Console.WriteLine(result.Error);
                 Console.ResetColor();
 
-                #if DEBUG
+#if DEBUG
                 Console.ReadLine();
-                #endif
+#endif
 
                 return -1;
             }
@@ -105,7 +118,8 @@ namespace FriseurBooking.Migrator
                 catch (Exception ex) when (ex is NpgsqlException || ex is SocketException || ex is TimeoutException)
                 {
                     Console.ForegroundColor = ConsoleColor.Yellow;
-                    Console.WriteLine($"[WARN] Lần {attempt}/{maxAttempts}: DB chưa sẵn sàng ({ex.Message}). Chờ {delaySeconds}s rồi thử lại...");
+                    Console.WriteLine(
+                        $"[WARN] Lần {attempt}/{maxAttempts}: DB chưa sẵn sàng ({ex.Message}). Chờ {delaySeconds}s rồi thử lại...");
                     Console.ResetColor();
 
                     if (attempt < maxAttempts)

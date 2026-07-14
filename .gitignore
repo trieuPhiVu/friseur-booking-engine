@@ -19,7 +19,7 @@ riderModule.iml
 
 ## --- CẤU HÌNH NHẠY CẢM ---
 # Giữ lại appsettings.json (mẫu), nhưng chặn các file chứa pass/secret cá nhân
-appsettings.Development.json
+**/appsettings.Development.json
 secrets.json
 
 ## --- PACKAGES & OS ---
