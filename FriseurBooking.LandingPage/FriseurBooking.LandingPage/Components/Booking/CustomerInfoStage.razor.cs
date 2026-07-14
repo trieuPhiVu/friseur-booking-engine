@@ -5,6 +5,7 @@ using FriseurBooking.LandingPage.Common.Helpers;
 using FriseurBooking.LandingPage.States;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.JSInterop;
 
 namespace FriseurBooking.LandingPage.Components.Booking;
 
@@ -14,6 +15,9 @@ public partial class CustomerInfoStage : IDisposable
 
     [Inject] protected BookingCoordinator Coordinator { get; set; } = null!;
 
+    [Inject]
+    protected NavigationManager Navigation { get; set; } = default!;
+    [Inject] protected IJSRuntime JS { get; set; } = default!;
     // IsSubmitting/IsSuccess đã được nâng lên BookingState để Master Footer (component cha) đọc chung;
     // ở đây chỉ giữ các trạng thái cục bộ thuần cho màn Success của Stage này.
     protected string? ErrorMessage;
@@ -139,9 +143,16 @@ public partial class CustomerInfoStage : IDisposable
         // Ép cái form hiện tại quét lỗi real-time khi gõ phím
         _editContext?.Validate();
     }
-    protected void CompleteBookingSession()
+    protected async Task CompleteBookingSession()
     {
-        State.Reset(); // Dọn kho sạch sẽ, đưa CurrentStage về lại 1 để đón khách mới
+        // 1. Dọn kho sạch sẽ, đưa CurrentStage về lại 1 để đón khách mới
+        State.Reset(); 
+        
+        // 2. Gọi lệnh JavaScript để đóng Dialog lập tức (Nút "X" tắt hộp thoại)
+        await JS.InvokeVoidAsync("eval", "document.getElementById('bookingModal').close();");
+        
+        // 2. Điều hướng mượt mà về trang chủ mà không bị reload lại toàn bộ trang (Chuẩn SPA)
+        Navigation.NavigateTo("/", forceLoad: false); 
     }
 }
 
