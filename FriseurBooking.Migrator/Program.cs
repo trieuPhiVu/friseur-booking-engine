@@ -26,7 +26,7 @@ namespace FriseurBooking.Migrator
             var configuration = new ConfigurationBuilder()
                 .SetBasePath(Directory.GetCurrentDirectory())
                 .AddJsonFile("appsettings.json", optional: true, reloadOnChange: false)
-                .AddJsonFile($"appsettings.{environment}.json", optional: false, reloadOnChange: false) 
+                .AddJsonFile($"appsettings.{environment}.json", optional: true, reloadOnChange: false) 
                 .AddEnvironmentVariables()
                 .Build();
 

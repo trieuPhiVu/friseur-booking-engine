@@ -57,22 +57,37 @@ RUN dotnet publish FriseurBooking.LandingPage/FriseurBooking.LandingPage/Friseur
 RUN dotnet publish FriseurBooking.Migrator/FriseurBooking.Migrator.csproj -c Release -o /app/out-migrator --no-restore
 
 # ==========================================
-# STAGE 4: Runtime cho LandingPage (Blazor)
+# STAGE 4: Runtime cho LandingPage (Blazor) - Vẫn giữ để Docker Compose gọi
 # ==========================================
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime-landing
 WORKDIR /app
-# Chỉ lấy kết quả đã build của LandingPage
 COPY --from=publisher /app/out-landing .
 EXPOSE 8080
-# Chạy đúng file dll của LandingPage
 ENTRYPOINT ["dotnet", "FriseurBooking.LandingPage.dll"]
 
 # ==========================================
-# STAGE 5: Runtime cho Migrator (DbUp)
+# STAGE 5: Runtime cho Migrator (DbUp) - Vẫn giữ để Docker Compose gọi
 # ==========================================
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime-migrator
 WORKDIR /app
-# Chỉ lấy kết quả đã build của Migrator
 COPY --from=publisher /app/out-migrator .
-# Chạy đúng file dll của Migrator
 ENTRYPOINT ["dotnet", "FriseurBooking.Migrator.dll"]
+
+# ==========================================
+# STAGE 6: Runtime gộp (Dành riêng cho Render) - Để ở CUỐI CÙNG file Dockerfile
+# ==========================================
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime-render
+WORKDIR /app
+
+# Copy cả 2 vào chung một chỗ
+COPY --from=publisher /app/out-landing .
+COPY --from=publisher /app/out-migrator ./migrator/
+
+# Tạo script chạy tuần tự cho Render
+RUN echo '#!/bin/bash\n\
+dotnet ./migrator/FriseurBooking.Migrator.dll\n\
+exec dotnet FriseurBooking.LandingPage.dll' > /app/entrypoint.sh \
+&& chmod +x /app/entrypoint.sh
+
+EXPOSE 8080
+ENTRYPOINT ["/app/entrypoint.sh"]
