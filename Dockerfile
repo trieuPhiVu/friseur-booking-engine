@@ -10,7 +10,13 @@ RUN apt-get update && apt-get install -y curl \
     && apt-get install -y nodejs \
     && rm -rf /var/lib/apt/lists/*
 # ------------------------------------------------
-  
+# ---- [THÊM MỚI BƯỚC NÀY] ----
+# Copy file package.json và package-lock.json (nếu có) vào để cài đặt thư viện Tailwind CSS
+# (Giả sử file package.json nằm ở thư mục gốc hoặc trong thư mục LandingPage)
+COPY FriseurBooking.LandingPage/FriseurBooking.LandingPage/package*.json ./FriseurBooking.LandingPage/FriseurBooking.LandingPage/
+RUN cd FriseurBooking.LandingPage/FriseurBooking.LandingPage && npm install
+# -----------------------------
+
 # Copy file Solution (.sln) vào trước
 COPY FriseurBooking.sln ./
 
