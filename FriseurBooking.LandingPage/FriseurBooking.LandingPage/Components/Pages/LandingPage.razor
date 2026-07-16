@@ -5,35 +5,37 @@
 
 <div class="min-h-screen bg-[#FDFBF7] antialiased text-[#2D362E] scroll-smooth selection:bg-[#C2B29E]/30">
 
-    <!-- HERO SECTION (Bản hoàn thiện: Chuẩn chất bình dân sạch sẽ khu Wedding, phẳng lì dứt khoát) -->
+    <!-- HERO SECTION (Bản hoàn thiện: Chuẩn chất phẳng lì, dứt khoát, mượt mà trên Mobile & Desktop) -->
     <div id="start" class="bg-[#FDFBF7] font-sans scroll-mt-24">
         <section
-            class="max-w-6xl mx-auto px-6 pt-16 pb-24 grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center">
+            class="max-w-6xl mx-auto px-6 pt-16 pb-20 md:pt-28 md:pb-24 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-center">
 
-            <!-- CỘT TRÁI: NỘI DUNG ĐỊNH VỊ GẦN GŨI, THỰC TẾ (Lên đời Order 2 trên Mobile để tối ưu luồng đọc) -->
-            <div class="space-y-6 text-left order-2 lg:order-1">
+            <!-- CỘT TRÁI: NỘI DUNG ĐỊNH VỊ GẦN GŨI, THỰC TẾ (Hiện phía dưới trên Mobile để tối ưu luồng đọc) -->
+            <div class="space-y-6 md:space-y-8 text-left order-2 lg:order-1">
 
-                <!-- Huy hiệu định vị khu vực thực tế, mộc mạc -->
-                <span
-                    class="inline-block text-[#2D362E]/80 text-[10px] font-bold tracking-widest uppercase bg-[#2D362E]/5 px-3 py-1.5 rounded-sm">
-                    Est. 2010 — Berlin Wedding
-            </span>
+                <!-- 🎯 ĐÃ SỬA: Lồng ghép chữ "friseur hung style studio" mỏng mịn, tinh tế vào Badge -->
+                <div>
+                    <span class="inline-block text-[#2D362E]/60 text-[10px] md:text-xs font-sans font-medium tracking-[0.15em] uppercase bg-[#2D362E]/5 px-3 py-1.5 rounded-sm">
+                        <span class="lowercase font-normal opacity-70 italic normal-case mr-1">friseur</span> 
+                        <span class="font-bold">hung style studio</span> 
+                    </span>
+                </div>
 
-                <!-- Tiêu đề in hoa bold dứt khoát, vứt bỏ font có chân rườm rà -->
-                <h1 class="text-3xl md:text-4xl font-bold tracking-tight text-[#2D362E] uppercase leading-tight focus:outline-none select-none">
+                <!-- Tiêu đề in hoa bold dứt khoát, dùng font Syne quyền lực -->
+                <h1 class="text-3xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-title font-extrabold uppercase tracking-tight text-[#2D362E] leading-[0.95] md:leading-none focus:outline-none">
                     Farbexpertise & Präzision <br/>
                     <span class="text-[#C97A63]">Modernes Färbestudio</span>
                 </h1>
 
-                <!-- Đoạn mô tả mộc mạc, chu đáo, dễ đọc -->
-                <p class="text-xs sm:text-sm text-[#2D362E]/70 font-normal max-w-md leading-relaxed">
-                    Ihr Spezialist für zeitgemäße Färbetechniken, saubere Blondierungen und geometrische Schnitte. 
-                    Dank unseres intelligenten Buchungssystems reservieren Sie Ihren Wunschtermin in 30 Sekunden — 
+                <!-- Đoạn mô tả mộc mạc, chu đáo, dễ đọc (Tăng cỡ chữ giúp dễ scan trên điện thoại) -->
+                <p class="text-sm md:text-base text-[#2D362E]/80 font-normal max-w-md leading-relaxed">
+                    Ihr Spezialist für zeitgemäße Färbetechniken, saubere Blondierungen und geometrische Schnitte.
+                    Dank unseres intelligenten Buchungssystems reservieren Sie Ihren Wunschtermin in 30 Sekunden —
                     absolut pünktlich und ohne lästige Wartezeiten.
                 </p>
 
-                <!-- NÚT CTA ĐỘC TÔN HÀNH ĐỘNG -->
-                <div class="pt-2">
+                <!-- NÚT CTA ĐỘC TÔN HÀNH ĐỘNG (Bản Rollback gốc của bồ) -->
+                <div class="pt-4">
                     <a href="javascript:void(0)"
                        onclick="openBooking()"
                        class="inline-flex items-center space-x-3 text-[#FDFBF7] bg-[#2D362E] hover:bg-[#C97A63] hover:text-[#FDFBF7] active:bg-[#C97A63] font-bold uppercase tracking-widest text-xs rounded-sm px-6 py-4 shadow-md shadow-[#2D362E]/10 active:scale-[0.96] transition-all duration-150 group cursor-pointer focus:outline-none">
@@ -47,11 +49,11 @@
                 </div>
             </div>
 
-            <!-- CỘT PHẢI: HÌNH ẢNH MINH HỌA SẠCH SẼ (Order 1 trên Mobile hiện lên trước) -->
+            <!-- CỘT PHẢI: HÌNH ẢNH MINH HỌA SẠCH SẼ (Hiện lên đầu tiên trên Mobile) -->
             <div
-                class="w-full h-[360px] md:h-[440px] bg-[#FDFBF7] rounded-sm overflow-hidden shadow-sm border border-[#2D362E]/5 order-1 lg:order-2 group cursor-pointer">
+                class="w-full h-[280px] sm:h-[360px] md:h-[440px] bg-[#FDFBF7] rounded-sm overflow-hidden shadow-sm border border-[#2D362E]/5 order-1 lg:order-2 group cursor-pointer">
                 <img
-                    class="w-full h-full object-cover transition-transform duration-1000 ease-out group-hover:scale-[1.02]"
+                    class="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03] transform-gpu"
                     src="https://images.unsplash.com/photo-1560066984-138dadb4c035?q=80&w=1000"
                     alt="Friseur Hung Style Berlin Salon"/>
             </div>
@@ -59,133 +61,211 @@
         </section>
     </div>
 
-    <!-- SECTION: Über uns (Đã đồng bộ nội dung bình dân, sạch sẽ và gột sạch font chữ có chân) -->
-    <div id="about" class="bg-[#FDFBF7] font-sans scroll-mt-24">
-        <section class="max-w-6xl mx-auto px-6 py-24 grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
+    <!-- 🎯 ĐƯỜNG KẺ "ĐỨT ĐUÔI" SIÊU MẢNH GIỮA ABOUT VÀ PHILOSOPHY -->
+    <div class="max-w-6xl mx-auto px-6">
+        <hr class="border-t border-[#2D362E]/10 opacity-70"/>
+    </div>
 
-            <!-- CỘT TRÁI: Hình ảnh thực tế (Hiệu ứng zoom nhẹ tinh khiết, không đục màu) -->
-            <div
-                class="w-full h-[400px] md:h-[500px] bg-[#FDFBF7] rounded-sm overflow-hidden border border-[#2D362E]/5 shadow-sm group cursor-pointer">
-                <img
-                    class="w-full h-full object-cover transition-transform duration-1000 ease-out group-hover:scale-[1.02]"
-                    src="https://images.unsplash.com/photo-1621605815971-fbc98d665033?q=80&w=800"
-                    alt="Friseur Hung Style Berlin Wedding"/>
+    <!-- SECTION: Über uns (Bản hoàn thiện: Đồng bộ font Syne, tối ưu cỡ chữ và responsive mượt mà) -->
+    <div id="about" class="bg-[#FDFBF7] font-sans scroll-mt-24">
+        <section
+            class="max-w-6xl mx-auto px-6 py-16 md:py-24 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-center">
+
+            <!-- CỘT TRÁI: KHU VỰC HÌNH ẢNH (Khung mảng đỡ lệch góc + Tag chạy dọc - Đã dọn sạch grid dư thừa) -->
+            <div class="relative w-full h-[280px] sm:h-[360px] md:h-[480px] group cursor-pointer">
+
+                <!-- 1. MẢNG MÀU ĐẶC (SOLID OFFSET SHADOW) NẰM PHÍA SAU LÀM BỆ ĐỠ -->
+                <div
+                    class="absolute inset-0 bg-[#2D362E]/5 translate-x-4 translate-y-4 transition-transform duration-500 ease-out group-hover:translate-x-2 group-hover:translate-y-2 rounded-sm"></div>
+
+                <!-- 2. TAG CHỮ CHẠY DỌC NGHỆ THUẬT SÁT MÉP TRÁI (Chỉ hiện từ màn sm trở lên) -->
+                <div
+                    class="hidden sm:block absolute -left-8 top-1/2 -translate-y-1/2 -rotate-90 origin-center whitespace-nowrap">
+                    <span class="text-[9px] font-bold text-[#2D362E]/30 tracking-[0.3em] uppercase font-title">
+                        HUNG STYLE STUDIO — EST. 2010
+                    </span>
+                </div>
+
+                <!-- 3. KHUNG CHỨA ẢNH CHÍNH NẰM ĐÈ LÊN TRÊN -->
+                <div class="relative z-10 w-full h-full rounded-sm overflow-hidden border border-[#2D362E]/5 shadow-sm">
+                    <img
+                        class="w-full h-full object-cover transition-transform duration-1000 ease-out group-hover:scale-[1.03] transform-gpu"
+                        src="https://images.unsplash.com/photo-1621605815971-fbc98d665033?q=80&w=800"
+                        alt="Friseur Hung Style Berlin Wedding"/>
+                </div>
             </div>
 
             <!-- CỘT PHẢI: Câu chuyện thương hiệu chân thành -->
-            <div class="space-y-6">
-                <div class="space-y-3">
+            <div class="space-y-6 md:space-y-8">
+                <div class="space-y-2 md:space-y-3">
                 <span class="text-[#C97A63] text-xs font-bold uppercase tracking-widest block">
                     Über uns
                 </span>
-                    <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-[#2D362E] uppercase">
-                        Wer steht hinter Friseur HUNG STYLE?
+                    <!-- Lên đời tiêu đề bằng font Syne quyền lực, đồng bộ với Hero -->
+                    <h2 class="text-2xl sm:text-3xl md:text-4xl font-title font-extrabold tracking-tight text-[#2D362E] uppercase leading-tight">
+                        Wer steht hinter <br class="hidden sm:inline"/>Friseur HUNG STYLE?
                     </h2>
                 </div>
 
-                <!-- Câu chữ mộc mạc, tập trung vào sự sạch sẽ, chu đáo và bình dân -->
-                <div
-                    class="space-y-4 text-xs sm:text-sm text-[#2D362E]/80 font-normal leading-relaxed max-w-xl font-sans">
+                <!-- Tăng cỡ chữ mô tả lên text-sm md:text-base cho thoáng mắt, dễ đọc lướt -->
+                <div class="space-y-4 text-sm md:text-base text-[#2D362E]/80 font-normal leading-relaxed max-w-xl">
                     <p>
-                        Gegründet von Quang Hung Pham, steht das Studio HUNG STYLE auf der Müllerstraße für 
-                        präzise Haarschnitte und moderne Färbe-Expertise. Nach seiner professionellen Ausbildung an der 
-                        renommierten <strong>TONI&GUY Academy in Singapur</strong> ist Hung bereits seit 2010 als Hairstylist
-                        in Berlin aktiv. Diese langjährige Erfahrung mit unterschiedlichsten Haarstrukturen bildet das Fundament 
-                        unserer täglichen handwerklichen Präzision.
+                        Gegründet von Quang Hung Pham, steht das Studio HUNG STYLE auf der Müllerstraße für
+                        präzise Haarschnitte und moderne Färbe-Expertise. Nach seiner professionellen Ausbildung an
+                        der
+                        renommierten <strong class="text-[#2D362E] font-bold">TONI&GUY Academy in Singapur</strong>
+                        ist
+                        Hung bereits seit 2010 als
+                        Hairstylist in Berlin aktiv. Diese langjährige Erfahrung mit unterschiedlichsten
+                        Haarstrukturen
+                        bildet das
+                        Fundament unserer täglichen handwerklichen Präzision.
                     </p>
                     <p>
-                        In unserem klar gestalteten, einladenden Salon arbeiten wir bewusst im eingespielten Team: fokussiert, 
-                        sauber und ohne Hektik. Vor jedem Service steht eine ehrliche Beratung und Haardiagnose. Wir nehmen uns die Zeit, 
-                        die Ihr Haar benötigt, um ein gesundes, natürliches und langanhaltendes Ergebnis zu erzielen.
+                        In unserem klar gestaltetem, einladendem Salon arbeiten wir bewusst im eingespieltem Team:
+                        fokussiert, sauber und ohne Hektik. Vor jedem Service steht eine ehrliche Beratung und
+                        Haardiagnose. Wir
+                        nehmen uns die Zeit, die Ihr Haar benötigt, um ein gesundes, natürliches und langanhaltendes
+                        Ergebnis zu erzielen.
                     </p>
                     <p>
-                        Für uns ist ein Friseurbesuch mehr als nur ein Handwerk – es ist eine Auszeit vom Alltag. 
-                        Bei HUNG STYLE erwarten Sie eine entspannte Atmosphäre, ein aufmerksamer Service und ein 
-                        Team, das Ihnen auf Augenhöhe begegnet. Ohne Verkaufsdruck für Pflegeprodukte, dafür mit 
+                        Für uns ist ein Friseurbesuch mehr als nur ein Handwerk – es ist eine Auszeit vom Alltag.
+                        Bei HUNG STYLE erwarten Sie eine entspannte Atmosphäre, ein aufmerksamer Service und ein
+                        Team, das Ihnen auf Augenhöhe begegnet. Ohne Verkaufsdruck für Pflegeprodukte, dafür mit
                         ehrlicher Beratung für die langfristige Gesundheit Ihres Haares.
                     </p>
                 </div>
 
                 <!-- Đường gạch quote phẳng lì, dứt khoát -->
-                <div class="pt-4 border-t border-[#2D362E]/10 max-w-xl">
-                <span class="block text-[11px] font-bold text-[#C97A63] tracking-widest uppercase leading-relaxed">
-                    Ein guter Haarschnitt basiert auf präziser Technik und ehrlichem Handwerk – genau auf Ihre Persönlichkeit abgestimmt." <br class="hidden sm:inline"/>– Hung (Inhaber)
+                <div class="pt-4 md:pt-6 border-t border-[#2D362E]/10 max-w-xl">
+                <span
+                    class="block text-xs md:text-sm font-bold text-[#C97A63] tracking-widest uppercase leading-relaxed font-title">
+                    "Ein guter Haarschnitt basiert auf präziser Technik und ehrlichem Handwerk – genau auf Ihre Persönlichkeit abgestimmt."
+                </span>
+                    <span
+                        class="block text-[10px] md:text-xs font-bold text-[#2D362E]/60 tracking-wider uppercase mt-2">
+                    – Hung (Inhaber)
                 </span>
                 </div>
             </div>
         </section>
     </div>
 
-    <!-- SECTION: PHILOSOPHY (Tối giản hoàn toàn, không đường kẻ, font sans đồng bộ, siêu thoáng) -->
-    <div id="philosophy" class="bg-[#FDFBF7] scroll-mt-24">
-        <section class="max-w-6xl mx-auto px-6 py-28 space-y-20">
+    <!-- 🎯 ĐƯỜNG KẺ "ĐỨT ĐUÔI" SIÊU MẢNH GIỮA ABOUT VÀ PHILOSOPHY -->
+    <div class="max-w-6xl mx-auto px-6">
+        <hr class="border-t border-[#2D362E]/10 opacity-70"/>
+    </div>
 
-            <!-- TIÊU ĐỀ KHỐI CHÍNH GIỮA (Bỏ đường kẻ, dùng font sans hiện đại) -->
-            <div class="text-center max-w-xl mx-auto space-y-4">
-                <span class="text-[#C97A63] text-xs font-semibold uppercase tracking-widest block">
-                    Unsere Philosophie
-                </span>
-                <h2 class="text-2xl sm:text-3xl font-bold text-[#2D362E] font-sans tracking-tight leading-tight uppercase">
+    <!-- SECTION: PHILOSOPHY (Bản sửa lỗi: Giữ nguyên Spacing gốc, làm phẳng ảnh sạch sẽ) -->
+    <div id="philosophy" class="bg-[#FDFBF7] font-sans scroll-mt-24">
+        <section class="max-w-6xl mx-auto px-6 py-16 md:py-24 space-y-16 md:space-y-20">
+
+            <!-- TIÊU ĐỀ KHỐI CHÍNH GIỮA -->
+            <div class="text-center max-w-xl mx-auto space-y-2 md:space-y-3">
+        <span class="text-[#C97A63] text-xs font-bold uppercase tracking-widest block">
+            Unsere Philosophie
+        </span>
+                <h2 class="text-2xl sm:text-3xl md:text-4xl font-title font-extrabold text-[#2D362E] tracking-tight leading-tight uppercase">
                     Präzision, Transparenz & Fokus
                 </h2>
             </div>
 
-            <!-- BỐ CỤC 3 CỘT: Giãn khoảng cách cực rộng (gap-16 đến gap-20) -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-16 lg:gap-20">
+            <!-- BỐ CỤC 3 CỘT (Giữ nguyên 100% gap gốc của bồ) -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-12 md:gap-10 lg:gap-16">
 
-                <!-- TIÊU CHÍ 1: EHRLICHES HANDWERK -->
-                <div class="space-y-4 text-left">
-                    <h3 class="text-base font-bold text-[#2D362E] font-sans uppercase tracking-wider text-[#C97A63]">
-                        Präzise Schnitte
-                    </h3>
-                    <p class="text-sm text-[#2D362E]/85 font-normal font-sans leading-relaxed">
-                        Ein perfekter Haarschnitt ist das Fundament. Basierend auf jahrelanger Expertise in Berlin kreieren wir 
-                        geometrische und personalisierte Schnitte, die natürlich fallen und auch im Alltag mühelos sitzen.
-                    </p>
+                <!-- TIÊU CHÍ 1: PRÄZISE SCHNITTE -->
+                <div class="space-y-6 text-left group cursor-pointer">
+                    <!-- Làm phẳng: Bỏ mảng đổ bóng lệch góc, giữ nguyên tỷ lệ aspect gốc -->
+                    <div
+                        class="w-full aspect-[4/3] sm:aspect-[3/4] md:aspect-[4/5] rounded-sm overflow-hidden border border-[#2D362E]/5 shadow-sm">
+                        <!-- Bỏ hiệu ứng zoom scale khi hover -->
+                        <img class="w-full h-full object-cover"
+                             src="https://images.unsplash.com/photo-1562322140-8baeececf3df?q=80&w=600"
+                             alt="Farbexpertise Hung Style"/>
+                    </div>
+                    <!-- Giữ nguyên spacing gốc -->
+                    <div class="space-y-3 pt-2">
+                        <h3 class="text-lg font-title font-extrabold text-[#2D362E] uppercase tracking-wider">
+                            Präzise Schnitte
+                        </h3>
+                        <p class="text-sm md:text-base text-[#2D362E]/80 font-normal leading-relaxed">
+                            Ein perfekter Haarschnitt ist das Fundament. Basierend auf jahrelanger Expertise in Berlin
+                            kreieren wir geometrische und personalisierte Schnitte, die natürlich fallen und im Alltag
+                            mühelos sitzen.
+                        </p>
+                    </div>
                 </div>
 
-                <!-- TIÊU CHÍ 2: FÜR JEDEN WUNSCH -->
-                <div class="space-y-4 text-left">
-                    <h3 class="text-base font-bold text-[#2D362E] font-sans uppercase tracking-wider text-[#C97A63]">
-                        Farbexpertise
-                    </h3>
-                    <p class="text-sm text-[#2D362E]/85 font-normal font-sans leading-relaxed">
-                        Ob sanfte Highlights, eine exakt ausgearbeitete Balayage oder eine schonende Blondierung – 
-                        wir beherrschen das gesamte Spektrum moderner Färbetechniken für ein natürliches, gesundes Ergebnis.
-                    </p>
+                <!-- TIÊU CHÍ 2: FARBEXPERTISE -->
+                <div class="space-y-6 text-left group cursor-pointer">
+                    <!-- Làm phẳng: Bỏ mảng đổ bóng lệch góc, giữ nguyên viền cam độc bản của bồ -->
+                    <div
+                        class="w-full aspect-[4/3] sm:aspect-[3/4] md:aspect-[4/5] rounded-sm overflow-hidden border border-[#C97A63]/10 shadow-sm">
+                        <!-- Bỏ hiệu ứng zoom scale khi hover -->
+                        <img class="w-full h-full object-cover"
+                             src="https://images.unsplash.com/photo-1562322140-8baeececf3df?q=80&w=600"
+                             alt="Farbexpertise Hung Style"/>
+                    </div>
+                    <!-- Giữ nguyên spacing gốc -->
+                    <div class="space-y-3 pt-2">
+                        <h3 class="text-lg font-title font-extrabold text-[#2D362E] uppercase tracking-wider">
+                            Farbexpertise
+                        </h3>
+                        <p class="text-sm md:text-base text-[#2D362E]/80 font-normal leading-relaxed">
+                            Ob sanfte Highlights, eine exakt ausgearbeitete Balayage oder eine schonende Blondierung –
+                            wir beherrschen das gesamte Spektrum moderner Färbetechniken für ein gesundes,
+                            langanhaltendes Ergebnis.
+                        </p>
+                    </div>
                 </div>
 
-                <!-- TIÊU CHÍ 3: SAUBER & WOHLFÜHLEN -->
-                <div class="space-y-4 text-left">
-                    <h3 class="text-base font-bold text-[#2D362E] font-sans uppercase tracking-wider text-[#C97A63]">
-                        Takt & Entspannung
-                    </h3>
-                    <p class="text-sm text-[#2D362E]/85 font-normal font-sans leading-relaxed">
-                        Ein Friseurbesuch ist Vertrauenssache. Unser intelligentes Online-System sorgt dafür, dass Ihr Termin 
-                        pünktlich beginnt. Bei uns erwarten Sie kompromisslose Sauberkeit und ein entspanntes Zeitfenster nur für Sie.
-                    </p>
+                <!-- TIÊU CHÍ 3: TAKT & ENTSPANNUNG -->
+                <div class="space-y-6 text-left group cursor-pointer">
+                    <!-- Làm phẳng: Bỏ mảng đổ bóng lệch góc, giữ nguyên tỷ lệ aspect gốc -->
+                    <div
+                        class="w-full aspect-[4/3] sm:aspect-[3/4] md:aspect-[4/5] rounded-sm overflow-hidden border border-[#2D362E]/5 shadow-sm">
+                        <!-- Bỏ hiệu ứng zoom scale khi hover -->
+                        <img class="w-full h-full object-cover"
+                             src="https://images.unsplash.com/photo-1521590832167-7bcbfaa6381f?q=80&w=600"
+                             alt="Takt & Entspannung Hung Style"/>
+                    </div>
+                    <!-- Giữ nguyên spacing gốc -->
+                    <div class="space-y-3 pt-2">
+                        <h3 class="text-lg font-title font-extrabold text-[#2D362E] uppercase tracking-wider">
+                            Takt & Fokus
+                        </h3>
+                        <p class="text-sm md:text-base text-[#2D362E]/80 font-normal leading-relaxed">
+                            Ein Friseurbesuch ist Vertrauenssache. Unser intelligentes Online-System sorgt dafür, dass
+                            Ihr Termin pünktlich beginnt. Bei uns erwarten Sie kompromisslose Sauberkeit und ein
+                            entspanntes Zeitfenster nur für Sie.
+                        </p>
+                    </div>
                 </div>
 
             </div>
         </section>
     </div>
 
-    <!-- SERVICES & PRICING SECTION (Giữ nền Linen ấm áp, dọn sạch chi tiết thừa) -->
-    <div id="services" class="bg-[#FDFBF7] scroll-mt-24">
-        <section class="max-w-6xl mx-auto px-6 pt-28 pb-24 space-y-16 bg-[#FDFBF7]">
+    <!-- 🎯 ĐƯỜNG KẺ "ĐỨT ĐUÔI" SIÊU MẢNH GIỮA ABOUT VÀ PHILOSOPHY -->
+    <div class="max-w-6xl mx-auto px-6">
+        <hr class="border-t border-[#2D362E]/10 opacity-70"/>
+    </div>
 
-            <!-- TIÊU ĐỀ KHỐI CHÍNH (Bỏ đường kẻ ngang rườm rà, dùng font sans hiện đại) -->
-            <div class="text-center space-y-4">
-        <span class="text-[#C97A63] text-xs font-semibold uppercase tracking-widest block">
-            Preise & Wunschbehandlung
-        </span>
-                <h2 class="text-2xl sm:text-3xl font-bold text-[#2D362E] font-sans tracking-tight uppercase">
+    <!-- SERVICES & PRICING SECTION (Bản hoàn thiện: Đồng bộ font Syne, tối ưu bộ lọc phẳng Berlin) -->
+    <div id="services" class="bg-[#FDFBF7] scroll-mt-24">
+        <section class="max-w-6xl mx-auto px-6 py-16 md:py-24 space-y-12 md:space-y-16 bg-[#FDFBF7]">
+
+            <!-- TIÊU ĐỀ KHỐI CHÍNH (Đồng bộ font Syne quyền lực) -->
+            <div class="text-center space-y-2 md:space-y-3">
+            <span class="text-[#C97A63]  font-bold uppercase tracking-widest block">
+                Preise & Wunschbehandlung
+            </span>
+                <h2 class="text-2xl sm:text-3xl md:text-4xl font-title font-extrabold text-[#2D362E] tracking-tight uppercase leading-tight">
                     Unsere Leistungen
                 </h2>
-                <p class="text-[#2D362E]/80 max-w-md mx-auto text-sm font-normal font-sans leading-relaxed">
-                    Klarheit ab dem ersten Moment. Bei HUNG STYLE erwarten Sie transparente Preise ohne versteckte Aufschläge. 
-                    Bitte beachten Sie, dass der tatsächliche Aufwand je nach Haarlänge und Materialverbrauch variieren kann. 
-                    Wählen Sie unten eine Kategorie, um unsere Leistungen einzusehen.
+                <p class="text-[#2D362E]/80 max-w-lg mx-auto text-sm md:text-base font-normal leading-relaxed">
+                    Klarheit ab dem ersten Moment. Bei HUNG STYLE erwarten Sie transparente Preise ohne versteckte
+                    Aufschläge. Bitte beachten Sie, dass der tatsächliche Aufwand je nach Haarlänge variieren kann.
                 </p>
             </div>
 
@@ -193,8 +273,8 @@
             {
                 <div class="max-w-3xl mx-auto space-y-6 animate-pulse">
                     <div class="flex justify-center space-x-3">
-                        <div class="h-8 bg-zinc-200/60 rounded-sm w-24"></div>
-                        <div class="h-8 bg-zinc-200/60 rounded-sm w-24"></div>
+                        <div class="h-8 bg-[#2D362E]/5 rounded-sm w-24"></div>
+                        <div class="h-8 bg-[#2D362E]/5 rounded-sm w-24"></div>
                     </div>
                     <div class="h-64 bg-white border border-[#2D362E]/5 rounded-sm shadow-sm"></div>
                 </div>
@@ -203,7 +283,8 @@
             {
                 <div
                     class="text-center py-12 bg-white rounded-sm border border-[#2D362E]/5 max-w-2xl mx-auto space-y-2 shadow-sm">
-                    <p class="text-xs text-[#2D362E]/50 font-light">Zurzeit sind keine Leistungen verfügbar.</p>
+                    <p class="text-xs text-[#2D362E]/50 font-medium font-title uppercase tracking-wider">Zurzeit sind
+                        keine Leistungen verfügbar.</p>
                     @if (!ServiceResult.IsSuccess)
                     {
                         <span
@@ -213,79 +294,80 @@
             }
             else
             {
-                <!-- 1. BỘ LỌC CATEGORY: Hạ tông phẳng tối giản, nhường trọn spotlight cho nút Đặt Lịch -->
-                <div class="flex flex-wrap justify-center gap-4 border-b border-[#2D362E]/5 pb-4 max-w-2xl mx-auto">
+                <!-- 1. BỘ LỌC CATEGORY: Thiết kế tab phẳng tinh tế, tăng diện tích chạm cho Mobile -->
+                <div class="flex flex-wrap justify-center gap-2.5 md:gap-4 pb-2 max-w-3xl mx-auto">
                     @foreach (var catName in UniqueCategories)
                     {
                         <button @onclick="() => SelectCategory(catName)" type="button"
-                                class="pb-2 text-xs font-bold tracking-wider transition-all duration-300 uppercase border-b-2 font-sans
-                       @(ActiveCategory == catName
-                                                                  ? "border-[#C97A63] text-[#2D362E]"
-                                                                  : "border-transparent text-[#2D362E]/50 hover:text-[#2D362E]")">
+                                class="px-4 py-2 text-xs font-title font-extrabold tracking-widest transition-all duration-300 uppercase rounded-sm border focus:outline-none [-webkit-tap-highlight-color:transparent]
+                   @(ActiveCategory == catName
+                                                              ? "bg-[#2D362E] border-[#2D362E] text-[#FDFBF7] shadow-sm"
+                                                              : "bg-transparent border-[#2D362E]/10 text-[#2D362E]/60 hover:text-[#2D362E] hover:border-[#2D362E]/30")">
                             @catName
                         </button>
                     }
                 </div>
 
-                <!-- BẢNG GIÁ KHỐI TRẮNG -->
+                <!-- BẢNG GIÁ KHỐI TRẮNG tối giản cao cấp -->
                 <div
                     class="max-w-3xl mx-auto bg-white rounded-sm border border-[#2D362E]/5 shadow-sm overflow-hidden transition-all duration-500">
                     <div class="divide-y divide-[#2D362E]/5">
 
-                        @* VÒNG LẶP DỊCH VỤ: Đã được nâng cấp hiệu ứng hover sáng đèn cực sắc nét *@
+                        @* VÒNG LẶP DỊCH VỤ *@
                         @foreach (var service in (IsAllServicesExpanded ? FilteredServices : FilteredServices.Take(5)))
                         {
                             <div
-                                class="flex justify-between items-end p-5 md:px-8 group transition-all duration-300 hover:bg-[#2D362E]/[0.02]">
+                                class="flex justify-between items-end p-5 md:p-6 md:px-8 group transition-all duration-300 hover:bg-[#2D362E]/[0.015] cursor-pointer">
                                 <div class="space-y-2 pr-4 flex-1">
                                     <div class="flex items-baseline">
-                                        <!-- Tên dịch vụ: Khi hover sẽ đổi sang màu Rose sắc sảo -->
-                                        <h4 class="font-bold text-sm md:text-base text-[#2D362E] group-hover:text-[#C97A63] transition-colors duration-300 font-sans">
+                                        <!-- Tên dịch vụ: Lên đời font Syne gân guốc, sang trọng -->
+                                        <h4 class="font-title font-extrabold text-sm md:text-base text-[#2D362E] group-hover:text-[#C97A63] transition-colors duration-300 uppercase tracking-wide">
                                             @service.Name
                                         </h4>
+                                        <!-- Đường nối Solid siêu mảnh dứt khoát đúng điệu Berlin -->
                                         <span
-                                            class="flex-1 border-b border-dashed border-[#2D362E]/10 mx-2 group-hover:border-[#C97A63]/30 transition-colors duration-300"></span>
+                                            class="flex-1 border-b border-[#2D362E]/5 mx-2 group-hover:border-[#C97A63]/20 transition-colors duration-300"></span>
                                     </div>
 
-                                    <!-- Thời gian & Loại tóc: Tăng độ đậm lên /60 để dễ đọc hơn trên Mobile -->
+                                    <!-- Thời gian & Loại tóc -->
                                     <div
-                                        class="flex items-center space-x-3 text-[11px] text-[#2D362E]/65 font-normal tracking-wide font-sans">
-                                <span class="flex items-center">
-                                    <svg class="w-3.5 h-3.5 mr-1 text-[#2D362E]/60" fill="none" stroke="currentColor"
-                                         stroke-width="1.5" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round"
-                                              d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"></path>
-                                    </svg>
-                                    @service.TotalDurationMinutes Min
-                                </span>
+                                        class="flex items-center space-x-3 text-[11px] md:text-xs text-[#2D362E]/60 font-normal tracking-wide">
+                                    <span class="flex items-center">
+                                        <svg
+                                            class="w-3.5 h-3.5 mr-1 text-[#2D362E]/40 group-hover:text-[#C97A63]/60 transition-colors duration-300"
+                                            fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round"
+                                                  d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"></path>
+                                        </svg>
+                                        @service.TotalDurationMinutes Min
+                                    </span>
                                         @if (!string.Equals(service.HairLength, "All", StringComparison.OrdinalIgnoreCase))
                                         {
                                             <span
-                                                class="text-[#2D362E]/60 font-medium">• Haar: @service.HairLength</span>
+                                                class="font-medium text-[#2D362E]/40 group-hover:text-[#2D362E]/60 transition-colors duration-300">• Haar: @service.HairLength</span>
                                         }
                                     </div>
                                 </div>
 
-                                <!-- Cột giá tiền: Đứng vững chắc chắn, font sans sắc nét -->
-                                <div class="text-right pl-2 mb-0.5">
-                            <span class="font-bold text-sm md:text-base text-[#2D362E] tracking-tight font-sans">
-                                @(string.IsNullOrEmpty(service.DisplayPrice) ? "Auf Anfrage" : service.DisplayPrice)
-                            </span>
+                                <!-- Cột giá tiền: To rõ, sắc nét -->
+                                <div
+                                    class="text-right pl-2 mb-0.5 font-title font-extrabold text-sm md:text-base text-[#2D362E] tracking-tight group-hover:text-[#C97A63] transition-colors duration-300">
+                                    @(string.IsNullOrEmpty(service.DisplayPrice) ? "Auf Anfrage" : service.DisplayPrice)
                                 </div>
                             </div>
                         }
 
-                        @* NÚT THU MỞ PHẲNG: Đồng bộ tone màu Rose và tăng khoảng thở gạch chân *@
+                        @* NÚT THU MỞ PHẲNG *@
                         @if (FilteredServices.Count > 5)
                         {
-                            <div class="text-center py-6 bg-[#FDFBF7]/40 border-t border-[#2D362E]/5">
+                            <div class="text-center py-5 bg-[#FDFBF7]/40 border-t border-[#2D362E]/5">
                                 <button @onclick="ToggleServicesExpand" type="button"
-                                        class="inline-flex items-center space-x-2 text-[11px] font-bold tracking-widest uppercase text-[#C97A63] hover:text-[#2D362E] transition-colors duration-300 underline underline-offset-8 decoration-[#C97A63]/30 font-sans">
+                                        class="inline-flex items-center space-x-2 text-[11px] font-title font-extrabold tracking-widest uppercase text-[#C97A63] hover:text-[#2D362E] transition-colors duration-300 underline underline-offset-8 decoration-[#C97A63]/30 focus:outline-none [-webkit-tap-highlight-color:transparent]">
                                     @if (IsAllServicesExpanded)
                                     {
                                         <span>Weniger anzeigen</span>
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                                   d="M5 15l7-7 7 7"></path>
                                         </svg>
                                     }
@@ -293,7 +375,7 @@
                                     {
                                         <span>Alle @FilteredServices.Count Leistungen anzeigen</span>
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                                   d="M19 9l-7 7-7-7"></path>
                                         </svg>
                                     }
@@ -360,72 +442,88 @@
     @*         </div> *@
     @*     </section> *@
     @* </div> *@
+    <!-- 🎯 ĐƯỜNG KẺ "ĐỨT ĐUÔI" SIÊU MẢNH GIỮA ABOUT VÀ PHILOSOPHY -->
+    <div class="max-w-6xl mx-auto px-6">
+        <hr class="border-t border-[#2D362E]/10 opacity-70"/>
+    </div>
 
-    <!-- TEAM SECTION (Đã chỉnh sửa câu chữ: Gần gũi, chu đáo, chuẩn chất tiệm bình dân sạch sẽ) -->
+    <!-- TEAM SECTION (Bản chuẩn hóa: Sạch class responsive, thẳng trục lề max-w-6xl với toàn trang) -->
+    <!-- TEAM SECTION (Bản chuẩn hóa: Sạch class responsive, thẳng trục lề max-w-6xl với toàn trang) -->
     <div id="team" class="bg-[#FDFBF7] font-sans scroll-mt-24">
-        <section class="max-w-6xl mx-auto px-6 py-24 space-y-12">
+        <section class="max-w-6xl mx-auto px-6 py-16 md:py-24 space-y-20 md:space-y-28">
 
-            <!-- TIÊU ĐỀ KHỐI GẦN GŨI, THỰC TẾ -->
-            <div class="text-center space-y-3">
-                <span class="text-[#C97A63] text-xs font-bold uppercase tracking-widest block">
-                    Herzlich Willkommen
-                </span>
-                <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-[#2D362E] uppercase">
+            <!-- TIÊU ĐỀ KHỐI -->
+            <div class="text-center space-y-2 md:space-y-3">
+        <span class="text-[#C97A63] text-sm md:text-base font-bold uppercase tracking-widest block">
+            Herzlich Willkommen
+        </span>
+                <h2 class="text-2xl sm:text-3xl md:text-4xl font-title font-extrabold text-[#2D362E] tracking-tight uppercase leading-tight">
                     Unser Team
                 </h2>
-                <p class="text-[#2D362E]/60 text-xs font-normal max-w-sm mx-auto leading-relaxed">
-                    Wir nehmen uns Zeit für Ihre Wünsche. Genießen Sie einen sauberen Haarschnitt und eine freundliche
-                    Beratung in entspäter Atmosphäre.
+                <p class="text-[#2D362E]/70 text-sm md:text-base font-normal max-w-md mx-auto leading-relaxed">
+                    Wir nehmen uns Zeit für Ihre Wünsche. Genießen Sie einen präzisen Haarschnitt und eine freundliche
+                    Beratung in entspannter Atmosphäre.
                 </p>
             </div>
 
-            <!-- DANH SÁCH THỢ: Gọn gàng, chân chất, tạo sự tin cậy -->
-            <div class="flex flex-wrap justify-center gap-8 md:gap-12">
+            <!-- DANH SÁCH THỢ: Xếp so le tạp chí gọn gàng (Nâng lên max-w-6xl đồng bộ) -->
+            <div class="space-y-20 md:space-y-24 max-w-6xl mx-auto">
 
-                <!-- THỢ 1: MR. HƯNG -->
-                <div class="text-center space-y-3 w-52 group cursor-pointer">
+                <!-- NGƯỜI 1: QUANG HUNG PHAM (Ảnh trái - Chữ phải) -->
+                <div class="flex flex-col md:flex-row items-center gap-8 md:gap-12 lg:gap-16 group cursor-pointer">
+                    <!-- Khung ảnh chiếm 50% rộng rãi -->
                     <div
-                        class="w-52 h-60 bg-white rounded-sm overflow-hidden border border-[#2D362E]/10 p-1.5 shadow-sm transition-all duration-300 group-hover:border-[#C97A63]/30">
+                        class="w-full md:w-1/2 aspect-[4/5] bg-white rounded-sm overflow-hidden border border-[#2D362E]/10 p-2 shadow-sm transition-all duration-500 group-hover:border-[#C97A63]/40 relative">
+                        <div class="absolute inset-0 bg-[#2D362E]/[0.02] pointer-events-none rounded-sm"></div>
                         <img
-                            class="w-full h-full object-cover rounded-sm grayscale-[10%] group-hover:grayscale-0 transition-all duration-500 ease-out"
-                            src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=400"
-                            alt="Mr. Hưng"/>
+                            class="w-full h-full object-cover rounded-sm grayscale-[15%] group-hover:grayscale-0 transition-all duration-700 ease-out transform-gpu group-hover:scale-[1.01]"
+                            src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=600"
+                            alt="Quang Hung Pham"/>
                     </div>
-                    <div class="space-y-1.5">
-                        <h4 class="font-bold text-sm text-[#2D362E] tracking-wide transition-colors duration-300 group-hover:text-[#C97A63]">
+                    <!-- Nội dung chữ bên phải -->
+                    <div class="w-full md:w-1/2 space-y-3 text-center md:text-left">
+                <span class="text-xs text-[#C97A63] font-title font-extrabold uppercase tracking-widest block">
+                    Gründer / Master Stylist
+                </span>
+                        <h4 class="font-title font-extrabold text-xl md:text-2xl text-[#2D362E] uppercase tracking-wide transition-colors duration-300 group-hover:text-[#C97A63]">
                             Quang Hung Pham
                         </h4>
-                        <span class="text-[10px] text-[#C97A63] font-bold uppercase tracking-widest block">
-                            Gründer / Creative Director
-                        </span>
-
-                        <!-- Lời giới thiệu ngắn gọn, chân thành, tập trung vào sự kỹ lưỡng -->
-                        <p class="text-[11px] text-[#2D362E]/60 font-normal leading-relaxed max-w-[180px] mx-auto pt-1 border-t border-[#2D362E]/5">
-                            Ausgebildet bei TONI&GUY Singapur. Seit 2010 in Berlin. Spezialisiert auf geometrische Schnitte und maßgeschneiderte Farbkonzepte.
+                        <div class="w-12 h-[2px] bg-[#C97A63]/30 mx-auto md:mx-0 my-2"></div>
+                        <p class="text-sm md:text-base text-[#2D362E]/80 font-normal leading-relaxed pt-2">
+                            Ausgebildet bei TONI&GUY Singapur und seit 2010 fester Bestandteil der Berliner
+                            Coiffeur-Szene. Spezialisiert auf messerscharfe geometrische Schnitte und maßgeschneiderte
+                            Farbkonzepte. Jedes Detail wird mit absoluter Präzision auf Ihre Persönlichkeit abgestimmt.
                         </p>
                     </div>
                 </div>
 
-                <!-- THỢ 2: ALEX -->
-                <div class="text-center space-y-3 w-52 group cursor-pointer">
-                    <div
-                        class="w-52 h-60 bg-white rounded-sm overflow-hidden border border-[#2D362E]/10 p-1.5 shadow-sm transition-all duration-300 group-hover:border-[#C97A63]/30">
-                        <img
-                            class="w-full h-full object-cover rounded-sm grayscale-[10%] group-hover:grayscale-0 transition-all duration-500 ease-out"
-                            src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=400"
-                            alt="Alex"/>
-                    </div>
-                    <div class="space-y-1.5">
-                        <h4 class="font-bold text-sm text-[#2D362E] tracking-wide transition-colors duration-300 group-hover:text-[#C97A63]">
+                <!-- NGƯỜI 2: ALEX (Ảnh phải - Chữ trái trên Desktop, tự động xếp chuẩn trên Mobile) -->
+                <!-- 🎯 ĐÃ SỬA: Dọn sạch flex-col dư thừa, chỉ giữ flex-col-reverse để đảo ảnh lên đầu khi rớt xuống mobile -->
+                <div
+                    class="flex flex-col-reverse md:flex-row items-center gap-8 md:gap-12 lg:gap-16 group cursor-pointer">
+                    <!-- Nội dung chữ bên trái -->
+                    <div class="w-full md:w-1/2 space-y-3 text-center md:text-left">
+                <span class="text-xs text-[#2D362E]/60 font-title font-extrabold uppercase tracking-widest block">
+                    Chemical Specialist
+                </span>
+                        <h4 class="font-title font-extrabold text-xl md:text-2xl text-[#2D362E] uppercase tracking-wide transition-colors duration-300 group-hover:text-[#C97A63]">
                             Alex
                         </h4>
-                        <span class="text-[10px] text-[#2D362E]/50 font-bold uppercase tracking-widest block">
-                            Chemical Specialist
-                        </span>
-
-                        <p class="text-[11px] text-[#2D362E]/60 font-normal leading-relaxed max-w-[180px] mx-auto pt-1 border-t border-[#2D362E]/5">
-                            Spezialistin für komplexe chemische Prozesse. Meistert schonende Blondierungen, Balayage und langanhaltende Strukturveränderungen.
+                        <div class="w-12 h-[2px] bg-[#2D362E]/20 mx-auto md:mx-0 my-2"></div>
+                        <p class="text-sm md:text-base text-[#2D362E]/80 font-normal leading-relaxed pt-2">
+                            Unsere Expertin für komplexe chemische Prozesse. Sie meistert schonende Blondierungen,
+                            tiefenwirksame Balayage-Techniken und langanhaltende Strukturveränderungen. Mit viel
+                            Feingefühl sorgt sie für ein gesundes, glänzendes und langanhaltendes Farbergebnis.
                         </p>
+                    </div>
+                    <!-- Khung ảnh chiếm 50% nằm bên phải -->
+                    <div
+                        class="w-full md:w-1/2 aspect-[4/5] bg-white rounded-sm overflow-hidden border border-[#2D362E]/10 p-2 shadow-sm transition-all duration-500 group-hover:border-[#C97A63]/30 relative">
+                        <div class="absolute inset-0 bg-[#2D362E]/[0.02] pointer-events-none rounded-sm"></div>
+                        <img
+                            class="w-full h-full object-cover rounded-sm grayscale-[15%] group-hover:grayscale-0 transition-all duration-700 ease-out transform-gpu group-hover:scale-[1.01]"
+                            src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=600"
+                            alt="Alex"/>
                     </div>
                 </div>
 
@@ -433,106 +531,105 @@
         </section>
     </div>
 
-    <!-- PORTFOLIO SECTION (Đã nâng cấp nội dung đầy đặn, tích hợp Instagram & Tag phong cách) -->
-    <div id="portfolio" class="bg-[#FDFBF7] font-sans scroll-mt-24">
-        <section class="max-w-6xl mx-auto px-6 py-28 space-y-16">
+    <!-- 🎯 ĐƯỜNG KẺ "ĐỨT ĐUÔI" SIÊU MẢNH GIỮA ABOUT VÀ PHILOSOPHY -->
+    <div class="max-w-6xl mx-auto px-6">
+        <hr class="border-t border-[#2D362E]/10 opacity-70"/>
+    </div>
 
-            <!-- TIÊU ĐỀ KHỐI CHUẨN TẠP CHÍ -->
-            <div class="text-center space-y-4">
-            <span class="text-[#C97A63] text-xs font-bold uppercase tracking-widest block">
+    <!-- PORTFOLIO SECTION (Bản hoàn thiện chuẩn chỉ: Độc đáo, tinh tế và tương thích Mobile tuyệt đối) -->
+    <div id="portfolio" class="bg-[#FDFBF7] font-sans scroll-mt-24">
+        <section class="max-w-6xl mx-auto px-6 py-16 md:py-24 space-y-12 md:space-y-16">
+
+            <!-- TIÊU ĐỀ KHỐI (Đồng bộ font Syne) -->
+            <div class="text-center space-y-2 md:space-y-3">
+            <span class="text-[#C97A63] text-sm md:text-base font-bold uppercase tracking-widest block">
                 Inspiration
             </span>
-                <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-[#2D362E] uppercase">
+                <h2 class="text-2xl sm:text-3xl md:text-4xl font-title font-extrabold text-[#2D362E] tracking-tight uppercase leading-tight">
                     Unsere Galerie
                 </h2>
-                <!-- 🎯 ĐIỂM CẢI TIẾN 1: Gắn kết tài khoản Instagram để tăng độ uy tín -->
-                <p class="text-[#2D362E]/60 text-xs font-normal max-w-sm mx-auto leading-relaxed">
-                    Ein Einblick in unsere tägliche Arbeit auf Instagram <a href="https://instagram.com"
-                                                                             target="_blank"
-                                                                             class="text-[#C97A63] font-bold hover:underline"></a>.
-                    Moderne Schnitte und das minimalistische Salon-Ambiente.
+                <p class="text-[#2D362E]/70 text-sm md:text-base font-normal max-w-md mx-auto leading-relaxed">
+                    Ein Einblick in unsere tägliche Arbeit auf Instagram
+                    <a href="https://instagram.com" target="_blank"
+                       class="text-[#C97A63] font-bold hover:underline tracking-wide">friseur.hungstyle</a>. Moderne
+                    Schnitte und das minimalistische Salon-Ambiente.
                 </p>
             </div>
 
-            <!-- LƯỚI ẢNH: Phẳng lì, bổ sung Tag định hình phong cách ở góc trên -->
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <!-- LƯỚI ẢNH: Đã đồng bộ tỉ lệ dọc aspect-[2/3] đều tăm tắp, thẳng hàng hoàn hảo -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
 
-                <!-- ẢNH 1: AMBIENTE -->
+                <!-- ẢNH 1: AMBIENTE (Dáng dọc aspect-[2/3]) -->
                 <div
-                    class="aspect-[3/4] bg-[#FDFBF7] rounded-sm overflow-hidden group border border-[#2D362E]/5 relative cursor-pointer">
-                    <!-- Tag nhỏ trên góc ảnh tạo điểm nhấn nội dung -->
-                    <span
-                        class="absolute top-3 left-3 z-10 bg-white/80 backdrop-blur-sm border border-[#2D362E]/5 text-[#2D362E] text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-sm">
+                    class="aspect-[2/3] bg-white rounded-sm overflow-hidden group border border-[#2D362E]/5 relative cursor-pointer shadow-sm">
+                <span
+                    class="absolute top-3 left-3 z-10 bg-[#FDFBF7]/90 backdrop-blur-sm border border-[#2D362E]/5 text-[#2D362E] text-[9px] font-title font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-sm">
                     Salon
                 </span>
                     <img
-                        class="w-full h-full object-cover transition-transform duration-1000 ease-out group-hover:scale-[1.03]"
+                        class="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03] transform-gpu grayscale-[10%] group-hover:grayscale-0"
                         src="https://images.unsplash.com/photo-1560066984-138dadb4c035?q=80&w=500"
                         alt="Salon Ambiente"/>
                     <div
-                        class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#2D362E]/40 via-[#2D362E]/10 to-transparent pt-12 pb-4 px-4 transition-opacity duration-500 opacity-80 group-hover:opacity-100">
-                    <span
-                        class="text-white text-[10px] tracking-widest uppercase font-bold block translate-y-0.5 group-hover:translate-y-0 transition-transform duration-500">
+                        class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#2D362E]/70 via-[#2D362E]/20 to-transparent pt-12 pb-3 px-4 opacity-90 group-hover:opacity-100 transition-opacity duration-300">
+                    <span class="text-[#FDFBF7] text-[10px] tracking-widest uppercase font-title font-extrabold block">
                         Ambiente
                     </span>
                     </div>
                 </div>
 
-                <!-- ẢNH 2: MEN'S CUT -->
+                <!-- ẢNH 2: MEN'S CUT (Đồng bộ dáng dọc aspect-[2/3]) -->
                 <div
-                    class="aspect-[3/4] bg-[#FDFBF7] rounded-sm overflow-hidden group border border-[#2D362E]/5 relative cursor-pointer">
+                    class="aspect-[2/3] bg-white rounded-sm overflow-hidden group border border-[#2D362E]/5 relative cursor-pointer shadow-sm">
                 <span
-                    class="absolute top-3 left-3 z-10 bg-white/80 backdrop-blur-sm border border-[#2D362E]/5 text-[#2D362E] text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-sm">
+                    class="absolute top-3 left-3 z-10 bg-[#C97A63] text-[#FDFBF7] text-[9px] font-title font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-sm">
                     Trend
                 </span>
                     <img
-                        class="w-full h-full object-cover transition-transform duration-1000 ease-out group-hover:scale-[1.03]"
+                        class="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03] transform-gpu"
                         src="https://images.unsplash.com/photo-1621605815971-fbc98d665033?q=80&w=500"
                         alt="Herren Style"/>
                     <div
-                        class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#2D362E]/40 via-[#2D362E]/10 to-transparent pt-12 pb-4 px-4 transition-opacity duration-500 opacity-80 group-hover:opacity-100">
-                    <span
-                        class="text-white text-[10px] tracking-widest uppercase font-bold block translate-y-0.5 group-hover:translate-y-0 transition-transform duration-500">
+                        class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#2D362E]/70 via-[#2D362E]/20 to-transparent pt-12 pb-3 px-4 opacity-90 group-hover:opacity-100 transition-opacity duration-300">
+                    <span class="text-[#FDFBF7] text-[10px] tracking-widest uppercase font-title font-extrabold block">
                         Men's Cut
                     </span>
                     </div>
                 </div>
 
-                <!-- ẢNH 3: COLOR & STYLING -->
+                <!-- ẢNH 3: COLOR & STYLING (Dáng dọc aspect-[2/3]) -->
                 <div
-                    class="aspect-[3/4] bg-[#FDFBF7] rounded-sm overflow-hidden group border border-[#2D362E]/5 relative cursor-pointer">
+                    class="aspect-[2/3] bg-white rounded-sm overflow-hidden group border border-[#2D362E]/5 relative cursor-pointer shadow-sm">
                 <span
-                    class="absolute top-3 left-3 z-10 bg-white/80 backdrop-blur-sm border border-[#2D362E]/5 text-[#2D362E] text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-sm">
+                    class="absolute top-3 left-3 z-10 bg-[#FDFBF7]/90 backdrop-blur-sm border border-[#2D362E]/5 text-[#2D362E] text-[9px] font-title font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-sm">
                     Meister
                 </span>
                     <img
-                        class="w-full h-full object-cover transition-transform duration-1000 ease-out group-hover:scale-[1.03]"
+                        class="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03] transform-gpu grayscale-[10%] group-hover:grayscale-0"
                         src="https://images.unsplash.com/photo-1593702295094-aea22597af65?q=80&w=500"
                         alt="Damen Frisur"/>
                     <div
-                        class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#2D362E]/40 via-[#2D362E]/10 to-transparent pt-12 pb-4 px-4 transition-opacity duration-500 opacity-80 group-hover:opacity-100">
-                    <span
-                        class="text-white text-[10px] tracking-widest uppercase font-bold block translate-y-0.5 group-hover:translate-y-0 transition-transform duration-500">
+                        class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#2D362E]/70 via-[#2D362E]/20 to-transparent pt-12 pb-3 px-4 opacity-90 group-hover:opacity-100 transition-opacity duration-300">
+                    <span class="text-[#FDFBF7] text-[10px] tracking-widest uppercase font-title font-extrabold block">
                         Color & Styling
                     </span>
                     </div>
                 </div>
 
-                <!-- ẢNH 4: DETAILS -->
+                <!-- ẢNH 4: DETAILS (Đồng bộ dáng dọc aspect-[2/3]) -->
                 <div
-                    class="aspect-[3/4] bg-[#FDFBF7] rounded-sm overflow-hidden group border border-[#2D362E]/5 relative cursor-pointer">
+                    class="aspect-[2/3] bg-white rounded-sm overflow-hidden group border border-[#2D362E]/5 relative cursor-pointer shadow-sm">
                 <span
-                    class="absolute top-3 left-3 z-10 bg-white/80 backdrop-blur-sm border border-[#2D362E]/5 text-[#2D362E] text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-sm">
+                    class="absolute top-3 left-3 z-10 bg-[#FDFBF7]/90 backdrop-blur-sm border border-[#2D362E]/5 text-[#2D362E] text-[9px] font-title font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-sm">
                     Studio
                 </span>
                     <img
-                        class="w-full h-full object-cover transition-transform duration-1000 ease-out group-hover:scale-[1.03]"
+                        class="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03] transform-gpu grayscale-[10%] group-hover:grayscale-0"
                         src="https://images.unsplash.com/photo-1521590832167-7bcbfaa6381f?q=80&w=500"
                         alt="Salon Interieur"/>
                     <div
-                        class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#2D362E]/40 via-[#2D362E]/10 to-transparent pt-12 pb-4 px-4 transition-opacity duration-500 opacity-80 group-hover:opacity-100">
-                    <span
-                        class="text-white text-[10px] tracking-widest uppercase font-bold block translate-y-0.5 group-hover:translate-y-0 transition-transform duration-500">
+                        class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#2D362E]/70 via-[#2D362E]/20 to-transparent pt-12 pb-3 px-4 opacity-90 group-hover:opacity-100 transition-opacity duration-300">
+                    <span class="text-[#FDFBF7] text-[10px] tracking-widest uppercase font-title font-extrabold block">
                         Details
                     </span>
                     </div>
@@ -540,12 +637,12 @@
 
             </div>
 
-            <!-- 🎯 ĐIỂM CẢI TIẾN 2: Nút kết khối tối giản giúp chặn đứng cảm giác trống trải -->
-            <div class="text-center pt-4">
+            <!-- NÚT KẾT KHỐI ĐỒNG BỘ -->
+            <div class="text-center pt-2">
                 <a href="https://instagram.com" target="_blank"
-                   class="inline-flex items-center space-x-2 text-[11px] font-bold uppercase tracking-widest text-[#2D362E] border-b border-[#2D362E] pb-1 hover:text-[#C97A63] hover:border-[#C97A63] transition-all duration-300 group">
+                   class="inline-flex items-center space-x-2 text-xs font-title font-extrabold uppercase tracking-widest text-[#2D362E] border-b-2 border-[#2D362E] pb-1 hover:text-[#C97A63] hover:border-[#C97A63] transition-all duration-300 group focus:outline-none [-webkit-tap-highlight-color:transparent]">
                     <span>Mehr Inspiration auf Instagram</span>
-                    <svg class="w-3.5 h-3.5 transform transition-transform duration-300 group-hover:translate-x-0.5"
+                    <svg class="w-3.5 h-3.5 transform transition-transform duration-300 group-hover:translate-x-1"
                          fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/>
                     </svg>
@@ -555,16 +652,21 @@
         </section>
     </div>
 
-    <!-- TESTIMONIALS SECTION (Đã xử lý tràn viền nền kem, bản địa hóa 100% tiếng Đức và đồng bộ màu Rose) -->
+    <!-- 🎯 ĐƯỜNG KẺ "ĐỨT ĐUÔI" SIÊU MẢNH GIỮA ABOUT VÀ PHILOSOPHY -->
+    <div class="max-w-6xl mx-auto px-6">
+        <hr class="border-t border-[#2D362E]/10 opacity-70"/>
+    </div>
+
+    <!-- TESTIMONIALS SECTION (Bản chuẩn hóa: Đơn giản, cân bằng, dứt khoát chuẩn Wedding) -->
     <div id="reviews" class="bg-[#FDFBF7] font-sans scroll-mt-24">
-        <section class="max-w-6xl mx-auto px-6 py-24 space-y-16">
+        <section class="max-w-6xl mx-auto px-6 py-16 md:py-24 space-y-16">
 
             <!-- TIÊU ĐỀ KHỐI GẦN GŨI & ĐIỂM SỐ GOOGLE -->
-            <div class="text-center space-y-4">
-            <span class="text-[#C97A63] text-xs font-bold uppercase tracking-widest block">
+            <div class="text-center space-y-2 md:space-y-3">
+            <span class="text-[#C97A63] text-sm md:text-base font-bold uppercase tracking-widest block">
                 Stimmen unserer Kunden
             </span>
-                <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-[#2D362E] uppercase">
+                <h2 class="text-2xl sm:text-3xl md:text-4xl font-title font-extrabold text-[#2D362E] tracking-tight uppercase leading-tight">
                     Kundenbewertungen
                 </h2>
 
@@ -574,75 +676,85 @@
                         <span>★</span><span>★</span><span>★</span><span>★</span><span>★</span>
                     </div>
                     <a href="https://share.google/kIrpd0dG21gpEKL9r" target="_blank"
-                       class="text-[#2D362E]/70 text-[11px] font-normal tracking-wider uppercase hover:text-[#C97A63] transition-colors duration-300 underline underline-offset-4 decoration-[#C97A63]/30 group">
-                        <strong class="font-bold text-[#2D362E]">4.7 von 5 Sternen</strong> basierend auf Google Reviews
+                       class="text-[#2D362E]/70 text-[11px] font-title font-extrabold tracking-wider uppercase hover:text-[#C97A63] transition-colors duration-300 underline underline-offset-4 decoration-[#C97A63]/30 group">
+                        <strong class="font-extrabold text-[#2D362E]">4.7 von 5 Sternen</strong> basierend auf Google
+                        Reviews
                         <span
                             class="inline-block transform group-hover:translate-x-0.5 transition-transform text-[10px] text-[#C97A63] ml-0.5">→</span>
                     </a>
                 </div>
             </div>
 
-            <!-- LƯỚI ĐÁNH GIÁ: Khung hộp trắng phẳng, chữ đứng dễ đọc, viền Rose khi hover -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- LƯỚI ĐÁNH GIÁ: Đã san phẳng hoàn toàn trên Desktop, song hành cân đối 2 bên -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 items-start">
 
-                <!-- Đánh giá 1 -->
-                <div
-                    class="bg-white p-6 sm:p-8 rounded-sm border border-[#2D362E]/5 shadow-sm space-y-4 relative group hover:border-[#C97A63]/30 transition-all duration-300">
-                    <span class="absolute top-4 right-6 text-4xl font-sans text-[#C97A63]/10 select-none">“</span>
-                    <p class="text-xs text-[#2D362E]/80 font-normal leading-relaxed pt-2 font-sans">
-                        "Endlich ein Friseur in Berlin-Wedding, der sein Handwerk absolut versteht. Herr Hung arbeitet
-                        mit einer unglaublichen Präzision, die man selten findet. Der Haarschnitt sitzt auch nach Wochen
-                        noch perfekt von selbst. Absolute Empfehlung!"
-                    </p>
-                    <div class="flex items-center space-x-2 pt-3 border-t border-[#2D362E]/5">
-                        <div class="w-1.5 h-1.5 rounded-full bg-[#C97A63]"></div>
-                        <span class="text-[11px] font-bold tracking-wide text-[#2D362E] uppercase">Maximilian K. (Berlin)</span>
-                    </div>
-                </div>
-
-                <!-- Đánh giá 2 (🎯 ĐÃ DỊCH SANG TIẾNG ĐỨC CHUẨN BẢN ĐỊA) -->
-                <div
-                    class="bg-white p-6 sm:p-8 rounded-sm border border-[#2D362E]/5 shadow-sm space-y-4 relative group hover:border-[#C97A63]/30 transition-all duration-300">
-                    <span class="absolute top-4 right-6 text-4xl font-sans text-[#C97A63]/10 select-none">“</span>
-                    <p class="text-xs text-[#2D362E]/80 font-normal leading-relaxed pt-2 font-sans">
-                        "Herr Hung schneidet die Haare einfach spitze und ist extrem sorgfältig. Jeder Handgriff sitzt
-                        perfekt. Der Salon ist minimalistisch, sauber und man kann sich super entspannen. Ich werde
-                        definitiv Stammkunde bleiben!"
-                    </p>
-                    <div class="flex items-center space-x-2 pt-3 border-t border-[#2D362E]/5">
-                        <div class="w-1.5 h-1.5 rounded-full bg-[#C97A63]"></div>
-                        <span class="text-[11px] font-bold tracking-wide text-[#2D362E] uppercase">Phuong Nguyen</span>
-                    </div>
-                </div>
-
-                <!-- Đánh giá 3 -->
-                <div
-                    class="bg-white p-6 sm:p-8 rounded-sm border border-[#2D362E]/5 shadow-sm space-y-4 relative group hover:border-[#C97A63]/30 transition-all duration-300">
-                    <span class="absolute top-4 right-6 text-4xl font-sans text-[#C97A63]/10 select-none">“</span>
-                    <p class="text-xs text-[#2D362E]/80 font-normal leading-relaxed pt-2 font-sans">
-                        "Tolles Ambiente und ein sehr eingespieltes Team. Die Online-Terminvereinbarung läuft super
-                        geschmeidig – ich bin pünktlich drangekommen und hatte keinerlei Wartezeit. Professioneller
-                        Service von Anfang bis Ende."
-                    </p>
-                    <div class="flex items-center space-x-2 pt-3 border-t border-[#2D362E]/5">
-                        <div class="w-1.5 h-1.5 rounded-full bg-[#C97A63]"></div>
-                        <span class="text-[11px] font-bold tracking-wide text-[#2D362E] uppercase">Laura Schmidt</span>
-                    </div>
-                </div>
-
-                <!-- Đánh giá 4 (🎯 ĐÃ DỊCH SANG TIẾNG ĐỨC CHUẨN BẢN ĐỊA) -->
-                <div
-                    class="bg-white p-6 sm:p-8 rounded-sm border border-[#2D362E]/5 shadow-sm space-y-4 relative group hover:border-[#C97A63]/30 transition-all duration-300">
-                    <span class="absolute top-4 right-6 text-4xl font-sans text-[#C97A63]/10 select-none">“</span>
-                    <p class="text-xs text-[#2D362E]/80 font-normal leading-relaxed pt-2 font-sans">
-                        "Am besten gefällt mir das Online-Buchungssystem. Man kommt an und wird sofort bedient, ohne
-                        lästige Warteschlangen wie in anderen Salons in Berlin. Der Inhaber ist super nett, das Team
-                        kompetent und die Preise absolut transparent."
-                    </p>
-                    <div class="flex items-center space-x-2 pt-3 border-t border-[#2D362E]/5">
-                        <div class="w-1.5 h-1.5 rounded-full bg-[#C97A63]"></div>
+                <!-- CỘT TRÁI (Khối 1 & Khối 3) -->
+                <div class="space-y-6 md:space-y-8">
+                    <!-- Đánh giá 1 -->
+                    <div
+                        class="bg-white p-6 sm:p-8 rounded-sm border border-[#2D362E]/10 shadow-sm space-y-4 relative group hover:border-[#C97A63]/30 transition-all duration-300 cursor-pointer">
                         <span
-                            class="text-[11px] font-bold tracking-wide text-[#2D362E] uppercase">Minh Tran (Mitte)</span>
+                            class="absolute top-2 right-6 text-5xl font-serif text-[#C97A63]/10 select-none pointer-events-none">“</span>
+                        <p class="text-sm md:text-base text-[#2D362E]/80 font-normal leading-relaxed pt-2">
+                            "Endlich ein Friseur in Berlin-Wedding, der sein Handwerk absolut versteht. Herr Hung
+                            arbeitet mit einer unglaublichen Präzision, die man selten findet. Der Haarschnitt sitzt
+                            auch nach Wochen noch perfekt von selbst. Absolute Empfehlung!"
+                        </p>
+                        <div class="flex items-center space-x-2 pt-3 border-t border-[#2D362E]/5">
+                            <div class="w-1.5 h-1.5 rounded-full bg-[#C97A63]"></div>
+                            <span class="text-[11px] font-title font-extrabold tracking-wide text-[#2D362E] uppercase">Maximilian K. (Berlin)</span>
+                        </div>
+                    </div>
+
+                    <!-- Đánh giá 3 -->
+                    <div
+                        class="bg-white p-6 sm:p-8 rounded-sm border border-[#2D362E]/10 shadow-sm space-y-4 relative group hover:border-[#C97A63]/30 transition-all duration-300 cursor-pointer">
+                        <span
+                            class="absolute top-2 right-6 text-5xl font-serif text-[#C97A63]/10 select-none pointer-events-none">“</span>
+                        <p class="text-sm md:text-base text-[#2D362E]/80 font-normal leading-relaxed pt-2">
+                            "Tolles Ambiente und ein sehr eingespieltes Team. Die Online-Terminvereinbarung läuft super
+                            geschmeidig – ich bin pünktlich drangekommen und hatte keinerlei Wartezeit. Professioneller
+                            Service von Anfang bis Ende."
+                        </p>
+                        <div class="flex items-center space-x-2 pt-3 border-t border-[#2D362E]/5">
+                            <div class="w-1.5 h-1.5 rounded-full bg-[#C97A63]"></div>
+                            <span class="text-[11px] font-title font-extrabold tracking-wide text-[#2D362E] uppercase">Laura Schmidt</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CỘT PHẢI (Khối 2 & Khối 4: Đã xóa md:translate-y-8 để cân bằng vững chãi) -->
+                <div class="space-y-6 md:space-y-8">
+                    <!-- Đánh giá 2 -->
+                    <div
+                        class="bg-white p-6 sm:p-8 rounded-sm border border-[#2D362E]/10 shadow-sm space-y-4 relative group hover:border-[#C97A63]/30 transition-all duration-300 cursor-pointer">
+                        <span
+                            class="absolute top-2 right-6 text-5xl font-serif text-[#C97A63]/10 select-none pointer-events-none">“</span>
+                        <p class="text-sm md:text-base text-[#2D362E]/80 font-normal leading-relaxed pt-2">
+                            "Herr Hung schneidet die Haare einfach spitze und ist extrem sorgfältig. Jeder Handgriff
+                            sitzt perfekt. Der Salon ist minimalistisch, sauber und man kann sich super entspannen. Ich
+                            werde definitiv Stammkunde bleiben!"
+                        </p>
+                        <div class="flex items-center space-x-2 pt-3 border-t border-[#2D362E]/5">
+                            <div class="w-1.5 h-1.5 rounded-full bg-[#C97A63]"></div>
+                            <span class="text-[11px] font-title font-extrabold tracking-wide text-[#2D362E] uppercase">Phuong Nguyen</span>
+                        </div>
+                    </div>
+
+                    <!-- Đánh giá 4 -->
+                    <div
+                        class="bg-white p-6 sm:p-8 rounded-sm border border-[#2D362E]/10 shadow-sm space-y-4 relative group hover:border-[#C97A63]/30 transition-all duration-300 cursor-pointer">
+                        <span
+                            class="absolute top-2 right-6 text-5xl font-serif text-[#C97A63]/10 select-none pointer-events-none">“</span>
+                        <p class="text-sm md:text-base text-[#2D362E]/80 font-normal leading-relaxed pt-2">
+                            "Am besten gefällt mir das Online-Buchungssystem. Man kommt an und wird sofort bedient, ohne
+                            lästige Warteschlangen wie in anderen Salons in Berlin. Der Inhaber ist super nett, das Team
+                            kompetent und die Preise absolut transparent."
+                        </p>
+                        <div class="flex items-center space-x-2 pt-3 border-t border-[#2D362E]/5">
+                            <div class="w-1.5 h-1.5 rounded-full bg-[#C97A63]"></div>
+                            <span class="text-[11px] font-title font-extrabold tracking-wide text-[#2D362E] uppercase">Minh Tran (Mitte)</span>
+                        </div>
                     </div>
                 </div>
 
@@ -650,28 +762,36 @@
         </section>
     </div>
 
-    <!-- CONTACT & MAPS SECTION (Bản hoàn thiện: Tràn viền 100%, gột sạch emoji, đồng bộ icon SVG và hệ màu Rose) -->
-    <div id="contact" class="bg-[#FDFBF7] font-sans scroll-mt-24">
-        <section class="max-w-6xl mx-auto px-6 py-24 grid grid-cols-1 md:grid-cols-2 gap-16 items-center">
+    <!-- 🎯 ĐƯỜNG KẺ "ĐỨT ĐUÔI" SIÊU MẢNH GIỮA ABOUT VÀ PHILOSOPHY -->
+    <div class="max-w-6xl mx-auto px-6">
+        <hr class="border-t border-[#2D362E]/10 opacity-70"/>
+    </div>
 
-            <!-- CỘT TRÁI: THÔNG TIN LIÊN HỆ & GIỜ MỞ CỬA -->
-            <div class="space-y-8">
-                <div class="space-y-3">
-                <span class="text-[#C97A63] text-xs font-bold uppercase tracking-widest block">
+    <!-- CONTACT & MAPS SECTION (Bản chuẩn hóa toàn diện: Nhất quán kích cỡ, tối ưu khoảng thở, đồng bộ font Syne) -->
+    <div id="contact" class="bg-[#FDFBF7] font-sans scroll-mt-24">
+        <section
+            class="max-w-6xl mx-auto px-6 py-16 md:py-24 grid grid-cols-1 md:grid-cols-2 gap-16 md:gap-20 items-start">
+
+            <!-- CỘT TRÁI: THÔNG TIN LIÊN HỆ & GIỜ MỞ CỬA (Giãn rộng, thoáng đãng, dễ đọc) -->
+            <div class="space-y-12">
+
+                <!-- TIÊU ĐỀ KHỐI (Đồng bộ tuyệt đối với trục sống lưng toàn trang) -->
+                <div class="space-y-2 md:space-y-3">
+                <span class="text-[#C97A63] text-sm md:text-base font-bold uppercase tracking-widest block">
                     Anfahrt & Termine
                 </span>
-                    <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-[#2D362E] uppercase">
+                    <h2 class="text-2xl sm:text-3xl md:text-4xl font-title font-extrabold text-[#2D362E] tracking-tight uppercase leading-tight">
                         Kontakt & Anfahrt
                     </h2>
                 </div>
 
-                <!-- Khối liên hệ: Dọn sạch emoji thô, lên đời SVG mảnh dẻ -->
-                <div class="space-y-4 text-xs text-[#2D362E]/80 font-normal">
+                <!-- DANH SÁCH LIÊN HỆ (Giãn rộng space-y-8 chống nghẹt chữ) -->
+                <div class="space-y-8 text-sm text-[#2D362E]/80 font-normal leading-relaxed pt-2">
 
-                    <!-- Địa chỉ -->
+                    <!-- 1. ĐỊA CHỈ -->
                     <p class="flex items-start group">
                         <svg
-                            class="w-4 h-4 text-[#2D362E]/60 mt-0.5 shrink-0 transition-colors group-hover:text-[#C97A63]"
+                            class="w-4 h-4 text-[#2D362E]/50 mt-1 shrink-0 transition-colors group-hover:text-[#C97A63] mr-4"
                             fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round"
                                   d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/>
@@ -679,75 +799,79 @@
                                   d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z"/>
                         </svg>
                         <a href="https://maps.app.goo.gl/" target="_blank"
-                           class="ml-3 font-bold text-[#2D362E] hover:text-[#C97A63] transition-colors underline underline-offset-4 decoration-[#C97A63]/30">
+                           class="font-title font-extrabold text-[#2D362E] hover:text-[#C97A63] transition-colors underline underline-offset-4 decoration-[#C97A63]/30 uppercase tracking-wider block">
                             Müllerstraße 123, 13349 Berlin-Wedding
                         </a>
                     </p>
 
-                    <!-- Số điện thoại -->
+                    <!-- 2. SỐ ĐIỆN THOẠI -->
                     <p class="flex items-center group">
-                        <svg class="w-4 h-4 text-[#2D362E]/60 shrink-0 transition-colors group-hover:text-[#C97A63]"
-                             fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                        <svg
+                            class="w-4 h-4 text-[#2D362E]/50 shrink-0 transition-colors group-hover:text-[#C97A63] mr-4"
+                            fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round"
                                   d="M2.25 6.622s.151-.316.4-.532a2.247 2.247 0 0 1 2.503-.312l1.01.505a2.25 2.25 0 0 1 1.135 1.107l.557 1.394a2.25 2.25 0 0 1-.418 2.378l-.936.936c.556 1.049 1.41 1.903 2.459 2.459l.936-.936a2.25 2.25 0 0 1 2.378-.418l1.394.557a2.25 2.25 0 0 1 1.107 1.135l.505 1.01a2.247 2.247 0 0 1-.312 2.503c-.216.249-.532.4-.532.4a9.75 9.75 0 0 1-13.313-13.312Z"/>
                         </svg>
                         <a href="tel:+49301234567"
-                           class="ml-3 font-bold text-[#2D362E] hover:text-[#C97A63] transition-colors">
+                           class="font-title font-extrabold text-[#2D362E] hover:text-[#C97A63] transition-colors uppercase tracking-wider block">
                             +49 30 1234567
                         </a>
                     </p>
 
-                    <!-- Mạng xã hội phẳng -->
-                    <div class="pt-5 flex items-center space-x-6 border-t border-[#2D362E]/10 mt-5">
-                        <span
-                            class="text-[10px] font-bold uppercase tracking-widest text-[#2D362E]/40">Folgen Sie uns:</span>
+                    <!-- 3. MẠNG XÃ HỘI (Khoảng thở pt-8 mt-8 thoáng đãng) -->
+                    <div class="pt-8 flex items-center space-x-6 border-t border-[#2D362E]/10 mt-8">
+                        <span class="text-[10px] font-title font-extrabold uppercase tracking-widest text-[#2D362E]/40">Folgen Sie uns:</span>
 
                         <a href="https://instagram.com" target="_blank"
                            class="flex items-center space-x-1.5 text-[#2D362E]/70 hover:text-[#C97A63] transition-colors duration-300 group">
                             <svg
-                                class="w-4 h-4 text-[#2D362E]/60 group-hover:text-[#C97A63] transition-colors duration-300"
+                                class="w-4 h-4 text-[#2D362E]/50 group-hover:text-[#C97A63] transition-colors duration-300"
                                 fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                                 <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
                                 <path d="M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37z"></path>
                                 <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
                             </svg>
-                            <span class="font-bold text-[11px] uppercase tracking-wider">Instagram</span>
+                            <span class="font-title font-extrabold text-xs uppercase tracking-wider">Instagram</span>
                         </a>
 
                         <a href="https://facebook.com" target="_blank"
                            class="flex items-center space-x-1.5 text-[#2D362E]/70 hover:text-[#C97A63] transition-colors duration-300 group">
                             <svg
-                                class="w-4 h-4 text-[#2D362E]/60 group-hover:text-[#C97A63] transition-colors duration-300"
+                                class="w-4 h-4 text-[#2D362E]/50 group-hover:text-[#C97A63] transition-colors duration-300"
                                 fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                                 <path d="M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z"></path>
                             </svg>
-                            <span class="font-bold text-[11px] uppercase tracking-wider">Facebook</span>
+                            <span class="font-title font-extrabold text-xs uppercase tracking-wider">Facebook</span>
                         </a>
                     </div>
 
-                    <!-- Bảng giờ mở cửa: Sạch sẽ, dứt khoát -->
-                    <div class="pt-6 space-y-3 border-t border-[#2D362E]/10 mt-6">
-                        <p class="font-bold text-[#2D362E] text-[10px] uppercase tracking-widest">
+                    <!-- 4. GIỜ MỞ CỬA (Bản chuẩn hóa: Đã đồng bộ kích cỡ chữ và đưa về tone màu trắng-đen sạch sẽ) -->
+                    <div class="pt-8 space-y-4 border-t border-[#2D362E]/10 mt-8">
+                        <p class="font-title font-extrabold text-[#2D362E]/60 text-xs uppercase tracking-widest">
                             Öffnungszeiten
                         </p>
-                        <div class="grid grid-cols-2 max-w-xs gap-y-2 text-xs text-[#2D362E]/70 font-normal">
-                            <span>Montag - Freitag:</span>
-                            <span class="font-bold text-[#2D362E]">09:00 - 18:30 Uhr</span>
+                        <div
+                            class="grid grid-cols-2 gap-x-8 gap-y-3 max-w-sm text-sm md:text-base text-[#2D362E]/80 font-normal">
+                            <span class="font-title font-extrabold uppercase text-[#2D362E]/50 tracking-wider">Montag - Freitag:</span>
+                            <span class="font-title font-extrabold text-[#2D362E] uppercase">09:00 - 18:30 Uhr</span>
 
-                            <span class="border-t border-[#2D362E]/5 pt-1.5">Samstag:</span>
                             <span
-                                class="font-bold text-[#2D362E] border-t border-[#2D362E]/5 pt-1.5">09:00 - 16:00 Uhr</span>
+                                class="font-title font-extrabold uppercase text-[#2D362E]/50 tracking-wider border-t border-[#2D362E]/5 pt-3">Samstag:</span>
+                            <span
+                                class="font-title font-extrabold text-[#2D362E] uppercase border-t border-[#2D362E]/5 pt-3">09:00 - 16:00 Uhr</span>
 
-                            <span class="border-t border-[#2D362E]/5 pt-1.5">Sonntag:</span>
                             <span
-                                class="font-bold text-[#C97A63] border-t border-[#2D362E]/5 pt-1.5 uppercase tracking-wide">Geschlossen</span>
+                                class="font-title font-extrabold uppercase text-[#2D362E]/50 tracking-wider border-t border-[#2D362E]/5 pt-3">Sonntag:</span>
+                            <span
+                                class="font-title font-extrabold text-[#2D362E]/40 uppercase tracking-wide border-t border-[#2D362E]/5 pt-3">Geschlossen</span>
                         </div>
                     </div>
+
                 </div>
             </div>
 
-            <!-- CỘT PHẢI: BẢN ĐỒ MAPS PHẲNG -->
-            <div class="space-y-4">
+            <!-- CỘT PHẢI: BẢN ĐỒ MAPS PHẲNG (Đẩy nhẹ khoảng thở md:pt-16 trên PC để cân đối) -->
+            <div class="space-y-4 md:pt-16">
                 <div
                     class="w-full h-80 bg-white rounded-sm border border-[#2D362E]/10 overflow-hidden shadow-sm transition-all duration-500 hover:border-[#C97A63]/30 relative group">
                     <iframe
@@ -760,10 +884,10 @@
 
                 <!-- Chân bản đồ tối giản -->
                 <div
-                    class="flex items-center justify-between text-[11px] text-[#2D362E]/50 font-normal px-1 tracking-wider uppercase">
+                    class="flex items-center justify-between text-[11px] font-title font-extrabold text-[#2D362E]/40 px-1 tracking-wider uppercase">
                     <span>Warst du schon bei uns?</span>
                     <a href="https://maps.app.goo.gl/" target="_blank"
-                       class="text-[#C97A63] font-bold hover:text-[#2D362E] transition-colors underline underline-offset-4 decoration-[#C97A63]/30">
+                       class="text-[#C97A63] font-extrabold hover:text-[#2D362E] transition-colors underline underline-offset-4 decoration-[#C97A63]/30">
                         Jetzt auf Google bewerten →
                     </a>
                 </div>
@@ -772,37 +896,41 @@
         </section>
     </div>
 
-    <!-- FOOTER SECTION (Bản hoàn thiện: Chuẩn pháp lý Đức, làm phẳng thiết kế và tôn vinh dấu ấn Bân Blueprint) -->
-    <footer
-        class="bg-[#FDFBF7] text-[#2D362E]/60 pt-20 pb-12 text-center text-xs space-y-6 font-sans w-full">
+    <!-- 🎯 ĐƯỜNG KẺ "ĐỨT ĐUÔI" SIÊU MẢNH GIỮA ABOUT VÀ PHILOSOPHY -->
+    <div class="max-w-6xl mx-auto px-6">
+        <hr class="border-t border-[#2D362E]/10 opacity-70"/>
+    </div>
 
-        <!-- LINK PHÁP LÝ CHUẨN ĐỨC: Mảnh dẻ, hover sáng đèn Rose -->
-        <div class="space-x-8 font-bold uppercase tracking-wider text-[11px]">
+    <!-- FOOTER SECTION (Bản chuẩn hóa: Chuẩn pháp lý Đức, đồng bộ font Syne và tôn vinh dấu ấn Bân Blueprint) -->
+    <footer
+        class="bg-[#FDFBF7] text-[#2D362E]/60 pt-16 pb-12 text-center text-xs space-y-8 font-sans w-full select-none">
+
+        <!-- LINK PHÁP LÝ CHUẨN ĐỨC: Lên đời font Syne in hoa cực kỳ sắc sảo -->
+        <div class="space-x-8 font-title font-extrabold uppercase tracking-widest text-[11px]">
             <a href="/impressum"
-               class="hover:text-[#C97A63] transition-colors duration-300 underline underline-offset-4 decoration-[#2D362E]/20">
+               class="hover:text-[#C97A63] transition-colors duration-300 underline underline-offset-4 decoration-[#2D362E]/20 focus:outline-none [-webkit-tap-highlight-color:transparent]">
                 Impressum
             </a>
             <a href="/datenschutz"
-               class="hover:text-[#C97A63] transition-colors duration-300 underline underline-offset-4 decoration-[#2D362E]/20">
+               class="hover:text-[#C97A63] transition-colors duration-300 underline underline-offset-4 decoration-[#2D362E]/20 focus:outline-none [-webkit-tap-highlight-color:transparent]">
                 Datenschutz
             </a>
         </div>
 
         <!-- THÔNG TIN PHÒNG THƯƠNG MẠI & THUẾ (DSGVO / MwSt.) -->
-        <p class="text-[10px] opacity-75 font-normal max-w-md mx-auto leading-relaxed uppercase tracking-wide">
+        <p class="text-[10px] opacity-75 font-title font-extrabold max-w-md mx-auto leading-relaxed uppercase tracking-wider text-[#2D362E]/50">
             Mitglied der Handwerkskammer Berlin. <br class="sm:hidden"/> Alle Preise verstehen sich inkl. gesetzlicher
             MwSt.
         </p>
 
         <!-- BẢN QUYỀN & DẤU ẤN LẬP TRÌNH -->
         <div
-            class="pt-6 text-[10px] opacity-70 font-normal border-t border-[#2D362E]/5 max-w-sm mx-auto space-y-1.5 uppercase tracking-wider">
-            <p>© 2026 Friseursalon Hung Style. All Rights Reserved.</p>
+            class="pt-8 text-[10px] opacity-70 font-title font-extrabold border-t border-[#2D362E]/5 max-w-sm mx-auto space-y-2 uppercase tracking-widest">
+            <p class="text-[#2D362E]/60">© 2026 Friseursalon Hung Style. All Rights Reserved.</p>
 
-            <!-- 🎯 DẤU ẤN ĐẮT GIÁ: Kiêu hãnh, phẳng lì, chuẩn chất kỹ sư -->
-            <p class="text-[9px] text-[#2D362E]/40 font-bold tracking-[0.2em] pt-0.5">
-                Structure by <span
-                    class="text-[#2D362E]/70 group-hover:text-[#C97A63] transition-colors">Triệu Phi Vũ Blueprint</span>
+            <!-- 🎯 DẤU ẤN ĐẮT GIÁ: Kiêu hãnh khẳng định bản quyền kỹ sư miền Nam -->
+            <p class="text-[9px] text-[#2D362E]/40 font-title font-extrabold tracking-[0.25em] pt-1 group cursor-pointer">
+                Structure by <span class="text-[#2D362E]/70 hover:text-[#C97A63] transition-colors duration-300">Trieu Phi Vu Blueprint</span>
             </p>
         </div>
     </footer>

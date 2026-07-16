@@ -75,3 +75,32 @@
 #bookingModal .sticky.bottom-0 {
     padding-bottom: calc(1rem + env(safe-area-inset-bottom));
 }
+
+/* ==========================================
+   CUSTOM RECONNECT DIAL - BLAZOR SERVER
+   ========================================== */
+#components-reconnect-modal {
+    background-color: rgba(253, 251, 247, 0.9) !important; /* Nền kem mờ cực sang */
+    font-family: 'Plus Jakarta Sans', sans-serif !important;
+    color: #2D362E !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    box-shadow: none !important;
+}
+
+/* Giấu chữ tiếng Anh mặc định */
+#components-reconnect-modal h5,
+#components-reconnect-modal p {
+    display: none !important;
+}
+
+/* Thay thế bằng thông báo tiếng Đức tinh tế, phẳng phiu */
+#components-reconnect-modal::before {
+    content: "Verbindung wird wiederhergestellt...";
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: 0.05em;
+    color: #2D362E;
+    text-transform: uppercase;
+}

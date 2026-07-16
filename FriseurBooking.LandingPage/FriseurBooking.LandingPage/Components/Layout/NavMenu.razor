@@ -149,117 +149,139 @@
 
 @inject IJSRuntime JS
 
-<header class="sticky top-0 z-50 bg-[#FDFBF7] border-b border-[#2D362E]/5 backdrop-blur-md bg-opacity-95">
-    <nav class="px-4 py-4">
-        <div class="flex flex-col xl:flex-row xl:justify-between xl:items-center mx-auto max-w-screen-xl gap-x-8">
+<!-- HEADER SECTION (Bản sửa lỗi Spacing: Đưa cụm 4 mục Desktop về chính giữa thanh Nav để cân bằng thị giác) -->
+<header
+    class="sticky top-0 z-50 bg-[#FDFBF7]/90 border-b border-[#2D362E]/5 backdrop-blur-md select-none transition-all duration-300">
+    <nav class="px-6 py-4 max-w-6xl mx-auto">
+        <!-- 🎯 ĐÃ SỬA: Dùng justify-between để khóa cứng 3 đầu: Logo - Menu chính giữa - Nút đặt lịch bên phải -->
+        <div class="flex flex-col xl:flex-row xl:justify-between xl:items-center gap-x-8">
 
-            <!-- DÒNG TRÊN CÙNG: Trên Mobile chỉ có Logo bên trái và Hamburger bên phải (Tuyệt đối không bị cấn chữ) -->
-            <div class="flex items-center justify-between w-full xl:w-auto">
-                <!-- BRAND LOGO (Tinh chỉnh cỡ chữ nhỏ lại xíu ở mobile text-xs sm:text-sm, lên xl thì text-base) -->
+            <!-- DÒNG TRÊN CÙNG: Logo bên trái và Hamburger bên phải -->
+            <div class="flex items-center justify-between w-full xl:w-auto shrink-0">
+
+                <!-- BRAND LOGO -->
                 <a href="#start" @onclick='() => SetActiveTab("start")' @onclick:preventDefault="true"
-                   class="flex items-center group">
+                   class="flex items-center group focus:outline-none py-1">
                     <span
-                        class="uppercase tracking-[0.22em] sm:tracking-[0.25em] font-bold text-xs sm:text-sm md:text-base text-[#2D362E] hover:text-[#C97A63] hover:tracking-[0.28em] transition-all duration-500 ease-out inline-block whitespace-nowrap">
-                        Friseur Hung Style
+                        class="font-sans text-sm sm:text-base md:text-md lg:text-lg text-[#2D362E] tracking-widest uppercase transition-colors duration-300 inline-block whitespace-nowrap">
+                        <span
+                            class="lowercase font-normal opacity-60 italic text-[13px] sm:text-sm tracking-normal normal-case mr-1">friseur</span>
+                        <span class="font-bold tracking-[0.15em]">Hung Style</span>
+                        <span
+                            class="text-[#C97A63] inline-block ml-0.5 transition-transform duration-500 group-hover:scale-125 transform-gpu">•</span>
                     </span>
                 </a>
 
-                <!-- HAMBURGER BUTTON (Mobile chỉ hiện duy nhất nút này ở góc phải ngoài cùng) -->
+                <!-- HAMBURGER BUTTON -->
                 <div class="flex items-center xl:hidden">
                     <button @onclick="ToggleMenu" type="button"
-                            class="inline-flex flex-col justify-center items-center w-6 h-6 text-[#2D362E] focus:outline-none active:scale-95 transition-all duration-300 relative z-50">
+                            class="inline-flex items-center justify-center w-10 h-10 rounded-sm bg-[#2D362E]/5 border border-[#2D362E]/5 text-[#2D362E] focus:outline-none active:scale-90 transition-all duration-300 relative z-50 group">
                         <span class="sr-only">Main menu</span>
-                        <div class="w-4 h-3 flex flex-col justify-between relative">
+                        <div class="w-5 h-3.5 flex flex-col justify-between relative">
                             <span
-                                class="h-[1.5px] bg-[#2D362E] rounded-full transition-all duration-500 ease-in-out @(isMobileMenuOpen ? "w-2.5" : "w-full")"></span>
+                                class="h-[2px] bg-[#2D362E] rounded-full transition-all duration-300 ease-in-out origin-left @(isMobileMenuOpen ? "rotate-[42deg] translate-x-[3px] -translate-y-[1px] w-[22px]" : "w-full")"></span>
                             <span
-                                class="w-full h-[1.5px] bg-[#2D362E] rounded-full transition-all duration-500 ease-in-out @(isMobileMenuOpen ? "opacity-40" : "")"></span>
+                                class="h-[2px] bg-[#2D362E] rounded-full transition-all duration-300 ease-in-out @(isMobileMenuOpen ? "opacity-0 scale-x-0" : "w-4/5 ml-auto")"></span>
                             <span
-                                class="h-[1.5px] bg-[#2D362E] rounded-full transition-all duration-500 ease-in-out ml-auto @(isMobileMenuOpen ? "w-2.5" : "w-full")"></span>
+                                class="h-[2px] bg-[#2D362E] rounded-full transition-all duration-300 ease-in-out origin-left @(isMobileMenuOpen ? "-rotate-[42deg] translate-x-[3px] translate-y-[1px] w-[22px]" : "w-3/5 ml-auto")"></span>
                         </div>
                     </button>
                 </div>
             </div>
 
             <!-- KHỐI MENU XỔ XUỐNG -->
-            <div class="w-full xl:w-auto xl:flex xl:items-center xl:space-x-8 transition-all duration-700 ease-in-out overflow-hidden
-            @(isMobileMenuOpen ? "max-h-[600px] opacity-100 mt-2" : "max-h-0 opacity-0 xl:max-h-full xl:opacity-100")"
+            <!-- 🎯 ĐA SỬA: Thêm flex-1 để chiếm trọn không gian trống và điều phối luồng dọc -->
+            <div class="w-full xl:w-auto xl:flex-1 xl:flex xl:items-center xl:justify-between transition-all duration-500 ease-in-out overflow-hidden
+            @(isMobileMenuOpen ? "max-h-[600px] opacity-100 mt-4" : "max-h-0 opacity-0 xl:max-h-full xl:opacity-100")"
                  id="mobile-menu-2">
 
-                <!-- DANH SÁCH MENU ITEMS -->
-                <ul class="flex flex-col mt-2 xl:mt-0 text-xs tracking-wide uppercase font-semibold xl:flex-row xl:space-x-8 items-center">
-                    <!-- 1. STARTSEITE -->
-                    <li class="py-2 xl:py-0">
-                        <a href="#start" @onclick='() => SetActiveTab("start")' @onclick:preventDefault="true"
-                           class="block pt-[3px] pb-1 transition-all duration-300 border-b-2 whitespace-nowrap @(activeTab == "start" ? "text-[#C97A63] border-[#C97A63]" : "text-[#2D362E]/85 border-transparent hover:text-[#C97A63]")">
-                            Startseite
-                        </a>
+                <!-- 📱 DANH SÁCH MENU ITEMS DÀNH RIÊNG CHO MOBILE -->
+                <ul class="xl:hidden flex flex-col mt-2 text-[10px] md:text-[11px] tracking-widest uppercase font-bold items-center w-full">
+                    <li class="py-2 w-full text-center">
+                        <a href="#start" @onclick='() => { SetActiveTab("start"); ToggleMenu(); }'
+                           @onclick:preventDefault="true"
+                           class="block pb-2 transition-all duration-300 border-b-2 @(activeTab == "start" ? "text-[#C97A63] border-[#C97A63]" : "text-[#2D362E]/70 border-transparent")">Startseite</a>
                     </li>
-                    <!-- 2. ÜBER UNS -->
-                    <li class="py-2 xl:py-0">
+                    <li class="py-2 w-full text-center">
+                        <a href="#about" @onclick='() => { SetActiveTab("about"); ToggleMenu(); }'
+                           @onclick:preventDefault="true"
+                           class="block pb-2 transition-all duration-300 border-b-2 @(activeTab == "about" ? "text-[#C97A63] border-[#C97A63]" : "text-[#2D362E]/70 border-transparent")">Über
+                            uns</a>
+                    </li>
+                    <li class="py-2 w-full text-center">
+                        <a href="#philosophy" @onclick='() => { SetActiveTab("philosophy"); ToggleMenu(); }'
+                           @onclick:preventDefault="true"
+                           class="block pb-2 transition-all duration-300 border-b-2 @(activeTab == "philosophy" ? "text-[#C97A63] border-[#C97A63]" : "text-[#2D362E]/70 border-transparent")">Philosophie</a>
+                    </li>
+                    <li class="py-2 w-full text-center">
+                        <a href="#services" @onclick='() => { SetActiveTab("services"); ToggleMenu(); }'
+                           @onclick:preventDefault="true"
+                           class="block pb-2 transition-all duration-300 border-b-2 @(activeTab == "services" ? "text-[#C97A63] border-[#C97A63]" : "text-[#2D362E]/70 border-transparent")">Leistungen</a>
+                    </li>
+                    <li class="py-2 w-full text-center">
+                        <a href="#team" @onclick='() => { SetActiveTab("team"); ToggleMenu(); }'
+                           @onclick:preventDefault="true"
+                           class="block pb-2 transition-all duration-300 border-b-2 @(activeTab == "team" ? "text-[#C97A63] border-[#C97A63]" : "text-[#2D362E]/70 border-transparent")">Unser
+                            Team</a>
+                    </li>
+                    <li class="py-2 w-full text-center">
+                        <a href="#portfolio" @onclick='() => { SetActiveTab("portfolio"); ToggleMenu(); }'
+                           @onclick:preventDefault="true"
+                           class="block pb-2 transition-all duration-300 border-b-2 @(activeTab == "portfolio" ? "text-[#C97A63] border-[#C97A63]" : "text-[#2D362E]/70 border-transparent")">Galerie</a>
+                    </li>
+                    <li class="py-2 w-full text-center">
+                        <a href="#reviews" @onclick='() => { SetActiveTab("reviews"); ToggleMenu(); }'
+                           @onclick:preventDefault="true"
+                           class="block pb-2 transition-all duration-300 border-b-2 @(activeTab == "reviews" ? "text-[#C97A63] border-[#C97A63]" : "text-[#2D362E]/70 border-transparent")">Bewertungen</a>
+                    </li>
+                    <li class="py-2 w-full text-center">
+                        <a href="#contact" @onclick='() => { SetActiveTab("contact"); ToggleMenu(); }'
+                           @onclick:preventDefault="true"
+                           class="block pb-2 transition-all duration-300 border-b-2 @(activeTab == "contact" ? "text-[#C97A63] border-[#C97A63]" : "text-[#2D362E]/70 border-transparent")">Kontakt</a>
+                    </li>
+                </ul>
+
+                <!-- 💻 DANH SÁCH MENU ITEMS DÀNH RIÊNG CHO DESKTOP -->
+                <!-- 🎯 ĐÃ SỬA: Thêm flex-1 và justify-center để ép 4 mục này nằm chính giữa thanh Nav, tách biệt hoàn toàn với logo và nút đặt lịch -->
+                <ul class="hidden xl:flex flex-row flex-1 justify-center text-[11px] tracking-widest uppercase font-bold space-x-10 items-center">
+                    <li>
                         <a href="#about" @onclick='() => SetActiveTab("about")' @onclick:preventDefault="true"
-                           class="block pt-[3px] pb-1 transition-all duration-300 border-b-2 whitespace-nowrap @(activeTab == "about" ? "text-[#C97A63] border-[#C97A63]" : "text-[#2D362E]/85 border-transparent hover:text-[#C97A63]")">
-                            Über uns
+                           class="block pb-2 transition-all duration-300 border-b-2 whitespace-nowrap @(activeTab == "about" || activeTab == "team" || activeTab == "philosophy" ? "text-[#C97A63] border-[#C97A63]" : "text-[#2D362E]/70 border-transparent hover:text-[#C97A63]")">
+                            Salon
                         </a>
                     </li>
-                    <!-- 3. PHILOSOPHIE -->
-                    <li class="py-2 xl:py-0">
-                        <a href="#philosophy" @onclick='() => SetActiveTab("philosophy")' @onclick:preventDefault="true"
-                           class="block pt-[3px] pb-1 transition-all duration-300 border-b-2 whitespace-nowrap @(activeTab == "philosophy" ? "text-[#C97A63] border-[#C97A63]" : "text-[#2D362E]/85 border-transparent hover:text-[#C97A63]")">
-                            Philosophie
-                        </a>
-                    </li>
-                    <!-- 4. LEISTUNGEN -->
-                    <li class="py-2 xl:py-0">
+                    <li>
                         <a href="#services" @onclick='() => SetActiveTab("services")' @onclick:preventDefault="true"
-                           class="block pt-[3px] pb-1 transition-all duration-300 border-b-2 whitespace-nowrap @(activeTab == "services" ? "text-[#C97A63] border-[#C97A63]" : "text-[#2D362E]/85 border-transparent hover:text-[#C97A63]")">
+                           class="block pb-2 transition-all duration-300 border-b-2 whitespace-nowrap @(activeTab == "services" ? "text-[#C97A63] border-[#C97A63]" : "text-[#2D362E]/70 border-transparent hover:text-[#C97A63]")">
                             Leistungen
                         </a>
                     </li>
-                    <!-- 5. UNSER TEAM -->
-                    <li class="py-2 xl:py-0">
-                        <a href="#team" @onclick='() => SetActiveTab("team")' @onclick:preventDefault="true"
-                           class="block pt-[3px] pb-1 transition-all duration-300 border-b-2 whitespace-nowrap @(activeTab == "team" ? "text-[#C97A63] border-[#C97A63]" : "text-[#2D362E]/85 border-transparent hover:text-[#C97A63]")">
-                            Unser Team
-                        </a>
-                    </li>
-                    <!-- 6. GALERIE -->
-                    <li class="py-2 xl:py-0">
+                    <li>
                         <a href="#portfolio" @onclick='() => SetActiveTab("portfolio")' @onclick:preventDefault="true"
-                           class="block pt-[3px] pb-1 transition-all duration-300 border-b-2 whitespace-nowrap @(activeTab == "portfolio" ? "text-[#C97A63] border-[#C97A63]" : "text-[#2D362E]/85 border-transparent hover:text-[#C97A63]")">
+                           class="block pb-2 transition-all duration-300 border-b-2 whitespace-nowrap @(activeTab == "portfolio" ? "text-[#C97A63] border-[#C97A63]" : "text-[#2D362E]/70 border-transparent hover:text-[#C97A63]")">
                             Galerie
                         </a>
                     </li>
-                    <!-- 7. BEWERTUNGEN -->
-                    <li class="py-2 xl:py-0">
-                        <a href="#reviews" @onclick='() => SetActiveTab("reviews")' @onclick:preventDefault="true"
-                           class="block pt-[3px] pb-1 transition-all duration-300 border-b-2 whitespace-nowrap @(activeTab == "reviews" ? "text-[#C97A63] border-[#C97A63]" : "text-[#2D362E]/85 border-transparent hover:text-[#C97A63]")">
-                            Bewertungen
-                        </a>
-                    </li>
-                    <!-- 8. KONTAKT -->
-                    <li class="py-2 xl:py-0">
+                    <li>
                         <a href="#contact" @onclick='() => SetActiveTab("contact")' @onclick:preventDefault="true"
-                           class="block pt-[3px] pb-1 transition-all duration-300 border-b-2 whitespace-nowrap @(activeTab == "contact" ? "text-[#C97A63] border-[#C97A63]" : "text-[#2D362E]/85 border-transparent hover:text-[#C97A63]")">
+                           class="block pb-2 transition-all duration-300 border-b-2 whitespace-nowrap @(activeTab == "contact" || activeTab == "reviews" ? "text-[#C97A63] border-[#C97A63]" : "text-[#2D362E]/70 border-transparent hover:text-[#C97A63]")">
                             Kontakt
                         </a>
                     </li>
                 </ul>
 
-                <!-- 1. PHẦN NÚT TRÊN MOBILE (Nằm trong khối xổ xuống) -->
-                <div class="xl:hidden w-full pt-2 pb-4 border-b border-[#2D362E]/5">
-                    <a href="javascript:void(0)"
-                       onclick="openBooking()"
-                       class="block text-center text-[#FDFBF7] hover:bg-[#C97A63] bg-[#2D362E] active:bg-[#C97A63] font-semibold uppercase tracking-widest text-xs rounded-sm py-3 transition-all duration-150 active:scale-95 shadow-md cursor-pointer w-full focus:outline-none">
+                <!-- 1. PHẦN NÚT TRÊN MOBILE -->
+                <div class="xl:hidden w-full pt-4 pb-2">
+                    <a href="javascript:void(0)" onclick="openBooking()"
+                       class="block text-center text-[#FDFBF7] hover:bg-[#C97A63] bg-[#2D362E] active:bg-[#C97A63] font-bold uppercase tracking-widest text-xs rounded-sm py-3.5 transition-all duration-150 active:scale-95 shadow-md shadow-[#2D362E]/5 cursor-pointer w-full focus:outline-none">
                         Termin buchen
                     </a>
                 </div>
-                
+
                 <!-- 2. PHẦN NÚT TRÊN DESKTOP -->
-                <div class="hidden xl:block mt-4 xl:mt-0">
-                    <a href="javascript:void(0)"
-                       onclick="openBooking()"
-                       class="text-[#FDFBF7] bg-[#2D362E] hover:bg-[#C97A63] hover:text-[#FDFBF7] active:bg-[#C97A63] font-semibold uppercase tracking-widest text-[11px] rounded-sm px-5 py-2 transition-all duration-150 inline-block shadow-md shadow-[#2D362E]/5 active:scale-95 cursor-pointer whitespace-nowrap focus:outline-none">
+                <div class="hidden xl:block mt-4 xl:mt-0 shrink-0">
+                    <a href="javascript:void(0)" onclick="openBooking()"
+                       class="text-[#FDFBF7] bg-[#2D362E] hover:bg-[#C97A63] hover:text-[#FDFBF7] active:bg-[#C97A63] font-bold uppercase tracking-widest text-[11px] rounded-sm px-5 py-3 transition-all duration-150 inline-block shadow-md shadow-[#2D362E]/5 active:scale-95 transform-gpu cursor-pointer whitespace-nowrap focus:outline-none">
                         Termin buchen
                     </a>
                 </div>
@@ -288,4 +310,5 @@
 
         await JS.InvokeVoidAsync("scrollToSection", tabName);
     }
+
 }
