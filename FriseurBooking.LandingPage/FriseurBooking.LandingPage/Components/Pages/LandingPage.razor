@@ -6,23 +6,25 @@
 <div class="min-h-screen bg-[#FDFBF7] antialiased text-[#2D362E] scroll-smooth selection:bg-[#C2B29E]/30">
 
     <!-- HERO SECTION (Bản hoàn thiện: Chuẩn chất phẳng lì, dứt khoát, mượt mà trên Mobile & Desktop) -->
-    <div id="start" class="bg-[#FDFBF7] font-sans scroll-mt-24">
+    <div id="start" class="bg-[#FDFBF7] font-sans">
         <section
-            class="max-w-6xl mx-auto px-6 pt-16 pb-20 md:pt-28 md:pb-24 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-center">
+            class="max-w-6xl mx-auto px-6 pt-16 pb-20 md:pt-16 md:pb-16 lg:pt-20 lg:pb-20 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-center">
 
             <!-- CỘT TRÁI: NỘI DUNG ĐỊNH VỊ GẦN GŨI, THỰC TẾ (Hiện phía dưới trên Mobile để tối ưu luồng đọc) -->
             <div class="space-y-6 md:space-y-8 text-left order-2 lg:order-1">
 
                 <!-- 🎯 ĐÃ SỬA: Lồng ghép chữ "friseur hung style studio" mỏng mịn, tinh tế vào Badge -->
                 <div>
-                    <span class="inline-block text-[#2D362E]/60 text-[10px] md:text-xs font-sans font-medium tracking-[0.15em] uppercase bg-[#2D362E]/5 px-3 py-1.5 rounded-sm">
+                    <span
+                        class="inline-block text-[#2D362E]/60 text-[10px] md:text-xs font-sans font-medium tracking-[0.15em] uppercase bg-[#2D362E]/5 px-3 py-1.5 rounded-sm">
                         <span class="lowercase font-normal opacity-70 italic normal-case mr-1">friseur</span> 
-                        <span class="font-bold">hung style studio</span> 
+                        <span class="font-bold">hung style</span> 
                     </span>
                 </div>
-
-                <!-- Tiêu đề in hoa bold dứt khoát, dùng font Syne quyền lực -->
-                <h1 class="text-3xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-title font-extrabold uppercase tracking-tight text-[#2D362E] leading-[0.95] md:leading-none focus:outline-none">
+                
+                <!-- 🎯 ĐÃ HẠ SIZE: Tiêu đề phẳng lì, vừa vặn hoàn hảo, không còn bị quá cỡ trên PC -->
+                <!-- 🎯 ĐÃ PHẲNG HÓA CỰC THOÁNG: Chữ lỏng tay, không còn bị đánh chặt, dấu mũ tiếng Đức thở thoải mái -->
+                <h1 class="text-3xl sm:text-4xl md:text-5xl lg:text-5xl xl:text-6xl font-title font-extrabold uppercase tracking-normal md:tracking-wide text-[#2D362E] leading-[1.05] md:leading-[1.1] focus:outline-none">
                     Farbexpertise & Präzision <br/>
                     <span class="text-[#C97A63]">Modernes Färbestudio</span>
                 </h1>
@@ -33,18 +35,21 @@
                     Dank unseres intelligenten Buchungssystems reservieren Sie Ihren Wunschtermin in 30 Sekunden —
                     absolut pünktlich und ohne lästige Wartezeiten.
                 </p>
-
-                <!-- NÚT CTA ĐỘC TÔN HÀNH ĐỘNG (Bản Rollback gốc của bồ) -->
+                
+                <!-- NÚT CTA HERO: Đã sửa lỗi bẹp dí, căng tràn mượt mà trở lại -->
                 <div class="pt-4">
                     <a href="javascript:void(0)"
                        onclick="openBooking()"
-                       class="inline-flex items-center space-x-3 text-[#FDFBF7] bg-[#2D362E] hover:bg-[#C97A63] hover:text-[#FDFBF7] active:bg-[#C97A63] font-bold uppercase tracking-widest text-xs rounded-sm px-6 py-4 shadow-md shadow-[#2D362E]/10 active:scale-[0.96] transition-all duration-150 group cursor-pointer focus:outline-none">
+                       class="inline-flex items-center justify-center space-x-3 text-[#C97A63] border border-[#C97A63] bg-transparent hover:bg-[#C97A63] hover:text-[#FDFBF7] active:!bg-[#C97A63] active:!text-[#FDFBF7] hover:active:!bg-[#C97A63] hover:active:!text-[#FDFBF7] font-bold uppercase tracking-[0.15em] text-xs rounded-sm px-8 py-4 active:scale-[0.96] transition-all duration-150 group cursor-pointer focus:outline-none select-none w-fit">
+
                         <span>Termin online buchen</span>
+
                         <svg class="w-4 h-4 transform group-hover:translate-x-1 transition-transform duration-150"
                              fill="none"
-                             stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                             stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
                         </svg>
+
                     </a>
                 </div>
             </div>
@@ -67,7 +72,7 @@
     </div>
 
     <!-- SECTION: Über uns (Bản hoàn thiện: Đồng bộ font Syne, tối ưu cỡ chữ và responsive mượt mà) -->
-    <div id="about" class="bg-[#FDFBF7] font-sans scroll-mt-24">
+    <div id="about" class="bg-[#FDFBF7] font-sans">
         <section
             class="max-w-6xl mx-auto px-6 py-16 md:py-24 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-center">
 
@@ -157,7 +162,7 @@
     </div>
 
     <!-- SECTION: PHILOSOPHY (Bản sửa lỗi: Giữ nguyên Spacing gốc, làm phẳng ảnh sạch sẽ) -->
-    <div id="philosophy" class="bg-[#FDFBF7] font-sans scroll-mt-24">
+    <div id="philosophy" class="bg-[#FDFBF7] font-sans">
         <section class="max-w-6xl mx-auto px-6 py-16 md:py-24 space-y-16 md:space-y-20">
 
             <!-- TIÊU ĐỀ KHỐI CHÍNH GIỮA -->
@@ -252,7 +257,7 @@
     </div>
 
     <!-- SERVICES & PRICING SECTION (Bản hoàn thiện: Đồng bộ font Syne, tối ưu bộ lọc phẳng Berlin) -->
-    <div id="services" class="bg-[#FDFBF7] scroll-mt-24">
+    <div id="services" class="bg-[#FDFBF7]">
         <section class="max-w-6xl mx-auto px-6 py-16 md:py-24 space-y-12 md:space-y-16 bg-[#FDFBF7]">
 
             <!-- TIÊU ĐỀ KHỐI CHÍNH (Đồng bộ font Syne quyền lực) -->
@@ -449,7 +454,7 @@
 
     <!-- TEAM SECTION (Bản chuẩn hóa: Sạch class responsive, thẳng trục lề max-w-6xl với toàn trang) -->
     <!-- TEAM SECTION (Bản chuẩn hóa: Sạch class responsive, thẳng trục lề max-w-6xl với toàn trang) -->
-    <div id="team" class="bg-[#FDFBF7] font-sans scroll-mt-24">
+    <div id="team" class="bg-[#FDFBF7] font-sans">
         <section class="max-w-6xl mx-auto px-6 py-16 md:py-24 space-y-20 md:space-y-28">
 
             <!-- TIÊU ĐỀ KHỐI -->
@@ -537,7 +542,7 @@
     </div>
 
     <!-- PORTFOLIO SECTION (Bản hoàn thiện chuẩn chỉ: Độc đáo, tinh tế và tương thích Mobile tuyệt đối) -->
-    <div id="portfolio" class="bg-[#FDFBF7] font-sans scroll-mt-24">
+    <div id="portfolio" class="bg-[#FDFBF7] font-sans">
         <section class="max-w-6xl mx-auto px-6 py-16 md:py-24 space-y-12 md:space-y-16">
 
             <!-- TIÊU ĐỀ KHỐI (Đồng bộ font Syne) -->
@@ -658,7 +663,7 @@
     </div>
 
     <!-- TESTIMONIALS SECTION (Bản chuẩn hóa: Đơn giản, cân bằng, dứt khoát chuẩn Wedding) -->
-    <div id="reviews" class="bg-[#FDFBF7] font-sans scroll-mt-24">
+    <div id="reviews" class="bg-[#FDFBF7] font-sans">
         <section class="max-w-6xl mx-auto px-6 py-16 md:py-24 space-y-16">
 
             <!-- TIÊU ĐỀ KHỐI GẦN GŨI & ĐIỂM SỐ GOOGLE -->
@@ -768,7 +773,7 @@
     </div>
 
     <!-- CONTACT & MAPS SECTION (Bản chuẩn hóa toàn diện: Nhất quán kích cỡ, tối ưu khoảng thở, đồng bộ font Syne) -->
-    <div id="contact" class="bg-[#FDFBF7] font-sans scroll-mt-24">
+    <div id="contact" class="bg-[#FDFBF7] font-sans">
         <section
             class="max-w-6xl mx-auto px-6 py-16 md:py-24 grid grid-cols-1 md:grid-cols-2 gap-16 md:gap-20 items-start">
 
