@@ -1,0 +1,39 @@
+# ==========================================================================
+# .dockerignore — giảm build context gửi lên Docker daemon, tránh COPY . ./
+# kéo theo artifact build của máy host (mac-native) làm bẩn/chậm image.
+# LƯU Ý: KHÔNG loại mã nguồn; chỉ loại thứ được tạo lại trong container.
+# ==========================================================================
+
+# --- .NET / MSBuild ---
+**/bin/
+**/obj/
+**/*.user
+**/*.suo
+
+# --- Node / Tailwind (npm install chạy lại trong container) ---
+**/node_modules/
+**/npm-debug.log
+**/yarn-error.log
+**/dist/
+**/build/
+
+# --- IDE / OS ---
+**/.idea/
+**/.vs/
+**/.vscode/
+**/*.DotSettings.user
+**/.DS_Store
+**/Thumbs.db
+
+# --- Git & meta (không cần cho build) ---
+**/.git/
+**/.gitignore
+**/.gitattributes
+
+# --- Docker & docs (tránh đệ quy / không cần khi build) ---
+Dockerfile
+**/Dockerfile*
+docker-compose*.yml
+.dockerignore
+README.md
+LICENSE

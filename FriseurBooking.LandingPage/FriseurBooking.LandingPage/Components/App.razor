@@ -19,9 +19,39 @@
 <Routes @rendermode="InteractiveServer" />
 <script src="_framework/blazor.web.js"></script>
 <script>
-    // Cuộn mượt tới section theo id, dùng cho các NavLink (tránh lỗi phải bấm 2 lần của Blazor router)
+    // Cuộn mượt tới section theo id, dùng cho các NavLink (tránh lỗi phải bấm 2 lần của Blazor router).
+    // KHÔNG dùng scrollIntoView({behavior:'smooth'}) vì Safari/WebKit có bug bỏ qua smooth (nhảy phụt)
+    // khi phần tử cuộn là <html>. Ta tự animate bằng requestAnimationFrame + easing → mượt đồng nhất
+    // trên mọi trình duyệt, đồng thời trừ hao chiều cao <header> sticky để không bị che tiêu đề section.
+    window._scrollRaf = null;
     window.scrollToSection = (id) => {
-        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const el = document.getElementById(id);
+        if (!el) return;
+
+        // Hủy animation cuộn đang chạy (nếu người dùng bấm liên tiếp) để tránh giật/đè khung hình
+        if (window._scrollRaf) cancelAnimationFrame(window._scrollRaf);
+
+        const header = document.querySelector('header');
+        const offset = header ? header.offsetHeight : 0;
+
+        const startY = window.pageYOffset;
+        const targetY = Math.max(0, el.getBoundingClientRect().top + startY - offset);
+        const distance = targetY - startY;
+        if (Math.abs(distance) < 2) return;
+
+        const duration = 600; // ms
+        // easeInOutCubic — vào/ra êm, giống cảm giác smooth native
+        const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+        let startTime = null;
+        const step = (now) => {
+            if (startTime === null) startTime = now;
+            const progress = Math.min((now - startTime) / duration, 1);
+            window.scrollTo(0, startY + distance * ease(progress)); // dạng 2 tham số = cuộn tức thì từng khung
+            if (progress < 1) window._scrollRaf = requestAnimationFrame(step);
+            else window._scrollRaf = null;
+        };
+        window._scrollRaf = requestAnimationFrame(step);
     };
 
     // ===== POPUP ĐẶT LỊCH (bottom-sheet mobile / card desktop) =====

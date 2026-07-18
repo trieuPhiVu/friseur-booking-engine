@@ -15,7 +15,7 @@ RUN apt-get update && apt-get install -y curl \
 # (Giả sử file package.json nằm ở thư mục gốc hoặc trong thư mục LandingPage)
 COPY FriseurBooking.LandingPage/FriseurBooking.LandingPage/package*.json ./FriseurBooking.LandingPage/FriseurBooking.LandingPage/
 
-RUN cd FriseurBooking.LandingPage/FriseurBooking.LandingPage && npm install
+RUN cd FriseurBooking.LandingPage/FriseurBooking.LandingPage && npm ci
 # -----------------------------
 
 # Copy file Solution (.sln) vào trước

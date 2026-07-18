@@ -24,6 +24,6 @@
     </ItemGroup>
 
     <Target Name="Tailwind" BeforeTargets="Build">
-        <Exec Command="npx @tailwindcss/cli -i ./wwwroot/css/app.tailwind.css -o ./wwwroot/css/app.css" />
+        <Exec Command="npx @tailwindcss/cli -i ./wwwroot/css/app.tailwind.css -o ./wwwroot/css/app.css --minify" />
     </Target>
 </Project>

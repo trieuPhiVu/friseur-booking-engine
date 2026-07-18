@@ -1,6 +1,9 @@
 @import "tailwindcss";
 
-@source "../**/*.razor";
+/* Đường dẫn quét class, tương đối tính từ file CSS này (wwwroot/css/).
+   Bản cũ trỏ vào thư mục wwwroot (không có file .razor) nên vô nghĩa;
+   ở đây trỏ đúng về thư mục Components ở gốc project. */
+@source "../../Components/**/*.razor";
 
 /* Breakpoint riêng cho thanh NavMenu: đủ chỗ cho 8 link mới hiện hàng ngang,
    dưới ngưỡng này thu về nút hamburger. */
