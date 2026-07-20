@@ -9,14 +9,20 @@ public class AppointmentTimeSegment
     public int StylingBlocks { get; init; }
     public int TotalBlocks => this.ServiceBlocks + this.WaitingBlocks + this.StylingBlocks;
     
+    // Chính sách làm tròn phút -> block 30':
+    //  • Pha ACTIVE (Service, Styling+buffer): CEIL (làm tròn LÊN) -> KHÔNG BAO GIỜ giữ chỗ thiếu giờ thợ.
+    //    Config nhập ở granularity 5' (25/35/40'...) nên phải quy về lưới 30'; thà dư còn hơn xếp đè lúc
+    //    thợ đang cắt dở (vd svc 40' -> 2 block = 60', KHÔNG rơi về 30' như Round cũ).
+    //  • Pha WAITING (ngấm thuốc, thợ RẢNH): giữ Round -> không phình oan thời gian rảnh, vẫn cho ca khác gối đầu.
+
     // FACTORY 1: Phục vụ KHÁCH MỚI (Đổi từ số phút trong bảng Services)
     public static AppointmentTimeSegment CreateFromMinutes(int svc, int wait, int sty, int buf)
     {
         return new AppointmentTimeSegment
         {
-            ServiceBlocks = (int)Math.Round((double)svc / 30, MidpointRounding.AwayFromZero),
+            ServiceBlocks = (int)Math.Ceiling((double)svc / 30),
             WaitingBlocks = (int)Math.Round((double)wait / 30, MidpointRounding.AwayFromZero),
-            StylingBlocks = (int)Math.Round((double)(sty + buf) / 30, MidpointRounding.AwayFromZero)
+            StylingBlocks = (int)Math.Ceiling((double)(sty + buf) / 30)
         };
     }
 
@@ -25,10 +31,10 @@ public class AppointmentTimeSegment
     {
         return new AppointmentTimeSegment
         {
-            // Tính số block bằng cách lấy hiệu số khoảng thời gian chia cho 30 phút
-            ServiceBlocks = (int)Math.Round((svcEnd - start).TotalMinutes / 30, MidpointRounding.AwayFromZero),
+            // Tính số block bằng cách lấy hiệu số khoảng thời gian chia cho 30 phút (đồng bộ chính sách với Factory 1)
+            ServiceBlocks = (int)Math.Ceiling((svcEnd - start).TotalMinutes / 30),
             WaitingBlocks = (int)Math.Round((waitEnd - svcEnd).TotalMinutes / 30, MidpointRounding.AwayFromZero),
-            StylingBlocks = (int)Math.Round((end - waitEnd).TotalMinutes / 30, MidpointRounding.AwayFromZero)
+            StylingBlocks = (int)Math.Ceiling((end - waitEnd).TotalMinutes / 30)
         };
     }
     

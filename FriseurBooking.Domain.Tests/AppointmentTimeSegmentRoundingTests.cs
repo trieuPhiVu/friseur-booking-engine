@@ -1,0 +1,58 @@
+using FluentAssertions;
+using FriseurBooking.Domain.ValueObjects;
+
+namespace FriseurBooking.Domain.Tests;
+
+/// <summary>
+/// Khóa chính sách làm tròn phút -> block 30' của AppointmentTimeSegment:
+///  • Pha ACTIVE (Service, Styling+buffer) = CEIL (làm tròn LÊN) -> không bao giờ giữ chỗ thiếu giờ thợ.
+///  • Pha WAITING (thợ rảnh) = Round (không phình oan thời gian rảnh).
+/// Chống regression về Math.Round cũ (từng làm svc 35/40' co về 1 block = 30' -> under-book thợ).
+/// </summary>
+public class AppointmentTimeSegmentRoundingTests
+{
+    // ---------- Pha Service: CEIL, không bao giờ round-down ----------
+    [Theory]
+    [InlineData(30, 1)]   // khớp đúng
+    [InlineData(35, 2)]   // 1.17 -> 2 (Round cũ ra 1 = THIẾU giờ thợ)
+    [InlineData(40, 2)]   // 1.33 -> 2 (Round cũ ra 1)
+    [InlineData(45, 2)]   // 1.5  -> 2
+    [InlineData(60, 2)]   // khớp đúng
+    [InlineData(1, 1)]    // ca siêu ngắn vẫn chiếm >= 1 block
+    public void CreateFromMinutes_PhaService_LuonCeil(int serviceMinutes, int expectedBlocks)
+        => AppointmentTimeSegment.CreateFromMinutes(serviceMinutes, 0, 0, 0)
+            .ServiceBlocks.Should().Be(expectedBlocks);
+
+    // ---------- Pha Styling + buffer: CEIL ----------
+    [Theory]
+    [InlineData(0, 15, 1)]    // buffer 15' -> 1 block trọn (breather)
+    [InlineData(20, 15, 2)]   // 35' -> 1.17 -> 2 (Round cũ ra 1)
+    [InlineData(30, 0, 1)]    // khớp
+    [InlineData(60, 45, 4)]   // 105' -> 3.5 -> 4
+    public void CreateFromMinutes_PhaStylingKemBuffer_LuonCeil(int stylingMinutes, int bufferMinutes, int expectedBlocks)
+        => AppointmentTimeSegment.CreateFromMinutes(30, 0, stylingMinutes, bufferMinutes)
+            .StylingBlocks.Should().Be(expectedBlocks);
+
+    // ---------- Pha Waiting: giữ Round (thợ rảnh, không phình oan) ----------
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(15, 1)]   // 0.5 -> 1 (AwayFromZero)
+    [InlineData(35, 1)]   // 1.17 -> 1 (round-down chấp nhận: pha rảnh)
+    [InlineData(45, 2)]   // 1.5 -> 2
+    public void CreateFromMinutes_PhaWaiting_GiuRound(int waitingMinutes, int expectedBlocks)
+        => AppointmentTimeSegment.CreateFromMinutes(30, waitingMinutes, 0, 0)
+            .WaitingBlocks.Should().Be(expectedBlocks);
+
+    // ---------- Factory từ mốc DateTime đồng bộ chính sách ----------
+    [Fact]
+    public void CreateFromDateTimeBounds_DongBoChinhSachCeilVoiCreateFromMinutes()
+    {
+        var start = new DateTime(2026, 7, 20, 9, 0, 0);
+        // svc 40' (09:00->09:40), wait 0, styling 20' (09:40->10:00)
+        var seg = AppointmentTimeSegment.CreateFromDateTimeBounds(
+            start, start.AddMinutes(40), start.AddMinutes(40), start.AddMinutes(60));
+
+        seg.ServiceBlocks.Should().Be(2);   // 40' -> CEIL 2 block
+        seg.StylingBlocks.Should().Be(1);   // 20' -> CEIL 1 block
+    }
+}
