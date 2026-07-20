@@ -263,9 +263,15 @@ public class BookingService(
         // ==========================================
         // 📅 BƯỚC 7: CHỐT ĐƠN LỊCH HẸN (GÁN VÀO HÀNG CHỜ CHUNG) VÀ COMMIT
         // ==========================================
-        var serviceEnd = sanitizedStartTime.AddMinutes(serviceTimeConfig.ServiceMinutes);
-        var waitingEnd = serviceEnd.AddMinutes(serviceTimeConfig.WaitingMinutes);
-        var appointmentEndTime = waitingEnd.AddMinutes(serviceTimeConfig.StylingMinutes);
+        // HỢP NHẤT MÔ HÌNH THỜI GIAN: lưu các mốc pha THEO ĐÚNG block footprint mà Engine validate
+        // (newServiceSegment = CreateFromMinutes gộp buffer + làm tròn từng pha lên block 30').
+        // Nhờ vậy render lưới, va chạm client (IsSlotFree/BuildSalonLoad) và server IsSlotValid cùng đọc
+        // 1 sự thật -> hết "dead-gap 15'" + hết xanh-rồi-đỏ. EndTime KHÔNG hiển thị cho khách nên an toàn.
+        const int blockMinutes = 30;
+        var serviceBlocks = Math.Max(1, newServiceSegment.ServiceBlocks); // svc luôn chiếm ≥ 1 block (guard svc < 15')
+        var serviceEnd = sanitizedStartTime.AddMinutes(serviceBlocks * blockMinutes);
+        var waitingEnd = serviceEnd.AddMinutes(newServiceSegment.WaitingBlocks * blockMinutes);
+        var appointmentEndTime = waitingEnd.AddMinutes(newServiceSegment.StylingBlocks * blockMinutes);
 
         var appointmentResult = Appointment.CreateNew(
             customerId: customerIdResult.Value,

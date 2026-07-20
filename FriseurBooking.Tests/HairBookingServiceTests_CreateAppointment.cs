@@ -156,6 +156,53 @@ public class HairBookingServiceTests_CreateAppointment
         transactionMock.Verify(x => x.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    // REGRESSION (hợp nhất mô hình buffer): service 30' + BUFFER 15' (không styling) phải LƯU footprint
+    // block-aligned = 60' (svc 1 block + buffer làm tròn LÊN 1 block), KHÔNG phải 30' hay 45'.
+    // Nhờ vậy render lưới / IsSlotFree client / IsSlotValid server cùng thấy ca chiếm tới 10:00 -> hết dead-gap.
+    [Fact]
+    public async Task CreateBooking_ServiceCoBuffer_LuuEndTimeLamTronLenBlock()
+    {
+        var request = new CreateBookingRequest
+        {
+            ServiceId = Guid.NewGuid(),
+            StartTime = new DateTimeOffset(2026, 7, 25, 9, 0, 0, TimeSpan.FromHours(2)), // ngày tương lai, mốc block
+            FullName = "Test Buffer",
+            Phone = "017685992706",
+            Email = "buffer@domain.de",
+            Notes = "svc 30 + buffer 15"
+        };
+
+        SetupDbTransactionMock();
+
+        // svc 30 / wait 0 / STYLING 0 / BUFFER 15 -> footprint: svc 1 block, sty Round(15/30)=1 block = 60'.
+        var config = new ServiceTimeConfig(30, 0, 0, 15, 1, false, true, "35");
+        _hairServiceRepoMock.Setup(x => x.GetServiceTimeConfigAsync(request.ServiceId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<ServiceTimeConfig>.Success(config));
+        _appointmentRepoMock.Setup(x =>
+                x.GetExistingAppointmentsAsync(It.IsAny<DateOnly>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(new List<AppointmentTimeData>().AsReadOnly()));
+        _dateTimeMock.Setup(x => x.GetBerlinNow()).Returns(new DateTime(2026, 7, 24, 10, 0, 0, DateTimeKind.Utc));
+
+        var customerId = Guid.NewGuid();
+        _customerRepoMock.Setup(x => x.UpsertCustomerAsync(It.IsAny<Customer>(), It.IsAny<DbTransaction>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<Guid>.Success(customerId));
+        _appointmentRepoMock.Setup(x => x.InsertAppointmentAsync(It.IsAny<Appointment>(), It.IsAny<DbTransaction>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<Guid>.Success(Guid.NewGuid()));
+
+        var result = await _hairBookingService.CreateBookingAsync(request, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var start = request.StartTime.UtcDateTime;
+        _appointmentRepoMock.Verify(x => x.InsertAppointmentAsync(
+            It.Is<Appointment>(a =>
+                a.StartTime == start &&
+                a.ServiceEnd == start.AddMinutes(30) &&   // svc 1 block
+                a.WaitingEnd == start.AddMinutes(30) &&   // wait 0 block
+                a.EndTime == start.AddMinutes(60)),       // buffer làm tròn LÊN 1 block
+            It.IsAny<DbTransaction>(),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     [Fact]
     public async Task CreateBooking_Success_WhenPoolHasSlot_ShouldAllowLightServiceIntoLastSeatDuringChemicalOverlap()
     {
@@ -241,11 +288,12 @@ public class HairBookingServiceTests_CreateAppointment
             It.IsAny<DbTransaction>(),
             It.IsAny<CancellationToken>()), Times.Once);
 
-        //  Kiểm tra xem Service có tính toán các mốc thời gian (Gối đầu/Sấy/Dọn dẹp) chính xác không
-        // Theo config dịch vụ nhẹ: Cắt 30p (ServiceEnd), Không chờ (WaitingEnd), Sấy 15p (EndTime)
+        //  Kiểm tra các mốc thời gian được LƯU theo đúng BLOCK FOOTPRINT (hợp nhất mô hình 30'):
+        //  config nhẹ (svc 30 / wait 0 / sty 15 / buf 0): svc=1 block (30'), wait=0, sty=Round(15/30)=1 block (30').
+        //  -> ServiceEnd +30, WaitingEnd +0, EndTime +30 (sấy 15' làm tròn LÊN 1 block) = start+60.
         var expectedServiceEnd = request.StartTime.UtcDateTime.AddMinutes(30);
         var expectedWaitingEnd = expectedServiceEnd.AddMinutes(0);
-        var expectedEndTime = expectedWaitingEnd.AddMinutes(15);
+        var expectedEndTime = expectedWaitingEnd.AddMinutes(30);
 
         _appointmentRepoMock.Verify(x => x.InsertAppointmentAsync(
             It.Is<Appointment>(a =>
