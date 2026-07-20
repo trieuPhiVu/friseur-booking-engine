@@ -72,6 +72,12 @@ public static class RepoErrors
         "Repo.Appointment.UpdateFailed",
         "Ein unerwarteter Fehler ist beim Aktualisieren des Termins aufgetreten." // Đã xảy ra lỗi không mong muốn khi cập nhật lịch hẹn.
     );
+
+    // Lỗi khi bốc danh sách thợ thật (dựng cột Live Scheduler)
+    public static readonly Error StaffFetchFailed = new(
+        "Repo.Staff.FetchFailed",
+        "Fehler beim Laden der Mitarbeiterliste." // "Lỗi khi lấy danh sách nhân viên"
+    );
 }
 
 // Lỗi tầng Application/Service (điều phối nghiệp vụ, gác cổng đầu vào cho UI)
@@ -87,6 +93,12 @@ public static class ServiceErrors
     public static readonly Error TimelineFetchFailed = new(
         "Service.Timeline.FetchFailed",
         "Die Termin-Timeline konnte nicht geladen werden. Bitte versuchen Sie es später erneut." // Không tải được Timeline lịch hẹn. Vui lòng thử lại sau.
+    );
+
+    // Bọc lót lỗi khi tầng dưới thất bại lúc bốc danh sách thợ (dựng cột Timeline)
+    public static readonly Error StaffFetchFailed = new(
+        "Service.Staff.FetchFailed",
+        "Die Mitarbeiterliste konnte nicht geladen werden. Bitte versuchen Sie es später erneut." // Không tải được danh sách nhân viên. Vui lòng thử lại sau.
     );
 }
 

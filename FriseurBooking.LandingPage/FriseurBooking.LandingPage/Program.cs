@@ -8,6 +8,8 @@ using FriseurBooking.Infrastructure.Repositories;
 using FriseurBooking.LandingPage.Client.Pages;
 using FriseurBooking.LandingPage.Components;
 using FriseurBooking.LandingPage.Components.Booking;
+using FriseurBooking.LandingPage.Components.Scheduler;
+using FriseurBooking.LandingPage.Hubs;
 using FriseurBooking.LandingPage.States;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -34,6 +36,7 @@ builder.Services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
 builder.Services.AddScoped<IHairServiceRepository, HairServiceRepository>();
 builder.Services.AddScoped<IAppointmentRepository, AppointmentRepository>();
 builder.Services.AddScoped<ICustomerRepository, CustomerRepository>();
+builder.Services.AddScoped<IStaffRepository, StaffRepository>();
 
 // =========================================================================
 // 4. TẦNG NGHIỆP VỤ (APPLICATION SERVICES)
@@ -41,6 +44,7 @@ builder.Services.AddScoped<ICustomerRepository, CustomerRepository>();
 builder.Services.AddScoped<IPublicCatalogService, PublicCatalogService>();
 builder.Services.AddScoped<IBookingService, BookingService>();
 builder.Services.AddScoped<IAppointmentService, AppointmentService>();
+builder.Services.AddScoped<IStaffService, StaffService>();
 
 // =========================================================================
 // 5. THƯ VIỆN VALIDATION (FLUENT VALIDATION)
@@ -56,6 +60,16 @@ builder.Services.AddValidatorsFromAssemblyContaining<BookingStateValidator>();
 // =========================================================================
 builder.Services.AddScoped<BookingState>();
 builder.Services.AddScoped<BookingCoordinator>();
+
+// Live Scheduler (màn điều phối): kho trạng thái + coordinator theo từng circuit lễ tân
+builder.Services.AddScoped<SchedulerState>();
+builder.Services.AddScoped<SchedulerCoordinator>();
+
+// =========================================================================
+// 7. SIGNALR — kênh đẩy trực tiếp cho Live Scheduler
+// =========================================================================
+builder.Services.AddSignalR();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -74,6 +88,9 @@ app.UseHttpsRedirection();
 
 app.UseStaticFiles();
 app.UseAntiforgery();
+
+// Map hub SignalR của Live Scheduler (client SchedulerPage nối tới đây để nhận tín hiệu ca đổi)
+app.MapHub<SchedulerHub>(SchedulerHub.Route);
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode()

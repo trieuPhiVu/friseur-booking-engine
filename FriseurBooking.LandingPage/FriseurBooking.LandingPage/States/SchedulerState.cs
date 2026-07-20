@@ -23,6 +23,10 @@ public class SchedulerState
     // Toàn bộ ca thô của ngày (đã lọc Cancelled từ tầng dưới)
     public IReadOnlyList<AppointmentTimelineDto> Appointments { get; set; } = [];
 
+    // Danh bạ thợ THẬT đang hoạt động (nạp riêng từ DB, độc lập với ca hẹn).
+    // Đây là NGUỒN CHÂN LÝ dựng cột lưới -> ngày trống ca vẫn hiện đủ cột thợ.
+    public IReadOnlyList<StaffDto> AllStaff { get; set; } = [];
+
     // Ca đang được click để mở popup chi tiết (null = không mở)
     public AppointmentTimelineDto? SelectedAppointment { get; set; }
 
@@ -30,16 +34,19 @@ public class SchedulerState
     // DỮ LIỆU DẪN XUẤT (derived) — tách cột thợ khỏi hòm thư điều phối
     // ==========================================================
 
-    /// <summary>Các cột dọc của lưới = thợ thật (khác Warteliste), sắp theo tên.</summary>
+    /// <summary>
+    /// Các cột dọc của lưới = DANH BẠ THỢ THẬT (AllStaff), KHÔNG còn suy ra từ ca hẹn.
+    /// Mỗi thợ ghép danh sách ca của riêng mình từ Appointments (rỗng thì cột vẫn hiện, không ca nào).
+    /// Nhờ vậy ngày chưa có ca / ca nằm hết ở Sảnh chờ vẫn không làm lưới trắng bóc.
+    /// </summary>
     public IReadOnlyList<StaffColumn> StaffColumns =>
-        Appointments
-            .Where(a => a.StaffId != WartelisteStaffId)
-            .GroupBy(a => a.StaffId)
-            .Select(g =>
-            {
-                var head = g.First();
-                return new StaffColumn(g.Key, head.StaffName, head.StaffTitle, g.ToList());
-            })
+        AllStaff
+            .Where(s => s.Id != WartelisteStaffId)
+            .Select(s => new StaffColumn(
+                s.Id,
+                s.Name,
+                s.Title,
+                Appointments.Where(a => a.StaffId == s.Id).ToList()))
             .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 

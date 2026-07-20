@@ -1,5 +1,6 @@
 using FriseurBooking.Application.Interfaces;
 using FriseurBooking.Domain.Entities.DTOs;
+using FriseurBooking.Domain.Results;
 using FriseurBooking.LandingPage.States;
 
 namespace FriseurBooking.LandingPage.Components.Scheduler;
@@ -12,6 +13,7 @@ namespace FriseurBooking.LandingPage.Components.Scheduler;
 public class SchedulerCoordinator(
     SchedulerState state,
     IAppointmentService appointmentService,
+    IStaffService staffService,
     IDateTimeProvider dateTimeProvider) : IDisposable
 {
     // Token của LẦN TẢI đang bay dở. Mỗi lần Load mới sẽ hủy token này -> chống race
@@ -42,21 +44,39 @@ public class SchedulerCoordinator(
 
         try
         {
-            var result = await appointmentService.GetDailyTimelineAsync(state.SelectedDate, token);
+            // Nổ máy SONG SONG: Timeline của ngày + danh bạ thợ. Cả hai là hot-task chạy đồng thời.
+            // Danh bạ thợ ít đổi -> chỉ nạp lần đầu (khi AllStaff còn rỗng), các lần sau tái dùng cache
+            // để đổi ngày cho nhẹ DB.
+            var timelineTask = appointmentService.GetDailyTimelineAsync(state.SelectedDate, token);
+            var staffTask = state.AllStaff.Count == 0
+                ? staffService.GetActiveStaffAsync(token)
+                : Task.FromResult(Result<IReadOnlyList<StaffDto>>.Success(state.AllStaff));
+
+            // Task.WhenAll QUAN SÁT ngoại lệ của CẢ HAI task -> dù 1 task nổ lỗi bất ngờ thì task kia
+            // không bị bỏ rơi thành Unobserved Exception. Chờ xong cả hai rồi mới đọc .Result an toàn.
+            await Task.WhenAll(timelineTask, staffTask);
 
             // Chốt chặn race: nếu lần tải này đã bị một lần tải mới hơn thay thế (token bị hủy),
             // thì bỏ kết quả cũ, KHÔNG đụng vào state (để lần tải sau toàn quyền điều khiển spinner + data).
             token.ThrowIfCancellationRequested();
 
-            if (result.IsSuccess)
+            var timelineResult = timelineTask.Result;
+            var staffResult = staffTask.Result;
+
+            // Danh bạ thợ: thành công thì cập nhật, thất bại thì giữ nguyên cache cũ (đừng xóa trắng cột).
+            if (staffResult.IsSuccess)
             {
-                state.Appointments = result.Value ?? [];
+                state.AllStaff = staffResult.Value ?? [];
             }
-            else
-            {
-                state.Appointments = [];
-                state.ErrorMessage = result.ErrorInfo?.Description ?? "Lỗi không tải được lịch hẹn.";
-            }
+
+            state.Appointments = timelineResult.IsSuccess ? timelineResult.Value ?? [] : [];
+
+            // Gộp lỗi: ưu tiên báo lỗi Timeline; nếu Timeline ổn mà danh bạ thợ hỏng thì báo lỗi thợ.
+            state.ErrorMessage = timelineResult.IsFailure
+                ? timelineResult.ErrorInfo?.Description ?? "Lỗi không tải được lịch hẹn."
+                : staffResult.IsFailure
+                    ? staffResult.ErrorInfo?.Description ?? "Lỗi không tải được danh sách nhân viên."
+                    : null;
 
             state.IsLoading = false;
             state.NotifyStateChanged();
