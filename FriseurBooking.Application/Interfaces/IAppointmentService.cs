@@ -9,4 +9,9 @@ public interface IAppointmentService
     // gác cổng hiệu năng rồi bốc dữ liệu phẳng Timeline trả về cho tầng render.
     Task<Result<IReadOnlyList<AppointmentTimelineDto>>> GetDailyTimelineAsync(DateOnly targetDate,
         CancellationToken cancellationToken = default);
+
+    // Kéo-thả Live Scheduler: gán thợ + tịnh tiến ca sang khung giờ mới trong 1 Serializable Transaction.
+    // Re-validate slot bằng BookingEngine (8 tầng luật) trước khi ghi; khóa dòng ca đang kéo bằng FOR UPDATE.
+    Task<Result> ReassignAndRescheduleAsync(Guid appointmentId, Guid staffId, DateTimeOffset newStartTime,
+        CancellationToken cancellationToken = default);
 }

@@ -1,15 +1,23 @@
+using System.Data;
+using FriseurBooking.Application.Common.Interfaces;
 using FriseurBooking.Application.Interfaces;
+using FriseurBooking.Domain.Contexts;
 using FriseurBooking.Domain.Entities.DTOs;
 using FriseurBooking.Domain.Errors;
 using FriseurBooking.Domain.Interfaces;
 using FriseurBooking.Domain.Results;
+using FriseurBooking.Domain.Services;
+using FriseurBooking.Domain.ValueObjects;
 
 namespace FriseurBooking.Application.Services;
 
-// Primary Constructor: tiêm Repository bốc dữ liệu + IDateTimeProvider để mượn đúng
+// Primary Constructor: tiêm Repository bốc dữ liệu + IHairServiceRepository (cấu hình thời gian dịch vụ)
+// + IDbConnectionFactory (mở Serializable Transaction cho kéo-thả) + IDateTimeProvider để mượn đúng
 // múi giờ Europe/Berlin (đã bọc DST) của hệ thống -> tránh hardcode, dễ mock khi test.
 public class AppointmentService(
     IAppointmentRepository appointmentRepository,
+    IHairServiceRepository hairServiceRepository,
+    IDbConnectionFactory connectionFactory,
     IDateTimeProvider dateTimeProvider) : IAppointmentService
 {
     // Trần cho phép quét trong 1 lần đọc Timeline. Daily cố định 1 ngày nên luôn an toàn,
@@ -75,6 +83,157 @@ public class AppointmentService(
             return Result<IReadOnlyList<AppointmentTimelineDto>>.Failure(
                 $"{ServiceErrors.TimelineFetchFailed.Description} | Details: {ex.Message}",
                 ServiceErrors.TimelineFetchFailed);
+        }
+    }
+
+    public async Task<Result> ReassignAndRescheduleAsync(Guid appointmentId, Guid staffId,
+        DateTimeOffset newStartTime, CancellationToken cancellationToken = default)
+    {
+        // ==========================================
+        // 📑 BƯỚC 1: GÁC CỔNG ĐẦU VÀO
+        // ==========================================
+        if (appointmentId == Guid.Empty)
+        {
+            return Result.Failure(AppointmentErrors.NotFound);
+        }
+
+        if (staffId == Guid.Empty)
+        {
+            // Kéo-thả chỉ đổ vào cột 1 thợ thật; Guid.Empty (Sảnh chờ) không phải đích hợp lệ
+            return Result.Failure(StaffErrors.InvalidStaffId);
+        }
+
+        // ==========================================
+        // 🧼 BƯỚC 2: GỌT RỬA & CHUẨN HÓA MÚI GIỜ (mirror CreateBookingAsync)
+        // ==========================================
+        var berlinZone = dateTimeProvider.BerlinTimeZone;
+        var berlinTimeOffset = TimeZoneInfo.ConvertTime(newStartTime, berlinZone);
+        var targetDate = DateOnly.FromDateTime(berlinTimeOffset.DateTime);
+
+        // Gọt sạch giây/mili trên kim đồng hồ Đức rồi quy về UTC để đối chiếu block + ghi TIMESTAMPTZ
+        var sanitizedBerlinTime = new DateTime(
+            berlinTimeOffset.Year, berlinTimeOffset.Month, berlinTimeOffset.Day,
+            berlinTimeOffset.Hour, berlinTimeOffset.Minute, 0, 0, DateTimeKind.Unspecified);
+        var sanitizedStartTimeUtc = TimeZoneInfo.ConvertTimeToUtc(sanitizedBerlinTime, berlinZone);
+
+        // ==========================================
+        // ⚡ BƯỚC 3: MỞ SERIALIZABLE TRANSACTION
+        // ==========================================
+        await using var connection = await connectionFactory.CreateConnectionAsync(cancellationToken);
+        await using var transaction =
+            await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+
+        try
+        {
+            // ==========================================
+            // 🔒 BƯỚC 4: BỐC + KHÓA DÒNG CA ĐANG KÉO (FOR UPDATE trong tx)
+            // ==========================================
+            var appointmentResult =
+                await appointmentRepository.GetByIdAsync(appointmentId, transaction, cancellationToken);
+            if (appointmentResult.IsFailure)
+            {
+                return Result.Failure(appointmentResult.ErrorInfo);
+            }
+
+            var appointment = appointmentResult.Value!;
+
+            // ==========================================
+            // 🧠 BƯỚC 5: ĐỌC CẤU HÌNH THỜI GIAN 3-PHASE THEO DỊCH VỤ CỦA CHÍNH CA
+            // ==========================================
+            var serviceTimeConfigResult =
+                await hairServiceRepository.GetServiceTimeConfigAsync(appointment.ServiceId, cancellationToken);
+            if (serviceTimeConfigResult.IsFailure)
+            {
+                return Result.Failure(serviceTimeConfigResult.ErrorInfo);
+            }
+
+            var serviceTimeConfig = serviceTimeConfigResult.Value!;
+            var newServiceSegment = AppointmentTimeSegment.CreateFromMinutes(
+                serviceTimeConfig.ServiceMinutes,
+                serviceTimeConfig.WaitingMinutes,
+                serviceTimeConfig.StylingMinutes,
+                serviceTimeConfig.BufferMinutes);
+
+            // ==========================================
+            // 📐 BƯỚC 6: DỰNG TIMELINE TẢI CẢ TIỆM, LOẠI CHÍNH CA ĐANG KÉO (chống self-collision)
+            // ==========================================
+            var existingAppointmentsResult =
+                await appointmentRepository.GetExistingAppointmentsAsync(targetDate, appointmentId, cancellationToken);
+            if (existingAppointmentsResult.IsFailure)
+            {
+                return Result.Failure(existingAppointmentsResult.ErrorInfo);
+            }
+
+            var (staffTimeLine, chemicalTimeLine, cuttingTimeLine) =
+                BookingEngine.BuildTimelines(existingAppointmentsResult.Value!);
+            var timelinesCtx = new TimeLinesCtx(staffTimeLine, chemicalTimeLine, cuttingTimeLine);
+
+            // Bối cảnh gác cổng dành riêng cho LỄ TÂN (khác khách online): KHÔNG áp 45p Lead Time.
+            // Chỉ chặn kéo lùi ca về quá khứ -> mốc chặn = block của giờ hiện tại nước Đức.
+            DateTime berlinNow = dateTimeProvider.GetBerlinNow();
+            DateOnly berlinToday = DateOnly.FromDateTime(berlinNow);
+
+            int cutoffBlockIdx = -1;
+            if (targetDate == berlinToday)
+            {
+                cutoffBlockIdx = AppointmentTimeSegment.ConvertTimeToBlockIndex(TimeOnly.FromDateTime(berlinNow));
+            }
+
+            int daysUntilBooking = targetDate.DayNumber - berlinToday.DayNumber;
+
+            var reqCtx = new BookingRequestCtx(
+                CutoffBlockIdx: cutoffBlockIdx,
+                DaysUntilBooking: daysUntilBooking,
+                ServiceTimeConfig: serviceTimeConfig,
+                NewServiceSegment: newServiceSegment
+            );
+
+            // ==========================================
+            // 🚦 BƯỚC 7: RE-VALIDATE SLOT (8 tầng luật Domain)
+            // ==========================================
+            int targetBlockIdx =
+                AppointmentTimeSegment.ConvertTimeToBlockIndex(TimeOnly.FromDateTime(sanitizedBerlinTime));
+            if (!BookingEngine.IsSlotValid(targetBlockIdx, reqCtx, timelinesCtx))
+            {
+                return Result.Failure(
+                    AppointmentErrors.TimeSlotOccupied.Description,
+                    AppointmentErrors.TimeSlotOccupied);
+            }
+
+            // ==========================================
+            // ✍️ BƯỚC 8: ĐỔI TRẠNG THÁI QUA HÀNH VI DOMAIN (gán thợ + tịnh tiến 3 pha)
+            // ==========================================
+            var assignResult = appointment.AssignStaff(staffId);
+            if (assignResult.IsFailure)
+            {
+                return Result.Failure(assignResult.ErrorInfo);
+            }
+
+            var rescheduleResult = appointment.Reschedule(sanitizedStartTimeUtc);
+            if (rescheduleResult.IsFailure)
+            {
+                return Result.Failure(rescheduleResult.ErrorInfo);
+            }
+
+            // ==========================================
+            // 💾 BƯỚC 9: GHI XUỐNG DB + COMMIT
+            // ==========================================
+            var updateResult =
+                await appointmentRepository.UpdateAppointmentAsync(appointment, transaction, cancellationToken);
+            if (updateResult.IsFailure)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return Result.Failure(updateResult.ErrorInfo);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+            return Result.Success();
+        }
+        catch (Exception)
+        {
+            // Phòng thủ giây cuối nếu đứt mạng vật lý giữa chừng lúc đang ghi
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
         }
     }
 }

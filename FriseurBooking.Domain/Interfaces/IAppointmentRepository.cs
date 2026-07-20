@@ -8,10 +8,18 @@ namespace FriseurBooking.Domain.Interfaces;
 
 public interface IAppointmentRepository
 {
-    // Chỉ lấy các khoảng thời gian bận của các lịch hẹn đã chốt trong ngày
-    Task<Result<IReadOnlyList<AppointmentTimeData>>> GetExistingAppointmentsAsync(DateOnly date, CancellationToken cancellationToken = default);
+    // Chỉ lấy các khoảng thời gian bận của các lịch hẹn đã chốt trong ngày.
+    // excludeAppointmentId: loại chính ca đang được kéo-thả ra khỏi timeline (tránh ca tự-va-chạm chính nó khi re-validate).
+    Task<Result<IReadOnlyList<AppointmentTimeData>>> GetExistingAppointmentsAsync(DateOnly date, Guid? excludeAppointmentId = null, CancellationToken cancellationToken = default);
     Task<Result<Guid>> InsertAppointmentAsync(Appointment appointment, IDbTransaction transaction, CancellationToken cancellationToken = default);
 
     // Bốc trọn dữ liệu phẳng (INNER JOIN 4 bảng) trong khoảng thời gian vật lý để vẽ Live Scheduler Timeline
     Task<Result<IReadOnlyList<AppointmentTimelineDto>>> GetTimelineAppointmentsAsync(DateTimeOffset startUtc, DateTimeOffset endUtc, CancellationToken cancellationToken = default);
+
+    // Bốc 1 lịch hẹn theo Id rồi rehydrate thành aggregate Appointment (phục vụ kéo-thả đổi thợ / xếp lại giờ).
+    // transaction != null: khóa dòng bằng FOR UPDATE (pessimistic lock) để tránh 2 lễ tân thao tác cùng lúc trên 1 ca.
+    Task<Result<Appointment>> GetByIdAsync(Guid id, IDbTransaction? transaction = null, CancellationToken cancellationToken = default);
+
+    // Cập nhật thợ + 4 mốc 3-Phase của 1 ca đã có. BẮT BUỘC chạy trong Serializable Transaction do tầng Application cấp.
+    Task<Result> UpdateAppointmentAsync(Appointment appointment, IDbTransaction transaction, CancellationToken cancellationToken = default);
 }

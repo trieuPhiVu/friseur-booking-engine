@@ -60,6 +60,18 @@ public static class RepoErrors
         "Repo.Appointment.InsertFailed",
         "Ein unerwarteter Fehler ist beim Speichern des Termins aufgetreten." // Đã xảy ra lỗi không mong muốn khi lưu lịch hẹn.
     );
+
+    // Lỗi khi bốc 1 lịch hẹn theo Id (rehydrate aggregate để đổi trạng thái / xếp lại giờ)
+    public static readonly Error AppointmentFetchByIdFailed = new(
+        "Repo.Appointment.FetchByIdFailed",
+        "Fehler beim Laden des Termins." // Lỗi khi lấy lịch hẹn theo Id
+    );
+
+    // Lỗi khi cập nhật lịch hẹn (kéo-thả đổi thợ / xếp lại giờ)
+    public static readonly Error AppointmentUpdateFailed = new(
+        "Repo.Appointment.UpdateFailed",
+        "Ein unerwarteter Fehler ist beim Aktualisieren des Termins aufgetreten." // Đã xảy ra lỗi không mong muốn khi cập nhật lịch hẹn.
+    );
 }
 
 // Lỗi tầng Application/Service (điều phối nghiệp vụ, gác cổng đầu vào cho UI)
@@ -168,6 +180,12 @@ public static class AppointmentErrors
     public static readonly Error InsertFailed = new(
         "Repo.Appointment.InsertFailed",
         "Ein unerwarteter Fehler ist aufgetreten." // Đã xảy ra lỗi không mong muốn hệ thống.
+    );
+
+    // 404 Not Found: Kéo-thả một ca không còn tồn tại (đã bị xóa/không đúng Id)
+    public static readonly Error NotFound = new(
+        "Appointment.NotFound",
+        "Der Termin wurde nicht gefunden." // Không tìm thấy lịch hẹn.
     );
 }
 

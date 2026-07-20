@@ -71,7 +71,7 @@ public class HairBookingServiceTests_GetAvailableSlots
         _hairServiceRepoMock.Setup(r => r.GetServiceTimeConfigAsync(request.ServiceId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<ServiceTimeConfig>.Success(new ServiceTimeConfig(15, 0, 15, 0, 2, false, true, "20")));
 
-        _appointmentRepoMock.Setup(r => r.GetExistingAppointmentsAsync(date, It.IsAny<CancellationToken>()))
+        _appointmentRepoMock.Setup(r => r.GetExistingAppointmentsAsync(date, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(new List<AppointmentTimeData>()));
 
         _dateTimeMock.Setup(dt => dt.GetBerlinNow()).Returns(todayBerlin);
@@ -101,7 +101,7 @@ public class HairBookingServiceTests_GetAvailableSlots
         _hairServiceRepoMock.Setup(r => r.GetServiceTimeConfigAsync(request.ServiceId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<ServiceTimeConfig>.Success(new ServiceTimeConfig(30, 0, 30, 15, 1, false, true, "50")));
 
-        _appointmentRepoMock.Setup(r => r.GetExistingAppointmentsAsync(date, It.IsAny<CancellationToken>()))
+        _appointmentRepoMock.Setup(r => r.GetExistingAppointmentsAsync(date, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(new List<AppointmentTimeData>()));
 
         _dateTimeMock.Setup(x => x.GetBerlinNow()).Returns(todayBerlin);
@@ -146,7 +146,7 @@ public class HairBookingServiceTests_GetAvailableSlots
             )
         };
 
-        _appointmentRepoMock.Setup(r => r.GetExistingAppointmentsAsync(date, It.IsAny<CancellationToken>()))
+        _appointmentRepoMock.Setup(r => r.GetExistingAppointmentsAsync(date, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(existingAppointments));
 
         _dateTimeMock.Setup(x => x.GetBerlinNow()).Returns(todayBerlin);
@@ -188,7 +188,7 @@ public class HairBookingServiceTests_GetAvailableSlots
                 IsCutting: false
             )
         };
-        _appointmentRepoMock.Setup(r => r.GetExistingAppointmentsAsync(date, It.IsAny<CancellationToken>()))
+        _appointmentRepoMock.Setup(r => r.GetExistingAppointmentsAsync(date, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(existingAppointments));
 
         // --- ACT (Thực thi) ---
@@ -234,7 +234,7 @@ public class HairBookingServiceTests_GetAvailableSlots
             )
         };
 
-        _appointmentRepoMock.Setup(r => r.GetExistingAppointmentsAsync(date, It.IsAny<CancellationToken>()))
+        _appointmentRepoMock.Setup(r => r.GetExistingAppointmentsAsync(date, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(existingAppointments));
 
         // --- ACT ---
@@ -267,7 +267,7 @@ public class HairBookingServiceTests_GetAvailableSlots
             .ReturnsAsync(Result<ServiceTimeConfig>.Success(new ServiceTimeConfig(120, 60, 60, 0, 2, true, false, "135")));
 
         // Tiệm trống hoàn toàn, không có ai đặt lịch trước
-        _appointmentRepoMock.Setup(r => r.GetExistingAppointmentsAsync(date, It.IsAny<CancellationToken>()))
+        _appointmentRepoMock.Setup(r => r.GetExistingAppointmentsAsync(date, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(new List<AppointmentTimeData>()));
 
         // --- ACT (Thực thi) ---
@@ -302,7 +302,7 @@ public class HairBookingServiceTests_GetAvailableSlots
             .ReturnsAsync(Result<ServiceTimeConfig>.Success(new ServiceTimeConfig(30, 0, 0, 0, 2, false, true, "20")));
 
         // Tiệm hoàn toàn trống lịch tĩnh trong DB vào ngày hôm nay
-        _appointmentRepoMock.Setup(r => r.GetExistingAppointmentsAsync(today, It.IsAny<CancellationToken>()))
+        _appointmentRepoMock.Setup(r => r.GetExistingAppointmentsAsync(today, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(new List<AppointmentTimeData>()));
 
         // GIẢ LẬP THỜI GIAN THỰC TẠI THỜI ĐIỂM TEST CHẠY: 
@@ -350,7 +350,7 @@ public class HairBookingServiceTests_GetAvailableSlots
                 IsCutting: true
             )
         };
-        _appointmentRepoMock.Setup(r => r.GetExistingAppointmentsAsync(dstDate, It.IsAny<CancellationToken>()))
+        _appointmentRepoMock.Setup(r => r.GetExistingAppointmentsAsync(dstDate, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(existingAppointments));
         _dateTimeMock.Setup(x => x.GetBerlinNow())
             .Returns(new DateTime(2026, 10, 24, 12, 0, 0)); // Quét từ ngày hôm trước
@@ -388,7 +388,7 @@ public class HairBookingServiceTests_GetAvailableSlots
                 IsCutting: false
             )
         };
-        _appointmentRepoMock.Setup(r => r.GetExistingAppointmentsAsync(date, It.IsAny<CancellationToken>()))
+        _appointmentRepoMock.Setup(r => r.GetExistingAppointmentsAsync(date, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(existingAppointments));
         _dateTimeMock.Setup(x => x.GetBerlinNow()).Returns(date.ToDateTime(new TimeOnly(6, 0)));
 

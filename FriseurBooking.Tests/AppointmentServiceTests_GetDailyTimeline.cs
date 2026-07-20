@@ -1,4 +1,5 @@
 using FluentAssertions;
+using FriseurBooking.Application.Common.Interfaces;
 using FriseurBooking.Application.Interfaces;
 using FriseurBooking.Application.Services;
 using FriseurBooking.Domain.Entities.DTOs;
@@ -14,12 +15,16 @@ namespace FriseurBooking.Tests;
 public class AppointmentServiceTests_GetDailyTimeline
 {
     private readonly Mock<IAppointmentRepository> _appointmentRepoMock;
+    private readonly Mock<IHairServiceRepository> _hairServiceRepoMock;
+    private readonly Mock<IDbConnectionFactory> _connectionFactoryMock;
     private readonly Mock<IDateTimeProvider> _dateTimeMock;
     private readonly IAppointmentService _sut;
 
     public AppointmentServiceTests_GetDailyTimeline()
     {
         _appointmentRepoMock = new Mock<IAppointmentRepository>();
+        _hairServiceRepoMock = new Mock<IHairServiceRepository>();
+        _connectionFactoryMock = new Mock<IDbConnectionFactory>();
         _dateTimeMock = new Mock<IDateTimeProvider>();
 
         // Cấp múi giờ Đức thật để Service tự quy đổi DST chuẩn (đồng bộ VPS Hetzner)
@@ -27,7 +32,11 @@ public class AppointmentServiceTests_GetDailyTimeline
             .Setup(x => x.BerlinTimeZone)
             .Returns(TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"));
 
-        _sut = new AppointmentService(_appointmentRepoMock.Object, _dateTimeMock.Object);
+        _sut = new AppointmentService(
+            _appointmentRepoMock.Object,
+            _hairServiceRepoMock.Object,
+            _connectionFactoryMock.Object,
+            _dateTimeMock.Object);
     }
 
     // Helper: mock Repo trả về Success kèm 1 callback bắt lại biên độ UTC mà Service truyền xuống.

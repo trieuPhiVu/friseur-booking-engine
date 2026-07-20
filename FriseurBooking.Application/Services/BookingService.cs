@@ -69,7 +69,7 @@ public class BookingService(
         // ==========================================
 
         var existingAppointmentsResult =
-            await appointmentRepository.GetExistingAppointmentsAsync(request.Date, cancellationToken);
+            await appointmentRepository.GetExistingAppointmentsAsync(request.Date, cancellationToken: cancellationToken);
         if (existingAppointmentsResult.IsFailure)
         {
             return Result<AvailableSlotsResponse>.Failure(existingAppointmentsResult.ErrorInfo);
@@ -195,7 +195,7 @@ public class BookingService(
         // ==========================================
         // Lôi sạch lịch cũ của cả tiệm lên (Dữ liệu của toàn bộ thợ gộp lại để tính tổng tải gánh)
         var existingAppointmentsResult =
-            await appointmentRepository.GetExistingAppointmentsAsync(targetDate, cancellationToken);
+            await appointmentRepository.GetExistingAppointmentsAsync(targetDate, cancellationToken: cancellationToken);
         if (existingAppointmentsResult.IsFailure)
         {
             return Result<Guid>.Failure(existingAppointmentsResult.ErrorInfo);

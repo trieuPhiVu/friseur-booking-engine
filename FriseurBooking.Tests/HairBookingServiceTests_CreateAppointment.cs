@@ -103,7 +103,7 @@ public class HairBookingServiceTests_CreateAppointment
 
         // 3. Tiệm vắng không có lịch hẹn nào
         _appointmentRepoMock.Setup(x =>
-                x.GetExistingAppointmentsAsync(It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
+                x.GetExistingAppointmentsAsync(It.IsAny<DateOnly>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(
                 Result<IReadOnlyList<AppointmentTimeData>>.Success(new List<AppointmentTimeData>().AsReadOnly()));
 
@@ -208,7 +208,7 @@ public class HairBookingServiceTests_CreateAppointment
         }.AsReadOnly();
 
         _appointmentRepoMock.Setup(x =>
-                x.GetExistingAppointmentsAsync(It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
+                x.GetExistingAppointmentsAsync(It.IsAny<DateOnly>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(existingAppointments));
 
         // Giả lập giờ Berlin hiện tại

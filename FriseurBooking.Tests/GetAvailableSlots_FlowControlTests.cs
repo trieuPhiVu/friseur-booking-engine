@@ -76,7 +76,7 @@ public class GetAvailableSlots_FlowControlTests
         
         // 3. Lịch cũ: Tiệm đang vắng hoe, không có ai đặt lịch trước
         _appointmentRepoMock
-            .Setup(r => r.GetExistingAppointmentsAsync(It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetExistingAppointmentsAsync(It.IsAny<DateOnly>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(new List<AppointmentTimeData>()));
     }
 
@@ -115,7 +115,7 @@ public class GetAvailableSlots_FlowControlTests
 
             case GetSlotsFailurePoint.AppointmentsRepoFails:
                 _appointmentRepoMock
-                    .Setup(r => r.GetExistingAppointmentsAsync(request.Date, It.IsAny<CancellationToken>()))
+                    .Setup(r => r.GetExistingAppointmentsAsync(request.Date, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
                     .ReturnsAsync(
                         Result<IReadOnlyList<AppointmentTimeData>>.Failure(RepoErrors.ExistingAppointmentsFetchFailed));
                 break;
@@ -273,7 +273,7 @@ public class GetAvailableSlots_FlowControlTests
 
         // Mock Repo trả về danh sách full lịch này
         _appointmentRepoMock
-            .Setup(r => r.GetExistingAppointmentsAsync(request.Date, It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetExistingAppointmentsAsync(request.Date, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(fullyBookedAppointments));
 
         // Đóng băng giờ hệ thống ở ngày hôm trước (Mùng 5) để không bị dính Lead Time kiểm soát

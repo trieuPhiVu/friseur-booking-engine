@@ -17,7 +17,7 @@ public class AppointmentRepository(IDbConnectionFactory connectionFactory) : IAp
     private static readonly TimeZoneInfo BerlinZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
 
     public async Task<Result<IReadOnlyList<AppointmentTimeData>>> GetExistingAppointmentsAsync(DateOnly date,
-        CancellationToken cancellationToken)
+        Guid? excludeAppointmentId, CancellationToken cancellationToken)
     {
         // 1. CHUẨN HÓA KHOẢNG QUÉT INDEX: Tính chính xác mốc mùng 1 đầu ngày và cuối ngày Đức sang giờ UTC
         var localStart = date.ToDateTime(TimeOnly.MinValue); // 08/07/2026 00:00:00 (Chưa chỉ định múi giờ)
@@ -27,26 +27,33 @@ public class AppointmentRepository(IDbConnectionFactory connectionFactory) : IAp
         var startOfDayUtc =
             TimeZoneInfo.ConvertTimeToUtc(localStart, BerlinZone); // Ví dụ: lùi 2 tiếng thành 22:00 ngày hôm trước
         var endOfDayUtc = TimeZoneInfo.ConvertTimeToUtc(localEnd, BerlinZone);
-        // REFACTOR: INNER JOIN qua bảng services để bốc trúng cột ischemical của ca cũ đó lên
-        const string sql = @"
-                        SELECT 
-                            a.starttime AS StartTime, 
-                            a.serviceend AS ServiceEnd, 
-                            a.waitingend AS WaitingEnd, 
+
+        // REFACTOR: INNER JOIN qua bảng services để bốc trúng cột ischemical của ca cũ đó lên.
+        // Kéo-thả: nếu có excludeAppointmentId thì loại chính ca đang kéo khỏi timeline (chống tự-va-chạm).
+        string sql = @"
+                        SELECT
+                            a.starttime AS StartTime,
+                            a.serviceend AS ServiceEnd,
+                            a.waitingend AS WaitingEnd,
                             a.endtime AS EndTime,
                             s.ischemical AS IsChemical,
                             s.iscutting AS IsCutting
                         FROM appointments a
                         INNER JOIN services s ON a.serviceid = s.id
-                        WHERE a.starttime >= @StartOfDay 
-                          AND a.starttime <= @EndOfDay 
-                          AND a.status = 'Confirmed';";
+                        WHERE a.starttime >= @StartOfDay
+                          AND a.starttime <= @EndOfDay
+                          AND a.status = 'Confirmed'";
+        if (excludeAppointmentId.HasValue)
+        {
+            sql += " AND a.id <> @ExcludeId";
+        }
+        sql += ";";
         try
         {
             await using var connection = await connectionFactory.CreateConnectionAsync(cancellationToken);
             // Truy vấn dữ liệu thô (Dapper sẽ bốc các mốc giờ UTC gốc từ DB lên, ví dụ: 08:30 UTC)
             var rawResult = await connection.QueryAsync<AppointmentTimeData>(sql,
-                new { StartOfDay = startOfDayUtc, EndOfDay = endOfDayUtc });
+                new { StartOfDay = startOfDayUtc, EndOfDay = endOfDayUtc, ExcludeId = excludeAppointmentId });
             // 2. CHUYỂN ĐỔI MÚI GIỜ TRÊN RAM: Ép tất cả các mốc UTC từ DB quay ngược về đúng giờ hiển thị tại Berlin
             var processedResult = rawResult.Select(a => new AppointmentTimeData
             (
@@ -215,4 +222,141 @@ public class AppointmentRepository(IDbConnectionFactory connectionFactory) : IAp
                 RepoErrors.AppointmentInsertFailed);
         }
     }
+
+    public async Task<Result<Appointment>> GetByIdAsync(Guid id, IDbTransaction? transaction,
+        CancellationToken cancellationToken)
+    {
+        // Alias cột thường Postgres -> PascalCase khớp record AppointmentRow (Dapper match case-insensitive)
+        string sql = @"
+            SELECT
+                id                              AS Id,
+                customerid                      AS CustomerId,
+                serviceid                       AS ServiceId,
+                staffid                         AS StaffId,
+                token                           AS Token,
+                starttime                       AS StartTime,
+                serviceend                      AS ServiceEnd,
+                waitingend                      AS WaitingEnd,
+                endtime                         AS EndTime,
+                COALESCE(priceatbooking, '')    AS PriceAtBooking,
+                status                          AS Status,
+                iswalkin                        AS IsWalkIn,
+                notesfromcustomer               AS NotesFromCustomer,
+                createdat                       AS CreatedAt
+            FROM appointments
+            WHERE id = @Id";
+
+        // FOR UPDATE chỉ có tác dụng bên trong transaction -> chỉ gắn khi được cấp transaction (pessimistic lock)
+        sql += transaction is not null ? " FOR UPDATE;" : ";";
+
+        try
+        {
+            AppointmentRow? row;
+            if (transaction is not null)
+            {
+                // Chạy trên chính connection của transaction để FOR UPDATE khóa được dòng trong phạm vi giao dịch
+                var txConnection = transaction.Connection;
+                if (txConnection is null)
+                {
+                    return Result<Appointment>.Failure(
+                        $"{RepoErrors.AppointmentFetchByIdFailed.Description} | Lỗi: Connection của Transaction đã bị đóng hoặc vô hiệu.",
+                        RepoErrors.AppointmentFetchByIdFailed);
+                }
+
+                row = await txConnection.QueryFirstOrDefaultAsync<AppointmentRow>(
+                    new CommandDefinition(sql, new { Id = id }, transaction, cancellationToken: cancellationToken));
+            }
+            else
+            {
+                await using var connection = await connectionFactory.CreateConnectionAsync(cancellationToken);
+                row = await connection.QueryFirstOrDefaultAsync<AppointmentRow>(
+                    new CommandDefinition(sql, new { Id = id }, cancellationToken: cancellationToken));
+            }
+
+            if (row is null)
+            {
+                return Result<Appointment>.Failure(AppointmentErrors.NotFound);
+            }
+
+            // Rehydrate aggregate: ctor lõi tự chuẩn hóa 4 mốc về UTC tròn phút (EnsureNormalizedUtc)
+            var appointment = Appointment.Restore(
+                row.Id, row.CustomerId, row.ServiceId, row.StaffId, row.Token,
+                row.StartTime, row.ServiceEnd, row.WaitingEnd, row.EndTime,
+                row.PriceAtBooking, row.Status, row.IsWalkIn, row.NotesFromCustomer, row.CreatedAt);
+
+            return Result<Appointment>.Success(appointment);
+        }
+        catch (Exception ex)
+        {
+            return Result<Appointment>.Failure(
+                $"{RepoErrors.AppointmentFetchByIdFailed.Description} | Details: {ex.Message}",
+                RepoErrors.AppointmentFetchByIdFailed);
+        }
+    }
+
+    public async Task<Result> UpdateAppointmentAsync(Appointment appointment, IDbTransaction transaction,
+        CancellationToken cancellationToken)
+    {
+        const string sql = @"
+            UPDATE appointments
+            SET staffid    = @StaffId,
+                starttime  = @StartTime,
+                serviceend = @ServiceEnd,
+                waitingend = @WaitingEnd,
+                endtime    = @EndTime
+            WHERE id = @Id;";
+        try
+        {
+            // Trích xuất IDbConnection từ con Transaction được tầng Application cấp phát sang
+            var connection = transaction.Connection;
+            if (connection is null)
+            {
+                return Result.Failure(
+                    $"{RepoErrors.AppointmentUpdateFailed.Description} | Lỗi: Connection của Transaction đã bị đóng hoặc vô hiệu.",
+                    RepoErrors.AppointmentUpdateFailed);
+            }
+
+            var affectedRows = await connection.ExecuteAsync(
+                new CommandDefinition(
+                    sql,
+                    new
+                    {
+                        appointment.Id,
+                        appointment.StaffId,
+                        // Ép chặt kiểu múi giờ trước khi nện xuống cột TIMESTAMPTZ (entity đã UTC nên đây là idempotent)
+                        StartTime = appointment.StartTime.ToUniversalTime(),
+                        ServiceEnd = appointment.ServiceEnd.ToUniversalTime(),
+                        WaitingEnd = appointment.WaitingEnd.ToUniversalTime(),
+                        EndTime = appointment.EndTime.ToUniversalTime()
+                    },
+                    transaction,
+                    cancellationToken: cancellationToken));
+
+            // Không dòng nào bị đụng -> ca đã bị xóa/không đúng Id giữa chừng
+            if (affectedRows == 0)
+            {
+                return Result.Failure(AppointmentErrors.NotFound);
+            }
+
+            return Result.Success();
+        }
+        catch (NpgsqlException ex) when (ex.SqlState == "40001")
+        {
+            // Nghẽn mạch tranh chấp Serializable (Npgsql 40001) -> báo xung đột tạm thời cho UI thử lại
+            return Result.Failure(AppointmentErrors.ConcurrentCollision);
+        }
+        catch (Exception ex)
+        {
+            // Phòng thủ hạ tầng: gói trọn mọi lỗi sập mạng/gãy kết nối/nổ Constraint vào Result chuẩn
+            return Result.Failure(
+                $"{RepoErrors.AppointmentUpdateFailed.Description} | Details: {ex.Message}",
+                RepoErrors.AppointmentUpdateFailed);
+        }
+    }
+
+    // Row phẳng để Dapper map cột SQL -> rồi đẩy qua Appointment.Restore (rehydrate aggregate)
+    private sealed record AppointmentRow(
+        Guid Id, Guid CustomerId, Guid ServiceId, Guid StaffId, string Token,
+        DateTime StartTime, DateTime ServiceEnd, DateTime WaitingEnd, DateTime EndTime,
+        string PriceAtBooking, string Status, bool IsWalkIn, string? NotesFromCustomer, DateTime CreatedAt);
 }

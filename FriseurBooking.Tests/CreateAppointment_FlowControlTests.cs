@@ -96,7 +96,7 @@ public class CreateAppointment_FlowControlTests
 
         // 4. Lịch cũ trống trơn -> Domain chắc chắn pass
         _appointmentRepoMock
-            .Setup(r => r.GetExistingAppointmentsAsync(It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetExistingAppointmentsAsync(It.IsAny<DateOnly>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(new List<AppointmentTimeData>()));
 
         // 5. Lưu khách mượt - Dùng đúng thuộc tính _transactionMock của class
@@ -191,7 +191,7 @@ public class CreateAppointment_FlowControlTests
         SetupCreateBookingHappyPathMocks();
 
         _appointmentRepoMock
-            .Setup(r => r.GetExistingAppointmentsAsync(It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetExistingAppointmentsAsync(It.IsAny<DateOnly>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(
                 Result<IReadOnlyList<AppointmentTimeData>>.Failure(RepoErrors.ExistingAppointmentsFetchFailed));
 
@@ -250,7 +250,7 @@ public class CreateAppointment_FlowControlTests
         }
 
         _appointmentRepoMock
-            .Setup(r => r.GetExistingAppointmentsAsync(It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetExistingAppointmentsAsync(It.IsAny<DateOnly>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(fullyBookedAppointments));
 
         // --- ACT ---
