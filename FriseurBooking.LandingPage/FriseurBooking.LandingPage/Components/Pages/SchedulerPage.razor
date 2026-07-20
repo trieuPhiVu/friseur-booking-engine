@@ -1,0 +1,173 @@
+@page "/scheduler"
+@namespace FriseurBooking.LandingPage.Components.Pages
+@using FriseurBooking.LandingPage.Components.Scheduler
+@using FriseurBooking.LandingPage.Hubs
+@using FriseurBooking.LandingPage.States
+@using Microsoft.AspNetCore.SignalR.Client
+@implements IAsyncDisposable
+@inject SchedulerState State
+@inject SchedulerCoordinator Coordinator
+@inject NavigationManager Nav
+
+<PageTitle>Live-Dispatch | Friseur Hung Style</PageTitle>
+
+@* MÀN ĐIỀU PHỐI TRỰC TIẾP (lễ tân/anh Hưng). Read-only: lưới thời gian + sảnh chờ + popup xem chi tiết.
+   Kế thừa render mode InteractiveServer từ <Routes> (không khai lại ở page để khỏi trùng với ancestor).
+   HubConnection lắng nghe SchedulerHub -> có ca mới thì tự nạp lại đúng ngày đang xem. *@
+<div class="min-h-screen bg-[#FDFBF7] px-4 py-4 text-[#2D362E] antialiased md:px-6">
+
+    @* ============ HEADER: điều hướng ngày ============ *@
+    <header class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h1 class="text-lg font-semibold leading-tight">Live-Dispatch</h1>
+            <p class="text-xs text-[#2D362E]/50">Terminübersicht · @State.SelectedDate.ToString("dddd, dd.MM.yyyy")</p>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+            @* Lùi 1 ngày *@
+            <button type="button" @onclick="() => Coordinator.ShiftDayAsync(-1, _pageToken)" disabled="@State.IsLoading"
+                    aria-label="Vorheriger Tag" class="@NavBtnClass">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
+                </svg>
+            </button>
+
+            @* Chọn ngày trực tiếp *@
+            <input type="date" value="@State.SelectedDate.ToString("yyyy-MM-dd")" @onchange="OnDatePicked"
+                   disabled="@State.IsLoading"
+                   class="rounded-[4px] border border-[#E4DDD0] bg-[#FDFBF7] px-2 py-1.5 text-sm tabular-nums
+                          focus:outline-none focus:ring-2 focus:ring-[#C97A63] disabled:opacity-50" />
+
+            @* Tiến 1 ngày *@
+            <button type="button" @onclick="() => Coordinator.ShiftDayAsync(1, _pageToken)" disabled="@State.IsLoading"
+                    aria-label="Nächster Tag" class="@NavBtnClass">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+                </svg>
+            </button>
+
+            @* Về hôm nay *@
+            <button type="button" @onclick="() => Coordinator.GoToTodayAsync(_pageToken)" disabled="@State.IsLoading"
+                    class="ml-1 rounded-[4px] border border-[#E4DDD0] bg-[#F3EFE6] px-3 py-1.5 text-sm font-medium
+                           transition-colors hover:border-[#C97A63] focus:outline-none focus:ring-2 focus:ring-[#C97A63]
+                           disabled:opacity-50">
+                Heute
+            </button>
+
+            @* Làm mới thủ công *@
+            <button type="button" @onclick="() => Coordinator.RefreshAsync(_pageToken)" disabled="@State.IsLoading"
+                    aria-label="Aktualisieren" class="@NavBtnClass">
+                <svg class="h-4 w-4 @(State.IsLoading ? "animate-spin" : "")" fill="none" viewBox="0 0 24 24"
+                     stroke-width="2" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                          d="M16.023 9.348h4.992V4.356M4.031 20.049v-4.992h4.992M3.75 9.348a8.25 8.25 0 0 1 14.176-2.98M20.25 14.652a8.25 8.25 0 0 1-14.176 2.98" />
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    @* ============ BÁO LỖI (nếu có) ============ *@
+    @if (!string.IsNullOrEmpty(State.ErrorMessage))
+    {
+        <div class="mb-3 rounded-[6px] border border-[#C97A63]/40 bg-[#C97A63]/10 px-3 py-2 text-sm text-[#B4674F]">
+            @State.ErrorMessage
+        </div>
+    }
+
+    @* ============ THÂN: lưới thời gian + sảnh chờ ============ *@
+    <div class="flex flex-col gap-4 lg:flex-row lg:items-start">
+
+        @* Lưới thời gian (chiếm phần lớn bề ngang) *@
+        <div class="min-w-0 flex-1">
+            <SchedulerGrid StaffColumns="State.StaffColumns"
+                           ViewingDate="State.SelectedDate"
+                           OnAppointmentSelected="Coordinator.ShowDetail" />
+        </div>
+
+        @* Sảnh chờ (sidebar cố định bề ngang trên màn rộng, xuống dưới khi hẹp) *@
+        <div class="w-full shrink-0 lg:w-72">
+            <DispatchInbox Items="State.InboxItems" OnItemSelected="Coordinator.ShowDetail" />
+        </div>
+    </div>
+</div>
+
+@* ============ POPUP CHI TIẾT (chỉ dựng khi có ca được chọn) ============ *@
+@if (State.SelectedAppointment is { } selected)
+{
+    <AppointmentDetailPopup Appointment="selected" OnClose="Coordinator.CloseDetail" />
+}
+
+@code {
+    private HubConnection? _hub;
+
+    // Token vòng đời trang: hủy khi rời trang -> mọi lần Load đang bay theo đó tắt sạch, không rò rỉ.
+    private readonly CancellationTokenSource _pageCts = new();
+    private CancellationToken _pageToken => _pageCts.Token;
+
+    // Class dùng chung cho các nút icon điều hướng
+    private const string NavBtnClass =
+        "rounded-[4px] border border-[#E4DDD0] bg-[#FDFBF7] p-1.5 text-[#2D362E] transition-colors " +
+        "hover:border-[#C97A63] focus:outline-none focus:ring-2 focus:ring-[#C97A63] disabled:opacity-50";
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Nghe kho trạng thái -> mọi thay đổi (load/đổi ngày/mở popup) đều kéo UI vẽ lại trên đúng luồng.
+        State.OnStateChanged += HandleStateChanged;
+
+        // Nạp Timeline cho hôm nay (giờ Berlin)
+        await Coordinator.InitializeAsync(_pageToken);
+
+        // Mở kênh SignalR: server tự nối tới hub của chính mình (render InteractiveServer chạy phía server).
+        _hub = new HubConnectionBuilder()
+            .WithUrl(Nav.ToAbsoluteUri(SchedulerHub.Route))
+            .WithAutomaticReconnect()
+            .Build();
+
+        // Tín hiệu "có ca đổi" (payload ngày yyyy-MM-dd) chạy trên THREAD-POOL THREAD của SignalR,
+        // NGOÀI SynchronizationContext của Blazor circuit. Bọc TOÀN BỘ thân trong InvokeAsync để cả
+        // việc mutate State (bên trong coordinator) lẫn re-render đều đẩy về đúng UI thread -> chống race.
+        _hub.On<string>(SchedulerHub.AppointmentsChanged, isoDate =>
+            InvokeAsync(async () =>
+            {
+                if (DateOnly.TryParse(isoDate, out var changedDate))
+                {
+                    await Coordinator.OnAppointmentsChangedAsync(changedDate, _pageToken);
+                }
+            }));
+
+        try
+        {
+            await _hub.StartAsync(_pageToken);
+        }
+        catch (Exception)
+        {
+            // Kết nối live hỏng không được làm chết trang: lưới vẫn dùng được, chỉ mất cập nhật tức thời
+            // (lễ tân còn nút ⟳ để tự làm mới). Nuốt lỗi để trang vẫn render.
+        }
+    }
+
+    // Đổi ngày từ ô date picker -> parse rồi nhảy tới ngày đó
+    private Task OnDatePicked(ChangeEventArgs e)
+    {
+        if (DateOnly.TryParse(e.Value?.ToString(), out var date))
+        {
+            return Coordinator.GoToDateAsync(date, _pageToken);
+        }
+        return Task.CompletedTask;
+    }
+
+    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+
+    public async ValueTask DisposeAsync()
+    {
+        State.OnStateChanged -= HandleStateChanged;
+
+        _pageCts.Cancel();
+        _pageCts.Dispose();
+
+        if (_hub is not null)
+        {
+            await _hub.DisposeAsync();
+        }
+    }
+}

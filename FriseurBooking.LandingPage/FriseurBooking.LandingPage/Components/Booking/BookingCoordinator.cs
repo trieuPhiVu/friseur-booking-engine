@@ -3,19 +3,25 @@ using FriseurBooking.Application.Interfaces;
 using FriseurBooking.Application.Services;
 using FriseurBooking.Domain.Errors;
 using FriseurBooking.Domain.Results;
+using FriseurBooking.LandingPage.Hubs;
 using FriseurBooking.LandingPage.States;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.AspNetCore.SignalR;
 
 namespace FriseurBooking.LandingPage.Components.Booking;
 
 public class BookingCoordinator(
     BookingState bookingState,
     IBookingService bookingService,
-    IPublicCatalogService publicCatalogService)
+    IPublicCatalogService publicCatalogService,
+    IHubContext<SchedulerHub> schedulerHub,
+    IDateTimeProvider dateTimeProvider)
 {
     private readonly BookingState _bookingState = bookingState;
     private readonly IBookingService _bookingService = bookingService;
     private readonly IPublicCatalogService _publicCatalogService = publicCatalogService;
+    private readonly IHubContext<SchedulerHub> _schedulerHub = schedulerHub;
+    private readonly IDateTimeProvider _dateTimeProvider = dateTimeProvider;
 
     /// <summary>
     /// Bước 1: Gọi API lấy danh sách dịch vụ và đổ vào kho dữ liệu tối cao
@@ -148,6 +154,31 @@ public class BookingCoordinator(
             editContext.NotifyValidationStateChanged();
         }
 
+        // Đặt lịch thành công -> đẩy tín hiệu SignalR cho màn Live-Dispatch tự nạp lại đúng ngày vừa có ca mới.
+        if (result.IsSuccess)
+        {
+            await BroadcastAppointmentsChangedAsync(request.StartTime);
+        }
+
         return result;
+    }
+
+    /// <summary>
+    /// Bắn tín hiệu "có ca đổi" kèm ngày (giờ Berlin) tới mọi màn Live-Dispatch đang mở.
+    /// Quy đổi mốc đặt về múi giờ Berlin rồi lấy DateOnly để trùng khớp với ngày lễ tân đang xem.
+    /// Nuốt lỗi: hỏng kênh live KHÔNG được làm hỏng kết quả đặt lịch đã thành công.
+    /// </summary>
+    private async Task BroadcastAppointmentsChangedAsync(DateTimeOffset startTime)
+    {
+        try
+        {
+            var berlinTime = TimeZoneInfo.ConvertTime(startTime, _dateTimeProvider.BerlinTimeZone);
+            var changedDate = DateOnly.FromDateTime(berlinTime.DateTime).ToString("yyyy-MM-dd");
+            await _schedulerHub.Clients.All.SendAsync(SchedulerHub.AppointmentsChanged, changedDate);
+        }
+        catch
+        {
+            // Bỏ qua: booking đã chốt xong, chỉ là mất cập nhật tức thời (lễ tân còn nút ⟳).
+        }
     }
 }

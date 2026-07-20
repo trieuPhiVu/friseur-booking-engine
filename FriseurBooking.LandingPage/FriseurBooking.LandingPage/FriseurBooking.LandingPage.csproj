@@ -12,6 +12,7 @@
         <ProjectReference Include="..\FriseurBooking.LandingPage.Client\FriseurBooking.LandingPage.Client.csproj"/>
         <PackageReference Include="GreatIdeas.Blazored.FluentValidation" Version="3.0.0" />
         <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="8.0.18"/>
+        <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="8.0.18"/>
     </ItemGroup>
 
     <ItemGroup>

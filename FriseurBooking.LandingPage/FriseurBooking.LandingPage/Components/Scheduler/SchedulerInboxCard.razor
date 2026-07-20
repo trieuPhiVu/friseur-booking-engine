@@ -1,0 +1,72 @@
+@namespace FriseurBooking.LandingPage.Components.Scheduler
+@using FriseurBooking.Domain.Entities.DTOs
+
+@* Một thẻ ca trong hòm thư Warteliste. Tách riêng thành component con để Blazor xử lý
+   change-detection theo từng thẻ: khi SignalR đẩy lại cả danh sách, chỉ những thẻ có
+   dữ liệu THỰC SỰ đổi mới vẽ lại, các thẻ còn lại giữ nguyên -> đỡ tốn render khi sảnh chờ đông ca. *@
+<button type="button"
+        @onclick="() => OnSelected.InvokeAsync(Item)"
+        class="w-full rounded-[4px] border border-[#E4DDD0] bg-[#F3EFE6] px-2.5 py-2 text-left
+               transition-all duration-200 hover:-translate-y-[0.5px] hover:border-[#C97A63]
+               focus:outline-none focus:ring-2 focus:ring-[#C97A63] @SchedulerVisuals.StatusDim(Item.Status)">
+
+    <div class="flex items-center justify-between gap-2">
+        <span class="text-[11px] font-semibold tabular-nums text-[#2D362E]/70">
+            @Item.StartTime.ToString("HH:mm")–@Item.EndTime.ToString("HH:mm")
+        </span>
+        <span class="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium @_source.Class">
+            @_source.Label
+        </span>
+    </div>
+
+    <div class="mt-1 truncate text-sm font-semibold text-[#2D362E]">@Item.MaskedCustomerName</div>
+    <div class="truncate text-[11px] text-[#2D362E]/60">@Item.ServiceName</div>
+
+    <div class="mt-1.5 flex items-center gap-1.5">
+        <span class="rounded-full px-1.5 py-0.5 text-[10px] font-medium @_status.Class">@_status.Label</span>
+        @* Cảnh báo khách hay bùng lịch -> để lễ tân cân nhắc khi xếp chỗ *@
+        @if (Item.NoShowCount > 0)
+        {
+            <span class="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700">
+                @Item.NoShowCount× No-Show
+            </span>
+        }
+    </div>
+</button>
+
+@code {
+    // Ca Warteliste của riêng thẻ này
+    [Parameter, EditorRequired] public AppointmentTimelineDto Item { get; set; } = null!;
+
+    // Click thẻ -> báo lên DispatchInbox để mở popup chi tiết
+    [Parameter] public EventCallback<AppointmentTimelineDto> OnSelected { get; set; }
+
+    // Mốc DTO đã vẽ gần nhất + cờ "cần vẽ lại" — CHỐT tại OnParametersSet, KHÔNG chốt trong ShouldRender.
+    private AppointmentTimelineDto? _rendered;
+    private bool _dirty = true;
+
+    private (string Label, string Class) _status;
+    private (string Label, string Class) _source;
+
+    /// <summary>
+    /// OnParametersSet chỉ chạy khi cha THỰC SỰ truyền tham số xuống (nạp lại list, đẩy SignalR).
+    /// Đây là nơi đúng để so sánh dữ liệu: record DTO có bằng-giá-trị -> chỉ bật cờ _dirty khi nội
+    /// dung ca đổi so với lần vẽ trước, đồng thời tính sẵn nhãn/màu để markup khỏi tính lại.
+    /// </summary>
+    protected override void OnParametersSet()
+    {
+        _dirty = !Item.Equals(_rendered);
+        if (!_dirty) return;
+
+        _rendered = Item;
+        _status = SchedulerVisuals.StatusBadge(Item.Status);
+        _source = SchedulerVisuals.SourceBadge(Item.BookingSource);
+    }
+
+    /// <summary>
+    /// Chỉ trả về cờ đã chốt ở OnParametersSet — không đọc/ghi trạng thái ở đây.
+    /// Thẻ không có timer/state riêng nên mọi lần tới ShouldRender (kể cả khi cha cascade
+    /// StateHasChanged lúc click) đều đã đi qua OnParametersSet trước -> cờ luôn tươi & chính xác.
+    /// </summary>
+    protected override bool ShouldRender() => _dirty;
+}
