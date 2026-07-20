@@ -1,0 +1,135 @@
+@namespace FriseurBooking.LandingPage.Components.Scheduler
+@using FriseurBooking.Application.Interfaces
+@using FriseurBooking.Domain.Entities.DTOs
+@implements IDisposable
+@inject IDateTimeProvider Clock
+
+@* LƯỚI ĐỀ-CÁC (Flex-fill Adaptive): trục Y = thời gian (20 block/30'), trục X = cột thợ.
+   Ít thợ -> cột tự giãn chia đều lấp đầy màn; đông thợ -> cột co về sàn 180px + cuộn ngang.
+   Timer nội bộ đập mỗi 30s -> cập nhật CurrentTime -> khối lịch tự đổi màu live/nháy overdue. *@
+<div class="w-full overflow-x-auto rounded-[6px] border border-[#E4DDD0] bg-[#FDFBF7]">
+    <div class="min-w-full">
+
+        @* ---------- HÀNG TIÊU ĐỀ CỘT THỢ (sticky) ---------- *@
+        <div class="flex w-full sticky top-0 z-30 border-b border-[#E4DDD0] bg-[#FDFBF7]/95 backdrop-blur">
+            <div class="w-14 shrink-0"></div>
+            @foreach (var col in StaffColumns)
+            {
+                <div class="flex-1 min-w-[180px] border-l border-[#E4DDD0] px-2 py-2">
+                    <div class="truncate text-sm font-semibold text-[#2D362E]">@col.Name</div>
+                    <div class="truncate text-[10px] uppercase tracking-wider text-[#2D362E]/50">@col.Title</div>
+                </div>
+            }
+        </div>
+
+        @* ---------- THÂN LƯỚI ---------- *@
+        <div class="flex w-full">
+
+            @* Trục Y: nhãn giờ *@
+            <div class="relative w-14 shrink-0" style="height:@(TimelineLayout.GridHeightPx)px">
+                @{
+                    var rowIndex = 0;
+                }
+                @foreach (var label in TimelineLayout.RowLabels())
+                {
+                    <div class="absolute right-1 text-[10px] tabular-nums text-[#2D362E]/40"
+                         style="top:@(TimelineLayout.Px(rowIndex * TimelineLayout.BlockHeightPx))px">
+                        @label
+                    </div>
+                    rowIndex++;
+                }
+            </div>
+
+            @* Vùng vẽ ca: flex-1 tự giãn -> đường kẻ ngang & vạch bây giờ dùng left-0 right-0 trải hết bề ngang linh hoạt *@
+            <div class="relative flex-1" style="height:@(TimelineLayout.GridHeightPx)px">
+
+                @* Đường kẻ ngang mỗi block *@
+                @for (var i = 0; i <= TimelineLayout.TotalBlocks; i++)
+                {
+                    <div class="absolute left-0 right-0 border-t border-[#2D362E]/[0.06]"
+                         style="top:@(TimelineLayout.Px(i * TimelineLayout.BlockHeightPx))px"></div>
+                }
+
+                @* Vạch "bây giờ" (đất nung) — chỉ khi đang xem hôm nay *@
+                @if (_nowLineTop is { } nowTop)
+                {
+                    <div class="absolute left-0 right-0 z-10 pointer-events-none" style="top:@(TimelineLayout.Px(nowTop))px">
+                        <div class="h-px bg-[#C97A63]"></div>
+                        <div class="absolute -left-1 -top-[3px] h-[7px] w-[7px] rounded-full bg-[#C97A63]"></div>
+                    </div>
+                }
+
+                @* Các cột thợ flex-fill + khối ca đã xếp lane *@
+                <div class="flex h-full w-full">
+                    @foreach (var col in StaffColumns)
+                    {
+                        <div class="relative flex-1 min-w-[180px] border-l border-[#E4DDD0]">
+                            @foreach (var positioned in TimelineLayout.PackLanes(col.Items))
+                            {
+                                <SchedulerBlock Appt="positioned.Dto"
+                                                CurrentTime="_currentTime"
+                                                PositionStyle="@BlockPositionStyle(positioned)"
+                                                OnClick="() => OnAppointmentSelected.InvokeAsync(positioned.Dto)" />
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<StaffColumn> StaffColumns { get; set; } = [];
+
+    // Ngày đang xem -> quyết định có vẽ vạch "bây giờ" hay không (chỉ vẽ khi là hôm nay)
+    [Parameter, EditorRequired] public DateOnly ViewingDate { get; set; }
+
+    [Parameter] public EventCallback<AppointmentTimelineDto> OnAppointmentSelected { get; set; }
+
+    private const int BlockGapPx = 4; // khe hở tinh tế giữa các lane cùng cụm
+
+    private DateTimeOffset _currentTime;
+    private double? _nowLineTop;
+    private Timer? _timer;
+
+    protected override void OnInitialized()
+    {
+        RefreshClock();
+        // Đập mỗi 30s: đủ mượt để card nhảy màu live/overdue mà không dội server
+        _timer = new Timer(_ => InvokeAsync(() =>
+        {
+            RefreshClock();
+            StateHasChanged();
+        }), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+    }
+
+    // Vạch "bây giờ" phụ thuộc cả ngày đang xem -> tính lại mỗi khi param đổi
+    protected override void OnParametersSet() => RecomputeNowLine();
+
+    private void RefreshClock()
+    {
+        var berlinNow = Clock.GetBerlinNow();
+        // Dựng DateTimeOffset mang offset Berlin -> so instant chuẩn với mốc ca (cũng offset Berlin)
+        _currentTime = new DateTimeOffset(berlinNow, Clock.BerlinTimeZone.GetUtcOffset(berlinNow));
+        RecomputeNowLine();
+    }
+
+    private void RecomputeNowLine() => _nowLineTop = TimelineLayout.NowLineTopPx(ViewingDate, _currentTime);
+
+    // Toạ độ 1 khối: trục Y (top/height) theo thời gian; trục X (left/width) KHÓA CỨNG bằng % -> co giãn khít theo cột.
+    private string BlockPositionStyle(PositionedAppointment p)
+    {
+        var top = TimelineLayout.TopPx(p.Dto.StartTime);
+        var height = Math.Max(22, TimelineLayout.SpanPx(p.Dto.StartTime, p.Dto.EndTime)); // sàn 22px cho ca siêu ngắn
+        var widthPct = 100.0 / p.LaneCount;
+        var leftPct = p.Lane * widthPct;
+
+        return $"top:{TimelineLayout.Px(top)}px;" +
+               $"height:{TimelineLayout.Px(height)}px;" +
+               $"left:calc({TimelineLayout.Px(leftPct)}% + {BlockGapPx / 2}px);" +
+               $"width:calc({TimelineLayout.Px(widthPct)}% - {BlockGapPx}px);";
+    }
+
+    public void Dispose() => _timer?.Dispose();
+}
