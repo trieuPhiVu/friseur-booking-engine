@@ -46,6 +46,12 @@ public static class RepoErrors
         "Fehler beim Laden der bestehenden Termine für diesen Tag." // "Lỗi khi lấy danh sách lịch hẹn hiện tại trong ngày"
     );
 
+    // Lỗi khi bốc dữ liệu phẳng vẽ Live Scheduler Timeline (INNER JOIN 4 bảng)
+    public static readonly Error TimelineAppointmentsFetchFailed = new(
+        "Repo.Appointment.TimelineFetchFailed",
+        "Fehler beim Laden der Termin-Timeline für den ausgewählten Zeitraum." // "Lỗi khi lấy dữ liệu Timeline lịch hẹn trong khoảng thời gian đã chọn"
+    );
+
     public static readonly Error CustomerUpsertFailed = new(
         "Repo.Customer.UpsertFailed",
         "Fehler beim Upsert der bestehenden Customer Info.");
@@ -53,6 +59,22 @@ public static class RepoErrors
     public static readonly Error AppointmentInsertFailed = new(
         "Repo.Appointment.InsertFailed",
         "Ein unerwarteter Fehler ist beim Speichern des Termins aufgetreten." // Đã xảy ra lỗi không mong muốn khi lưu lịch hẹn.
+    );
+}
+
+// Lỗi tầng Application/Service (điều phối nghiệp vụ, gác cổng đầu vào cho UI)
+public static class ServiceErrors
+{
+    // Quét khoảng thời gian vượt trần cho phép -> chặn để bảo vệ hiệu năng DB (Performance Guard)
+    public static readonly Error TimelineRangeTooLarge = new(
+        "Service.Timeline.RangeTooLarge",
+        "Der ausgewählte Zeitraum ist zu groß. Bitte wählen Sie einen kürzeren Zeitraum." // Khoảng thời gian chọn quá lớn. Vui lòng chọn khoảng ngắn hơn.
+    );
+
+    // Bọc lót lỗi khi tầng dưới (Repository) trả về thất bại lúc bốc dữ liệu Timeline
+    public static readonly Error TimelineFetchFailed = new(
+        "Service.Timeline.FetchFailed",
+        "Die Termin-Timeline konnte nicht geladen werden. Bitte versuchen Sie es später erneut." // Không tải được Timeline lịch hẹn. Vui lòng thử lại sau.
     );
 }
 

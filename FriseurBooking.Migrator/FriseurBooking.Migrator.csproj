@@ -44,6 +44,10 @@
       <None Update="appsettings.Development.json">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
+      <None Remove="Scripts\Scripts0006_Add_StaffTitle_And_BookingSource.sql" />
+      <EmbeddedResource Include="Scripts\Scripts0006_Add_StaffTitle_And_BookingSource.sql">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </EmbeddedResource>
     </ItemGroup>
 
 </Project>

@@ -12,19 +12,21 @@ namespace FriseurBooking.Infrastructure.Repositories;
 
 public class AppointmentRepository(IDbConnectionFactory connectionFactory) : IAppointmentRepository
 {
+    // Múi giờ vận hành nghiệp vụ (Europe/Berlin). Cache 1 lần dùng chung cho mọi query,
+    // tránh gọi FindSystemTimeZoneById lặp lại mỗi lần đọc lịch.
+    private static readonly TimeZoneInfo BerlinZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
+
     public async Task<Result<IReadOnlyList<AppointmentTimeData>>> GetExistingAppointmentsAsync(DateOnly date,
         CancellationToken cancellationToken)
     {
-        var berlinZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
-
         // 1. CHUẨN HÓA KHOẢNG QUÉT INDEX: Tính chính xác mốc mùng 1 đầu ngày và cuối ngày Đức sang giờ UTC
         var localStart = date.ToDateTime(TimeOnly.MinValue); // 08/07/2026 00:00:00 (Chưa chỉ định múi giờ)
         var localEnd = date.ToDateTime(TimeOnly.MaxValue); // 08/07/2026 23:59:59
 
         // Chuyển khoảng thời gian vật lý của Đức về đúng mốc UTC để Postgres quét Index cực nhanh
         var startOfDayUtc =
-            TimeZoneInfo.ConvertTimeToUtc(localStart, berlinZone); // Ví dụ: lùi 2 tiếng thành 22:00 ngày hôm trước
-        var endOfDayUtc = TimeZoneInfo.ConvertTimeToUtc(localEnd, berlinZone);
+            TimeZoneInfo.ConvertTimeToUtc(localStart, BerlinZone); // Ví dụ: lùi 2 tiếng thành 22:00 ngày hôm trước
+        var endOfDayUtc = TimeZoneInfo.ConvertTimeToUtc(localEnd, BerlinZone);
         // REFACTOR: INNER JOIN qua bảng services để bốc trúng cột ischemical của ca cũ đó lên
         const string sql = @"
                         SELECT 
@@ -50,10 +52,10 @@ public class AppointmentRepository(IDbConnectionFactory connectionFactory) : IAp
             (
                 // Ép từ 08:30 UTC trở lại thành 10:30 Berlin đúng thực tế nước Đức
                 TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(a.StartTime, DateTimeKind.Utc),
-                    berlinZone),
-                TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(a.ServiceEnd, DateTimeKind.Utc), berlinZone),
-                TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(a.WaitingEnd, DateTimeKind.Utc), berlinZone),
-                TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(a.EndTime, DateTimeKind.Utc), berlinZone),
+                    BerlinZone),
+                TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(a.ServiceEnd, DateTimeKind.Utc), BerlinZone),
+                TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(a.WaitingEnd, DateTimeKind.Utc), BerlinZone),
+                TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(a.EndTime, DateTimeKind.Utc), BerlinZone),
                 a.IsChemical,
                 a.IsCutting
             )).ToList().AsReadOnly();
@@ -65,6 +67,87 @@ public class AppointmentRepository(IDbConnectionFactory connectionFactory) : IAp
             return Result<IReadOnlyList<AppointmentTimeData>>.Failure(
                 $"{RepoErrors.ExistingAppointmentsFetchFailed.Description} | Details: {ex.Message}",
                 RepoErrors.ExistingAppointmentsFetchFailed);
+        }
+    }
+
+    public async Task<Result<IReadOnlyList<AppointmentTimelineDto>>> GetTimelineAppointmentsAsync(
+        DateTimeOffset startUtc, DateTimeOffset endUtc, CancellationToken cancellationToken)
+    {
+        // INNER JOIN 4 bảng, bốc 1 phát toàn bộ khối dữ liệu phẳng để Dapper map thẳng lên DTO.
+        // Các cột viết thường theo chuẩn Postgres, alias PascalCase để khớp property (Dapper match case-insensitive).
+        const string sql = @"
+            SELECT
+                a.id                                                            AS AppointmentId,
+                a.token                                                         AS BookingRef,
+                a.staffid                                                       AS StaffId,
+                st.name                                                         AS StaffName,
+                st.title                                                        AS StaffTitle,
+                a.starttime                                                     AS StartTime,
+                a.serviceend                                                    AS ServiceEnd,
+                a.waitingend                                                    AS WaitingEnd,
+                a.endtime                                                       AS EndTime,
+                a.status                                                        AS Status,
+                a.iswalkin                                                      AS IsWalkIn,
+                a.bookingsource                                                 AS BookingSource,
+                COALESCE(a.priceatbooking, '')                                  AS PriceAtBooking,
+                a.customerid                                                    AS CustomerId,
+                c.fullname                                                      AS CustomerName,
+                c.phone                                                         AS CustomerPhone,
+                COALESCE(c.noshowcount, 0)                                      AS NoShowCount,
+                s.name                                                          AS ServiceName,
+                (s.serviceminutes
+                    + COALESCE(s.waitingminutes, 0)
+                    + COALESCE(s.stylingminutes, 0))                            AS TotalDurationMinutes,
+                CASE WHEN COALESCE(s.waitingminutes, 0) > 0
+                        OR COALESCE(s.stylingminutes, 0) > 0
+                     THEN TRUE ELSE FALSE END                                   AS IsMultiPhase,
+                s.ischemical                                                    AS IsChemical,
+                s.iscutting                                                     AS IsCutting,
+                s.maxparallelslots                                              AS MaxParallelSlots
+            FROM appointments a
+            INNER JOIN staffs    st ON a.staffid    = st.id
+            INNER JOIN customers c  ON a.customerid = c.id
+            INNER JOIN services  s  ON a.serviceid  = s.id
+            WHERE a.starttime >= @StartUtc
+              AND a.starttime <= @EndUtc
+              -- Lịch đã hủy thì đã trả slot về pool -> không vẽ lên Timeline.
+              -- Vẫn giữ 'NoShow' vì slot đó đã bị chiếm thực tế, lễ tân cần thấy để đối soát.
+              AND a.status <> 'Cancelled'
+            ORDER BY st.name ASC, a.starttime ASC;";
+        try
+        {
+            await using var connection = await connectionFactory.CreateConnectionAsync(cancellationToken);
+
+            // CommandDefinition để truyền CancellationToken xuống tận tầng Npgsql, hủy query khi client ngắt kết nối.
+            var command = new CommandDefinition(
+                sql,
+                new { StartUtc = startUtc.ToUniversalTime(), EndUtc = endUtc.ToUniversalTime() },
+                cancellationToken: cancellationToken);
+
+            // Dapper bốc các mốc timestamptz lên dạng DateTimeOffset offset UTC (+00:00).
+            var rawResult = await connection.QueryAsync<AppointmentTimelineDto>(command);
+
+            // Ép 4 mốc 3-Phase từ UTC về đúng giờ treo tường Berlin (tự bù DST +01:00/+02:00)
+            // để UI Timeline vẽ đúng vị trí cột giờ nước Đức, khớp comment "giờ Berlin" của DTO.
+            // Dùng 'with' của record: chỉ đè lại 4 cột giờ, các cột còn lại copy nguyên.
+            var timeline = rawResult.Select(dto => dto with
+            {
+                StartTime = TimeZoneInfo.ConvertTime(dto.StartTime, BerlinZone),
+                ServiceEnd = TimeZoneInfo.ConvertTime(dto.ServiceEnd, BerlinZone),
+                WaitingEnd = TimeZoneInfo.ConvertTime(dto.WaitingEnd, BerlinZone),
+                EndTime = TimeZoneInfo.ConvertTime(dto.EndTime, BerlinZone),
+                // GDPR: ẩn danh sẵn 1 lần tại đây -> UI vẽ khối lịch khỏi cắt chuỗi mỗi lần re-render
+                MaskedCustomerName = AppointmentTimelineDto.MaskName(dto.CustomerName)
+            }).ToList();
+
+            return Result<IReadOnlyList<AppointmentTimelineDto>>.Success(timeline);
+        }
+        catch (Exception ex)
+        {
+            // Phòng thủ hạ tầng: gói trọn mọi lỗi sập mạng/gãy kết nối/nổ query vào Result chuẩn hệ thống
+            return Result<IReadOnlyList<AppointmentTimelineDto>>.Failure(
+                $"{RepoErrors.TimelineAppointmentsFetchFailed.Description} | Details: {ex.Message}",
+                RepoErrors.TimelineAppointmentsFetchFailed);
         }
     }
 
