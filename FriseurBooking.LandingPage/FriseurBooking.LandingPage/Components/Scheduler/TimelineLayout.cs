@@ -45,6 +45,69 @@ public static class TimelineLayout
         return minutes * PixelsPerMinute;
     }
 
+    // ==========================================================
+    // TOÁN NGHỊCH ĐẢO px -> block/time (Ticket 02b — Drag & Drop snap).
+    // Tất cả PURE, không I/O, không side-effect. Đảo ngược đúng TopPx/PixelsPerMinute
+    // -> ghost đặt TRÙNG KHÍT khối thật, không tự chế công thức.
+    // ==========================================================
+
+    /// <summary>
+    /// Y(px, ĐÃ trừ offset lưới) -> chỉ số Ô 30' đang trỏ tới. Trả -1 nếu y phi số (coi như ngoài lưới).
+    /// - Chia thẳng BlockHeightPx (lũy thừa 2 -> chính xác tuyệt đối), KHÔNG qua PixelsPerMinute
+    ///   (=64/30 lặp vô hạn nhị phân -> lệch 1 block tại điểm giáp ranh).
+    /// - Floor (không Round): trỏ vào đâu trong ô thì snap về ĐẦU ô đó = khớp trực giác "thả vào ô này".
+    /// - Chặn NaN/Infinity TRƯỚC khi cast: (int)NaN = int.MinValue sẽ rò giá trị rác ra ngoài.
+    /// </summary>
+    public static int BlockFromTopPx(double y)
+    {
+        if (double.IsNaN(y) || double.IsInfinity(y)) return -1;
+        return (int)Math.Floor(y / BlockHeightPx);
+    }
+
+    /// <summary>Block có tư cách làm ĐIỂM BẮT ĐẦU: 0..TotalBlocks-1
+    /// (block == TotalBlocks = 19:00 giờ đóng cửa -> không còn chỗ bắt đầu).</summary>
+    public static bool IsStartBlock(int block) => block >= 0 && block < TotalBlocks;
+
+    /// <summary>Y mép trên khối preview theo block đã snap — TRÙNG KHÍT TopPx(StartOfBlock(...)).</summary>
+    public static double PreviewTopPx(int block) => block * (double)BlockHeightPx;
+
+    /// <summary>
+    /// Dựng mốc bắt đầu Berlin từ block, gắn đúng offset DST của ngày.
+    /// PRECONDITION: IsStartBlock(block) — caller (coordinator, tại trust boundary) phải chặn miền TRƯỚC;
+    ///   gọi sai miền = lỗi lập trình (block*30 tràn int / AddMinutes ném), KHÔNG defend ở đây để hàm rẻ.
+    /// TZ nhận qua tham số (Clock.BerlinTimeZone) -> KHÔNG hardcode "Europe/Berlin" (vỡ trên Windows).
+    /// INVARIANT (DST): giờ làm 09:00–19:00 KHÔNG bao giờ chạm mốc chuyển DST Berlin (02:00–03:00),
+    ///   nên wall luôn hợp lệ & không nhập nhằng -> GetUtcOffset xác định, ctor không ném
+    ///   (wall.Kind == Unspecified -> new DateTimeOffset(wall, offset) không tự validate DST).
+    /// </summary>
+    public static DateTimeOffset StartOfBlock(DateOnly date, int block, TimeZoneInfo berlinTz)
+    {
+        var wall = date.ToDateTime(TimeOnly.MinValue)          // Kind=Unspecified = giờ treo tường Berlin
+                       .AddMinutes(OpenHour * 60 + block * BlockMinutes);
+        return new DateTimeOffset(wall, berlinTz.GetUtcOffset(wall));
+    }
+
+    /// <summary>Y(px) -> thời gian thực; null nếu block ngoài dải bắt đầu hợp lệ.</summary>
+    public static DateTimeOffset? TimeFromDropY(DateOnly date, double y, TimeZoneInfo berlinTz)
+    {
+        var block = BlockFromTopPx(y);
+        return IsStartBlock(block) ? StartOfBlock(date, block, berlinTz) : null;
+    }
+
+    /// <summary>Chỉ số Ô 30' CHỨA một mốc giờ Berlin (floor từ giờ mở cửa).
+    /// Dùng suy "block gốc" của ca đang kéo cho Magnet Snap (Ticket 02d).</summary>
+    public static int BlockOf(DateTimeOffset berlinTime)
+        => (int)Math.Floor(MinutesFromOpen(berlinTime) / BlockMinutes);
+
+    /// <summary>Block mốc "bây giờ" (Berlin) — mirror cutoffBlockIdx của 02c. Kéo vào block &lt; cutoff = quá khứ.
+    /// KHÔNG áp 45p lead time (rule khách online); lễ tân được xếp sát block hiện tại.</summary>
+    public static int CutoffBlock(DateTimeOffset berlinNow) => BlockOf(berlinNow);
+
+    /// <summary>Ca dài <paramref name="duration"/> bắt đầu ở startBlock có kịp kết thúc trước giờ đóng cửa?
+    /// Đo bằng PHÚT thực (không ceil) -> ca 45' không bị chặn oan ở slot cuối buổi.</summary>
+    public static bool FitsBeforeClose(int startBlock, TimeSpan duration)
+        => startBlock * BlockMinutes + duration.TotalMinutes <= TotalBlocks * BlockMinutes;
+
     /// <summary>
     /// Format số cho chuỗi CSS luôn dùng dấu chấm thập phân (InvariantCulture) —
     /// tránh app chạy culture de-DE sinh ra "12,5px" làm vỡ style.

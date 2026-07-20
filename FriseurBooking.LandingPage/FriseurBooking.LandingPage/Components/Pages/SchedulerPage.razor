@@ -4,10 +4,12 @@
 @using FriseurBooking.LandingPage.Hubs
 @using FriseurBooking.LandingPage.States
 @using Microsoft.AspNetCore.SignalR.Client
+@using Microsoft.JSInterop
 @implements IAsyncDisposable
 @inject SchedulerState State
 @inject SchedulerCoordinator Coordinator
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 <PageTitle>Live-Dispatch | Friseur Hung Style</PageTitle>
 
@@ -81,6 +83,7 @@
         <div class="min-w-0 flex-1">
             <SchedulerGrid StaffColumns="State.StaffColumns"
                            ViewingDate="State.SelectedDate"
+                           Preview="State.DragPreview"
                            OnAppointmentSelected="Coordinator.ShowDetail" />
         </div>
 
@@ -99,6 +102,10 @@
 
 @code {
     private HubConnection? _hub;
+
+    // Kéo-thả (02a): module JS + tham chiếu .NET cho JS gọi ngược [JSInvokable] trên coordinator.
+    private IJSObjectReference? _dragModule;
+    private DotNetObjectReference<SchedulerCoordinator>? _coordinatorRef;
 
     // Token vòng đời trang: hủy khi rời trang -> mọi lần Load đang bay theo đó tắt sạch, không rò rỉ.
     private readonly CancellationTokenSource _pageCts = new();
@@ -158,12 +165,36 @@
 
     private void HandleStateChanged() => InvokeAsync(StateHasChanged);
 
+    // Nạp module kéo-thả SAU render đầu (JS interop cần DOM đã tồn tại). Lưới [data-grid-area] luôn
+    // có mặt trong markup nên querySelector ở init() bắt được ngay.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _coordinatorRef = DotNetObjectReference.Create(Coordinator);
+        _dragModule = await JS.InvokeAsync<IJSObjectReference>("import", "./js/dragDropEngine.js");
+        await _dragModule.InvokeVoidAsync("init", _coordinatorRef, "[data-grid-area]");
+    }
+
     public async ValueTask DisposeAsync()
     {
         State.OnStateChanged -= HandleStateChanged;
 
         _pageCts.Cancel();
         _pageCts.Dispose();
+
+        // Gỡ listener + dọn ghost phía JS TRƯỚC, rồi mới thả DotNetObjectReference (chống rò rỉ).
+        // Circuit đóng có thể làm JS interop ném JSDisconnectedException -> nuốt gọn.
+        if (_dragModule is not null)
+        {
+            try
+            {
+                await _dragModule.InvokeVoidAsync("dispose");
+                await _dragModule.DisposeAsync();
+            }
+            catch (JSDisconnectedException) { /* circuit đã ngắt -> không cần dọn JS nữa */ }
+            catch (OperationCanceledException) { /* teardown đang hủy -> bỏ qua */ }
+        }
+        _coordinatorRef?.Dispose();
 
         if (_hub is not null)
         {

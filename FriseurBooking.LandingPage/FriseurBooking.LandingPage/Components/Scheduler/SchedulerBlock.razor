@@ -3,9 +3,14 @@
 
 @* Khối ca trên lưới Đề-các. Màu/viền tính theo CurrentTime do lưới cha bơm xuống (Timer mỗi phút),
    nên khi giờ trôi qua, card tự bừng màu rêu hoặc nháy viền đất nung mà không cần thao tác tay. *@
+@* data-appointment-id + data-draggable (chỉ ca Confirmed) + touch-action:none: mở khoá kéo-thả
+   Reschedule cho khối ĐÃ nằm trên lưới (mirror SchedulerInboxCard của Sảnh chờ). Ca Done/NoShow/Cancelled
+   không gắn data-draggable -> chỉ click mở popup (backend cũng chặn đổi lịch ca không-Confirmed). *@
 <button type="button"
         @onclick="OnClick"
-        style="@PositionStyle"
+        data-appointment-id="@Appt.AppointmentId"
+        data-draggable="@DraggableAttr"
+        style="@BlockStyle"
         class="absolute rounded-[4px] border-[1px] overflow-hidden text-left transition-all duration-300
                hover:z-20 hover:-translate-y-[0.5px] focus:outline-none focus:z-20 focus:ring-2 focus:ring-[#C97A63]
                @GetLiveStatusClass() @GetOverdueClass()">
@@ -48,6 +53,15 @@
     [Parameter] public DateTimeOffset CurrentTime { get; set; }
 
     [Parameter] public EventCallback OnClick { get; set; }
+
+    // Chỉ ca Confirmed mới cho kéo Reschedule (mirror guard backend AssignStaff/Reschedule).
+    private bool IsDraggable => Appt.Status == "Confirmed";
+
+    // null -> Blazor bỏ hẳn attribute (ca không kéo được); "" -> render data-draggable rỗng để JS bắt.
+    private string? DraggableAttr => IsDraggable ? "" : null;
+
+    // Ca kéo được cần touch-action:none để Safari iPad không tự cuộn khi rê ngón.
+    private string BlockStyle => IsDraggable ? PositionStyle + ";touch-action:none" : PositionStyle;
 
     // Tiêu đề khối (giờ + khách đã ẩn danh sẵn từ backend + dịch vụ) — cắt chữ nghiêm ngặt, không vỡ khung.
     private RenderFragment Content() =>@<text>

@@ -4,8 +4,13 @@
 @* Một thẻ ca trong hòm thư Warteliste. Tách riêng thành component con để Blazor xử lý
    change-detection theo từng thẻ: khi SignalR đẩy lại cả danh sách, chỉ những thẻ có
    dữ liệu THỰC SỰ đổi mới vẽ lại, các thẻ còn lại giữ nguyên -> đỡ tốn render khi sảnh chờ đông ca. *@
+@* data-appointment-id + data-draggable: dragDropEngine.js (02a) bắt kéo qua event delegation.
+   touch-action:none: chặn Safari iPad tự cuộn/zoom khi rê ngón — chỗ dễ vỡ nhất trên iPad. *@
 <button type="button"
         @onclick="() => OnSelected.InvokeAsync(Item)"
+        data-appointment-id="@Item.AppointmentId"
+        data-draggable
+        style="touch-action:none"
         class="w-full rounded-[4px] border border-[#E4DDD0] bg-[#F3EFE6] px-2.5 py-2 text-left
                transition-all duration-200 hover:-translate-y-[0.5px] hover:border-[#C97A63]
                focus:outline-none focus:ring-2 focus:ring-[#C97A63] @SchedulerVisuals.StatusDim(Item.Status)">

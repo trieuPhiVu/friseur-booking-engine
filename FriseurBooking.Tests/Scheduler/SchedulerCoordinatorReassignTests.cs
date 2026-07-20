@@ -1,0 +1,381 @@
+using FluentAssertions;
+using FriseurBooking.Application.Interfaces;
+using FriseurBooking.Domain.Entities.DTOs;
+using FriseurBooking.Domain.Errors;
+using FriseurBooking.Domain.Results;
+using FriseurBooking.LandingPage.Components.Scheduler;
+using FriseurBooking.LandingPage.Hubs;
+using FriseurBooking.LandingPage.States;
+using Microsoft.AspNetCore.SignalR;
+using Moq;
+
+namespace FriseurBooking.Tests.Scheduler;
+
+/// <summary>
+/// Test tầng Coordinator của kéo-thả (Ticket 02d):
+///  • OPTIMISTIC: vá lạc quan tức thì, snap-back khi server từ chối, broadcast SignalR khi OK.
+///  • SMART BALANCED MAGNET SNAP: hút-về-giờ-gốc cho ca Sảnh chờ, tắt-magnet khi ô gốc bận,
+///    ca đã-có-thợ luôn theo ngón tay. Kiểm cả preview (OnPreviewMoved) lẫn nơi thả (OnDrop) khớp nhau.
+/// </summary>
+public class SchedulerCoordinatorReassignTests
+{
+    private static readonly TimeZoneInfo Berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
+    private static readonly DateOnly TestDate = new(2026, 7, 20);   // tháng 7 = CEST (UTC+2)
+    private static readonly Guid HoaId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+
+    private readonly SchedulerState _state = new();
+    private readonly Mock<IAppointmentService> _apptServiceMock = new();
+    private readonly Mock<IStaffService> _staffServiceMock = new();
+    private readonly Mock<IDateTimeProvider> _dateTimeMock = new();
+    private readonly Mock<IClientProxy> _clientProxyMock = new();
+    private readonly Mock<IHubContext<SchedulerHub>> _hubContextMock = new();
+    private readonly SchedulerCoordinator _sut;
+
+    private readonly Guid _apptId = Guid.NewGuid();
+
+    public SchedulerCoordinatorReassignTests()
+    {
+        _dateTimeMock.Setup(x => x.BerlinTimeZone).Returns(Berlin);
+        // 08:00 = trước giờ mở cửa -> cutoff âm -> rule "quá khứ" không chặn oan các test preview.
+        _dateTimeMock.Setup(x => x.GetBerlinNow()).Returns(TestDate.ToDateTime(new TimeOnly(8, 0)));
+
+        var clientsMock = new Mock<IHubClients>();
+        clientsMock.Setup(c => c.All).Returns(_clientProxyMock.Object);
+        _hubContextMock.Setup(h => h.Clients).Returns(clientsMock.Object);
+
+        _state.SelectedDate = TestDate;
+        _state.AllStaff = new List<StaffDto>
+        {
+            new() { Id = HoaId, Name = "Hoa", Title = "Stylistin" },
+        };
+
+        _sut = new SchedulerCoordinator(
+            _state,
+            _apptServiceMock.Object,
+            _staffServiceMock.Object,
+            _hubContextMock.Object,
+            _dateTimeMock.Object);
+    }
+
+    // ---------- Helpers ----------
+
+    private static DateTimeOffset At(int hour, int minute)
+    {
+        var wall = TestDate.ToDateTime(new TimeOnly(hour, minute));
+        return new DateTimeOffset(wall, Berlin.GetUtcOffset(wall));
+    }
+
+    // Ca 30' đơn pha ở mốc (hour:minute); staffId = Empty -> Sảnh chờ, ngược lại đã có thợ.
+    private AppointmentTimelineDto Appt(Guid id, Guid staffId, int hour, int minute, int durationMin = 30)
+    {
+        var start = At(hour, minute);
+        var end = start.AddMinutes(durationMin);
+        return new AppointmentTimelineDto
+        {
+            AppointmentId = id,
+            StaffId = staffId,
+            StaffName = staffId == SchedulerState.WartelisteStaffId ? "—" : "Hoa",
+            StaffTitle = staffId == SchedulerState.WartelisteStaffId ? "Warteliste" : "Stylistin",
+            StartTime = start,
+            ServiceEnd = end,
+            WaitingEnd = end,
+            EndTime = end,
+            Status = "Confirmed",
+        };
+    }
+
+    // Ca 3-pha đầy đủ + cờ lane (cắt/hóa chất) — để test cap toàn tiệm mirror BookingEngine.
+    private AppointmentTimelineDto ApptFull(Guid id, Guid staffId, int hour, int minute,
+        int serviceMin, int waitingMin, int stylingMin,
+        bool isChemical = false, bool isCutting = false, int maxParallel = 0, string status = "Confirmed")
+    {
+        var start = At(hour, minute);
+        var svcEnd = start.AddMinutes(serviceMin);
+        var waitEnd = svcEnd.AddMinutes(waitingMin);
+        var end = waitEnd.AddMinutes(stylingMin);
+        return new AppointmentTimelineDto
+        {
+            AppointmentId = id,
+            StaffId = staffId,
+            StaffName = staffId == SchedulerState.WartelisteStaffId ? "—" : "Hoa",
+            StaffTitle = staffId == SchedulerState.WartelisteStaffId ? "Warteliste" : "Stylistin",
+            StartTime = start,
+            ServiceEnd = svcEnd,
+            WaitingEnd = waitEnd,
+            EndTime = end,
+            Status = status,
+            IsChemical = isChemical,
+            IsCutting = isCutting,
+            MaxParallelSlots = maxParallel,
+        };
+    }
+
+    private void Seed(params AppointmentTimelineDto[] items) => _state.Appointments = items.ToList();
+
+    private void SetupServiceSuccess() => _apptServiceMock
+        .Setup(s => s.ReassignAndRescheduleAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+        .ReturnsAsync(Result.Success());
+
+    private void VerifyNoBackendCall() => _apptServiceMock.Verify(s => s.ReassignAndRescheduleAsync(
+        It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
+
+    // ==========================================================
+    // OPTIMISTIC UI (ReassignAsync)
+    // ==========================================================
+
+    [Fact]
+    public async Task ReassignAsync_Success_VaLacQuanVaBroadcast()
+    {
+        Seed(Appt(_apptId, SchedulerState.WartelisteStaffId, 9, 0));   // Sảnh chờ 09:00
+        SetupServiceSuccess();
+
+        await _sut.ReassignAsync(_apptId, HoaId, At(10, 0));
+
+        var updated = _state.Appointments.Single();
+        updated.StaffId.Should().Be(HoaId);
+        updated.StaffName.Should().Be("Hoa");          // đổi nhãn thợ từ danh bạ
+        updated.StartTime.Should().Be(At(10, 0));      // tịnh tiến +1h
+        updated.EndTime.Should().Be(At(10, 30));       // giữ nguyên duration 30'
+        _state.ErrorMessage.Should().BeNull();
+
+        _clientProxyMock.Verify(p => p.SendCoreAsync(
+                SchedulerHub.AppointmentsChanged,
+                It.Is<object[]>(a => (string)a[0] == "2026-07-20"),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task ReassignAsync_ServerTuChoi_SnapBackVaKhongBroadcast()
+    {
+        Seed(Appt(_apptId, SchedulerState.WartelisteStaffId, 9, 0));
+        _apptServiceMock
+            .Setup(s => s.ReassignAndRescheduleAsync(_apptId, HoaId, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure(AppointmentErrors.TimeSlotOccupied));
+
+        var original = _state.Appointments;
+
+        await _sut.ReassignAsync(_apptId, HoaId, At(10, 0));
+
+        var reverted = _state.Appointments.Single();
+        reverted.StaffId.Should().Be(SchedulerState.WartelisteStaffId);   // khối về đúng Sảnh chờ
+        reverted.StartTime.Should().Be(At(9, 0));                         // và giờ cũ
+        _state.Appointments.Should().BeSameAs(original);                  // khôi phục đúng tham chiếu ảnh chụp
+        _state.ErrorMessage.Should().Be(AppointmentErrors.TimeSlotOccupied.Description);
+
+        _clientProxyMock.Verify(p => p.SendCoreAsync(
+            It.IsAny<string>(), It.IsAny<object[]>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ReassignAsync_CaKhongTonTai_KhongGoiBackend()
+    {
+        Seed(Appt(_apptId, SchedulerState.WartelisteStaffId, 9, 0));
+
+        await _sut.ReassignAsync(Guid.NewGuid(), HoaId, At(10, 0));   // id lạ
+
+        VerifyNoBackendCall();
+    }
+
+    // ==========================================================
+    // TRUST BOUNDARY của OnDrop
+    // ==========================================================
+
+    [Fact]
+    public async Task OnDrop_ChiSoCotNgoaiMien_KhongGoiBackend()
+    {
+        Seed(Appt(_apptId, SchedulerState.WartelisteStaffId, 9, 0));
+        _sut.OnDragStart(_apptId);
+
+        await _sut.OnDrop(_apptId, staffIndex: 5, block: 2);   // chỉ có 1 cột
+
+        VerifyNoBackendCall();
+    }
+
+    [Fact]
+    public async Task OnDrop_BlockNgoaiGioMoCua_KhongGoiBackend()
+    {
+        Seed(Appt(_apptId, SchedulerState.WartelisteStaffId, 9, 0));
+        _sut.OnDragStart(_apptId);
+
+        await _sut.OnDrop(_apptId, staffIndex: 0, block: 20);   // 19:00 = đóng cửa, không phải start-block
+
+        VerifyNoBackendCall();
+    }
+
+    // ==========================================================
+    // SMART BALANCED MAGNET SNAP — preview (OnPreviewMoved)
+    // ==========================================================
+
+    [Fact]
+    public void MagnetSnap_SanhCho_KeoXa_VanHutVeGioGoc()
+    {
+        // Thẻ Sảnh chờ đặt 10:00; kéo tới tận block 8 (13:00). Vì thẻ đến từ danh sách (Y vô nghĩa),
+        // magnet KHÔNG dùng bán kính -> VẪN hút về 10:00 (gán thợ, giữ đúng giờ khách đã cam kết).
+        Seed(Appt(_apptId, SchedulerState.WartelisteStaffId, 10, 0));
+        _sut.OnDragStart(_apptId);
+
+        _sut.OnPreviewMoved(staffIndex: 0, block: 8);
+
+        _state.DragPreview.Should().NotBeNull();
+        _state.DragPreview!.StaffId.Should().Be(HoaId);
+        _state.DragPreview.StartTime.Should().Be(At(10, 0));   // nam châm kéo về giờ gốc dù kéo xa
+        _state.DragPreview.IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public void MagnetSnap_SanhCho_OGocBan_NhaTheoNgonTay()
+    {
+        // Cột Hoa đã có ca chiếm đúng 10:00–10:30 -> ô giờ gốc BẬN -> nhả theo ngón tay.
+        var blocker = Appt(Guid.NewGuid(), HoaId, 10, 0);
+        Seed(Appt(_apptId, SchedulerState.WartelisteStaffId, 10, 0), blocker);
+        _sut.OnDragStart(_apptId);
+
+        _sut.OnPreviewMoved(staffIndex: 0, block: 3);   // ngón tay 10:30
+
+        _state.DragPreview!.StartTime.Should().Be(At(10, 30));   // KHÔNG hút về 10:00 (gốc bận)
+        _state.DragPreview.IsValid.Should().BeTrue();            // 10:30 trống
+    }
+
+    [Fact]
+    public void MagnetSnap_SanhCho_OGocVuongCap_NhaTheoNgonTay()
+    {
+        // Ca Sảnh chờ CẮT đặt gốc 11:00, nhưng lane cắt tại 11:00 đã bận (ca cắt khác toàn tiệm)
+        // -> ô gốc vướng cap -> KHÔNG hút, nhả theo ngón tay để lễ tân xếp sang giờ khác.
+        var dragged = ApptFull(_apptId, SchedulerState.WartelisteStaffId, 11, 0, 30, 0, 0, isCutting: true);
+        var otherCut = ApptFull(Guid.NewGuid(), SchedulerState.WartelisteStaffId, 11, 0, 30, 0, 0, isCutting: true);
+        Seed(dragged, otherCut);
+        _sut.OnDragStart(_apptId);
+
+        _sut.OnPreviewMoved(staffIndex: 0, block: 6);   // ngón tay 12:00
+
+        _state.DragPreview!.StartTime.Should().Be(At(12, 0));   // KHÔNG hút về 11:00 (gốc vướng cap cắt)
+        _state.DragPreview.IsValid.Should().BeTrue();           // 12:00 lane cắt trống
+    }
+
+    [Fact]
+    public void MagnetSnap_CaDaCoTho_LuonTheoNgonTay()
+    {
+        // Ca đã có thợ Hoa lúc 10:00 -> kéo = Reschedule chủ đích, KHÔNG hút dù trong ±1 block.
+        Seed(Appt(_apptId, HoaId, 10, 0));
+        _sut.OnDragStart(_apptId);
+
+        _sut.OnPreviewMoved(staffIndex: 0, block: 3);   // 10:30, sát gốc
+
+        _state.DragPreview!.StartTime.Should().Be(At(10, 30));   // theo ngón tay, không về 10:00
+        _state.DragPreview.IsValid.Should().BeTrue();            // loại chính nó -> không tự-va-chạm
+    }
+
+    // ==========================================================
+    // MAGNET SNAP — nơi THẢ khớp preview (OnDrop dùng chung ResolveEffectiveBlock)
+    // ==========================================================
+
+    [Fact]
+    public async Task OnDrop_SanhCho_OGocTrong_GhiTheoGioGoc()
+    {
+        Seed(Appt(_apptId, SchedulerState.WartelisteStaffId, 10, 0));   // gốc 10:00
+        SetupServiceSuccess();
+        _sut.OnDragStart(_apptId);
+
+        // Thả ở block 8 (13:00) xa gốc, ô gốc trống -> VẪN ghi theo GIỜ GỐC 10:00 (gán thợ, giữ giờ).
+        await _sut.OnDrop(_apptId, staffIndex: 0, block: 8);
+
+        _apptServiceMock.Verify(s => s.ReassignAndRescheduleAsync(
+            _apptId, HoaId, At(10, 0), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task OnDrop_CaDaCoTho_GhiTheoNgonTay()
+    {
+        Seed(Appt(_apptId, HoaId, 10, 0));
+        SetupServiceSuccess();
+        _sut.OnDragStart(_apptId);
+
+        await _sut.OnDrop(_apptId, staffIndex: 0, block: 3);   // 10:30
+
+        _apptServiceMock.Verify(s => s.ReassignAndRescheduleAsync(
+            _apptId, HoaId, At(10, 30), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    // ==========================================================
+    // CAP TOÀN TIỆM — preview đồng bộ Server (mirror LUẬT 4/5/6 BookingEngine).
+    // Ca kéo dùng thợ THẬT (HoaId) -> magnet TẮT, effectiveBlock = block ngón tay -> tách bạch phép thử cap.
+    // Ca chặn để ở Sảnh chờ -> verify B: tải Warteliste VẪN được đếm vào pool.
+    // ==========================================================
+
+    [Fact]
+    public void Cap_LaneCat_DaCoCaCatKhac_VienDo()
+    {
+        // Ca kéo = CẮT (đã có thợ Hoa); đã có 1 ca cắt khác ở 11:00 tại Sảnh chờ (verify đếm cả Warteliste).
+        var dragged = ApptFull(_apptId, HoaId, 9, 0, 30, 0, 0, isCutting: true);
+        var otherCut = ApptFull(Guid.NewGuid(), SchedulerState.WartelisteStaffId, 11, 0, 30, 0, 0, isCutting: true);
+        Seed(dragged, otherCut);
+        _sut.OnDragStart(_apptId);
+
+        _sut.OnPreviewMoved(staffIndex: 0, block: 4);   // 11:00, cột Hoa trống nhưng lane cắt toàn tiệm full=1
+
+        _state.DragPreview!.StartTime.Should().Be(At(11, 0));
+        _state.DragPreview.IsValid.Should().BeFalse();   // đỏ dù cột trống -> khớp server reject
+    }
+
+    [Fact]
+    public void Cap_LaneCat_KhongCaCatKhac_VienXanh()
+    {
+        // Đối chứng: ca cạnh 11:00 KHÔNG phải cắt -> lane cắt trống -> hợp lệ.
+        var dragged = ApptFull(_apptId, HoaId, 9, 0, 30, 0, 0, isCutting: true);
+        var other = ApptFull(Guid.NewGuid(), SchedulerState.WartelisteStaffId, 11, 0, 30, 0, 0, isChemical: true, maxParallel: 2);
+        Seed(dragged, other);
+        _sut.OnDragStart(_apptId);
+
+        _sut.OnPreviewMoved(staffIndex: 0, block: 4);
+
+        _state.DragPreview!.IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Cap_LaneHoaChat_DatTranSongSong_VienDo()
+    {
+        // Ca kéo = HÓA CHẤT cap song song 2; đã có 2 ca hóa chất ở 11:00 -> chạm trần.
+        var dragged = ApptFull(_apptId, HoaId, 9, 0, 30, 0, 0, isChemical: true, maxParallel: 2);
+        var chem1 = ApptFull(Guid.NewGuid(), SchedulerState.WartelisteStaffId, 11, 0, 30, 0, 0, isChemical: true, maxParallel: 2);
+        var chem2 = ApptFull(Guid.NewGuid(), SchedulerState.WartelisteStaffId, 11, 0, 30, 0, 0, isChemical: true, maxParallel: 2);
+        Seed(dragged, chem1, chem2);
+        _sut.OnDragStart(_apptId);
+
+        _sut.OnPreviewMoved(staffIndex: 0, block: 4);
+
+        _state.DragPreview!.IsValid.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Cap_PoolTho_PhaSayDayNguoi_VienDo()
+    {
+        // Ca kéo có pha sấy: service 30' + waiting 30' + styling 30' -> đặt block 4 (11:00) thì pha sấy rơi block 6 (12:00).
+        var dragged = ApptFull(_apptId, HoaId, 9, 0, 30, 30, 30);
+        // 3 ca (Sảnh chờ) chiếm trọn pool 3 thợ tại 12:00 (block 6) — không nằm cột Hoa nên không va chạm cột.
+        var b1 = ApptFull(Guid.NewGuid(), SchedulerState.WartelisteStaffId, 12, 0, 30, 0, 0);
+        var b2 = ApptFull(Guid.NewGuid(), SchedulerState.WartelisteStaffId, 12, 0, 30, 0, 0);
+        var b3 = ApptFull(Guid.NewGuid(), SchedulerState.WartelisteStaffId, 12, 0, 30, 0, 0);
+        Seed(dragged, b1, b2, b3);
+        _sut.OnDragStart(_apptId);
+
+        _sut.OnPreviewMoved(staffIndex: 0, block: 4);   // pha sấy đụng pool đầy tại block 6
+
+        _state.DragPreview!.IsValid.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task OnDrop_ViPhamCapToanTiem_ClientChanTha_KhongGhi()
+    {
+        var dragged = ApptFull(_apptId, HoaId, 9, 0, 30, 0, 0, isCutting: true);
+        var otherCut = ApptFull(Guid.NewGuid(), SchedulerState.WartelisteStaffId, 11, 0, 30, 0, 0, isCutting: true);
+        Seed(dragged, otherCut);
+        var before = _state.Appointments;
+        _sut.OnDragStart(_apptId);
+
+        await _sut.OnDrop(_apptId, staffIndex: 0, block: 4);   // ô đỏ (lane cắt full)
+
+        VerifyNoBackendCall();                               // client tự chặn -> không round-trip
+        _state.Appointments.Should().BeSameAs(before);       // không optimistic move, khối đứng yên
+    }
+}

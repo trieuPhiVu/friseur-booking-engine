@@ -1,4 +1,6 @@
+using FriseurBooking.Domain.Contexts;
 using FriseurBooking.Domain.Entities.DTOs;
+using FriseurBooking.Domain.Services;
 using FriseurBooking.LandingPage.Components.Scheduler;
 
 namespace FriseurBooking.LandingPage.States;
@@ -58,8 +60,68 @@ public class SchedulerState
             .ToList();
 
     // ==========================================================
+    // BÓNG MA KÉO-THẢ (Ticket 02b) — TÁCH HẲN khỏi Appointments (chân lý DB).
+    // Kéo bao nhiêu cũng KHÔNG chạm ca thật; thả xong mới gọi 02c ghi DB.
+    // ==========================================================
+
+    /// <summary>Ghost đang kéo (null = không kéo). Chỉ lưới đọc để vẽ viền xanh/đỏ preview.</summary>
+    public AppointmentPreview? DragPreview { get; private set; }
+
+    /// <summary>
+    /// Cập nhật ghost. Dedup bằng value-equality của record: vị trí y hệt lần trước -> bỏ qua,
+    /// KHÔNG NotifyStateChanged -> lưới không nháy (guard #2, sau khi JS đã chặn ở tầng ô).
+    /// </summary>
+    public void SetPreview(AppointmentPreview? preview)
+    {
+        if (DragPreview == preview) return;   // == trên record = so sánh giá trị
+        DragPreview = preview;
+        NotifyStateChanged();
+    }
+
+    public void ClearPreview() => SetPreview(null);
+
+    // ==========================================================
+    // TẢI TOÀN TIỆM (Ticket 02d) — dựng client-side để preview ĐỒNG BỘ 100% chân lý Server Engine.
+    // ==========================================================
+
+    /// <summary>
+    /// Dựng 3 bản đồ tải toàn tiệm (StaffTimeLine/ChemicalTimeLine/CuttingTimeLine) từ ca IN-MEMORY,
+    /// TÁI DÙNG chính <see cref="BookingEngine.BuildTimelines"/> của Domain -> phép chia block/pha KHỚP TUYỆT ĐỐI
+    /// với validate ở <c>AppointmentService.ReassignAndRescheduleAsync</c>, không vẽ lại công thức dễ lệch.
+    ///
+    /// MIRROR SERVER: chỉ đếm ca <c>Confirmed</c> (giống <c>WHERE status='Confirmed'</c>) và LOẠI chính ca đang
+    /// kéo (giống <c>excludeAppointmentId</c>). Ca Sảnh chờ (StaffId Empty) VẪN được đếm — đúng chủ trương
+    /// "booking chưa gán thợ vẫn giữ chỗ pool chống overbook".
+    /// </summary>
+    public TimeLinesCtx BuildSalonLoad(Guid excludeAppointmentId)
+    {
+        var existing = Appointments
+            .Where(a => a.AppointmentId != excludeAppointmentId && a.Status == "Confirmed")
+            .Select(a => new AppointmentTimeData(
+                a.StartTime.DateTime, a.ServiceEnd.DateTime, a.WaitingEnd.DateTime, a.EndTime.DateTime,
+                a.IsChemical, a.IsCutting))
+            .ToList();
+
+        var (staff, chemical, cutting) = BookingEngine.BuildTimelines(existing);
+        return new TimeLinesCtx(staff, chemical, cutting);
+    }
+
+    // ==========================================================
     // CƠ CHẾ ĐỒNG BỘ GIAO DIỆN
     // ==========================================================
     public event Action? OnStateChanged;
     public void NotifyStateChanged() => OnStateChanged?.Invoke();
+}
+
+/// <summary>
+/// Bóng ma khi kéo (Ticket 02b): trạng thái TẠM của lưới khi lễ tân đang rê thẻ, chưa thả.
+/// record -> value-equality dùng dedup chặn re-render thừa (xem SchedulerState.SetPreview).
+/// </summary>
+public sealed record AppointmentPreview(
+    Guid StaffId,
+    DateTimeOffset StartTime,
+    TimeSpan Duration,
+    bool IsValid)
+{
+    public DateTimeOffset EndTime => StartTime + Duration;
 }

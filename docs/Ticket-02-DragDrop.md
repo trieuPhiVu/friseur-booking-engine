@@ -33,9 +33,9 @@ Tiền đề gốc "tự động chuyển trạng thái thành `Confirmed`" là 
 | Sub-ticket | Trạng thái |
 |---|---|
 | **02c** Backend Reassign & Reschedule Core | ✅ **XONG** — Domain + Repo + Service + 14 test (tổng 87 xanh, build 0 lỗi) |
-| **02b** Client-side Snap & Validation Preview | ⬜ Chưa làm |
-| **02a** Pointer Events JS Engine | ⬜ Chưa làm |
-| **02d** Optimistic UI & Realtime SignalR | ⬜ Chưa làm |
+| **02b** Client-side Snap & Validation Preview | ✅ **XONG** — TimelineLayout nghịch đảo + SchedulerState ghost + Coordinator validate + Grid overlay + dragDropEngine.js; 23 test mới (tổng 110 xanh, build 0 lỗi) |
+| **02a** Pointer Events JS Engine | ✅ **XONG** — dragDropEngine.js đầy đủ (event delegation, ghost, threshold chống nhầm tap, pointercancel cleanup, suppress click); Coordinator `OnDragStart`/`OnDrop`; InboxCard `data-appointment-id`+`touch-action:none`; Page import module + DotNetObjectReference + dispose. Build 0 lỗi. |
+| **02d** Optimistic UI & Realtime SignalR | ✅ **XONG** — `ReassignAsync` (optimistic + snap-back + broadcast) gắn vào `OnDrop`; **Smart Balanced Magnet Snap** dùng chung `OnPreviewMoved`/`OnDrop`; 11 test mới (tổng 121 xanh, build 0 lỗi) |
 
 ---
 
@@ -164,10 +164,17 @@ Tiền đề gốc "tự động chuyển trạng thái thành `Confirmed`" là 
 - ✏️ `Components/Pages/SchedulerPage.razor` — hiển thị toast/error khi có `ErrorMessage`.
 
 ### Acceptance Criteria
-- [ ] Thả hợp lệ → khối xuất hiện **tức thì** (trước round-trip); server OK → giữ nguyên.
-- [ ] Server reject → khối **snap-back** về Sảnh chờ + toast nêu lý do.
-- [ ] Máy B thấy ca di chuyển trong ~1s không cần F5 (reload khi `changedDate == SelectedDate`).
-- [ ] Self-echo SignalR không gây nháy/double khối trên máy vừa thao tác (bỏ qua echo hoặc reload idempotent).
+- [x] Thả hợp lệ → khối xuất hiện **tức thì** (trước round-trip); server OK → giữ nguyên.
+- [x] Server reject → khối **snap-back** về Sảnh chờ + toast nêu lý do (banner `ErrorMessage`).
+- [x] Máy B thấy ca di chuyển trong ~1s không cần F5 (reload khi `changedDate == SelectedDate`).
+- [x] Self-echo SignalR không gây nháy/double khối trên máy vừa thao tác (reload idempotent).
+
+### ✅ Đã triển khai thực tế (điểm khác plan gốc)
+
+- **Chữ ký:** `ReassignAsync(Guid appointmentId, Guid staffId, DateTimeOffset newStartTime, CancellationToken)` — dùng `DateTimeOffset` (mirror service), TỰ tra `current` + staff-name từ `state` nên không cần truyền DTO/tên thợ.
+- **Optimistic patch:** `current with { StaffId, StaffName/Title (từ AllStaff), StartTime/ServiceEnd/WaitingEnd/EndTime += delta }` — tịnh tiến NGUYÊN KHỐI 3 pha (mirror `Appointment.Reschedule(newStart)`). Snapshot = tham chiếu list cũ (list bất biến) → revert chỉ gán lại.
+- **➕ Smart Balanced Magnet Snap (ngoài plan):** `ResolveEffectiveBlock(dragged, col, fingerBlock, duration)` dùng CHUNG cho `OnPreviewMoved` + `OnDrop` → nơi thả KHỚP y hệt ghost preview. Ca Sảnh chờ → **LUÔN hút về giờ gốc** nếu ô gốc hợp lệ (KHÔNG dùng bán kính ±1 — thẻ Sảnh chờ ở sidebar list nên Y ngón tay vô nghĩa về thời gian; bán kính khiến magnet gần như không kích hoạt); ô gốc vướng (bận/quá cap) → nhả theo ngón tay; ca đã-có-thợ → luôn theo ngón tay (Reschedule). Thêm `TimelineLayout.BlockOf`, tách `IsSlotFree` dùng chung.
+- **Test:** `FriseurBooking.Tests/Scheduler/SchedulerCoordinatorReassignTests.cs` (11 test): optimistic OK/reject/no-op + trust-boundary OnDrop + 4 nhánh magnet (preview) + 2 magnet (drop khớp preview). Mock `IHubContext` qua `Clients.All → IClientProxy.SendCoreAsync`.
 
 ### Rủi ro
 - Optimistic update + broadcast của chính mình → nếu máy A nhận lại broadcast của mình sẽ nháy. Cân nhắc gắn `connectionId` để bỏ echo, hoặc đảm bảo reload idempotent.

@@ -22,9 +22,15 @@
         <Using Include="Xunit"/>
     </ItemGroup>
 
+    <!-- TimelineLayout (toán snap 02b) nằm trong project Web SDK -> cần shared framework ASP.NET để ref -->
+    <ItemGroup>
+      <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    </ItemGroup>
+
     <ItemGroup>
       <ProjectReference Include="..\FriseurBooking.Application\FriseurBooking.Application.csproj" />
       <ProjectReference Include="..\FriseurBooking.Domain\FriseurBooking.Domain.csproj" />
+      <ProjectReference Include="..\FriseurBooking.LandingPage\FriseurBooking.LandingPage\FriseurBooking.LandingPage.csproj" />
     </ItemGroup>
 
 </Project>
