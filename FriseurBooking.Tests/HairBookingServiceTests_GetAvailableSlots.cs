@@ -424,4 +424,50 @@ public class HairBookingServiceTests_GetAvailableSlots
         result.Value.AvailableSlots.Should().Contain("17:30");
         result.Value.AvailableSlots.Should().NotContain("18:00");
     }
+
+    // ==========================================
+    // 🐛 REGRESSION: cutoff KHÔNG được wrap qua nửa đêm
+    // TimeOnly.AddMinutes(45) từng làm 23:30 -> 00:15 -> block ÂM -> nhả nhầm toàn bộ slot đã qua.
+    // ==========================================
+    [Fact]
+    public async Task GetAvailableSlots_KhiSat23h_KhongNhaSlotDaQua()
+    {
+        // Giờ Đức 23:30 hôm nay, khách đặt CHO CHÍNH hôm nay -> lead 45p đẩy sang 00:15 ngày mai -> hết slot.
+        var berlinNow = new DateTime(2026, 7, 20, 23, 30, 0, DateTimeKind.Unspecified);
+        var date = DateOnly.FromDateTime(berlinNow);
+        var request = new GetAvailableSlotsRequest { ServiceId = Guid.NewGuid(), Date = date };
+
+        _hairServiceRepoMock.Setup(r => r.GetServiceTimeConfigAsync(request.ServiceId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<ServiceTimeConfig>.Success(new ServiceTimeConfig(15, 0, 15, 0, 2, false, true, "20")));
+        _appointmentRepoMock.Setup(r => r.GetExistingAppointmentsAsync(date, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(new List<AppointmentTimeData>()));
+        _dateTimeMock.Setup(dt => dt.GetBerlinNow()).Returns(berlinNow);
+
+        var result = await _hairBookingService.GetAvailableSlotsAsync(request);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.AvailableSlots.Should().BeEmpty();   // 23:30 -> cả ngày đã qua -> KHÔNG slot nào
+    }
+
+    [Fact]
+    public async Task GetAvailableSlots_DatSangSomChoHomNay_ChanBlockDaQuaVaMoBlockConLai()
+    {
+        // Đối chứng: 09:00 hôm nay + lead 45p = 09:45 (CÙNG ngày) -> chỉ chặn 09:00/09:30, mở từ 10:00.
+        var berlinNow = new DateTime(2026, 7, 20, 9, 0, 0, DateTimeKind.Unspecified);
+        var date = DateOnly.FromDateTime(berlinNow);
+        var request = new GetAvailableSlotsRequest { ServiceId = Guid.NewGuid(), Date = date };
+
+        _hairServiceRepoMock.Setup(r => r.GetServiceTimeConfigAsync(request.ServiceId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<ServiceTimeConfig>.Success(new ServiceTimeConfig(15, 0, 15, 0, 2, false, true, "20")));
+        _appointmentRepoMock.Setup(r => r.GetExistingAppointmentsAsync(date, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(new List<AppointmentTimeData>()));
+        _dateTimeMock.Setup(dt => dt.GetBerlinNow()).Returns(berlinNow);
+
+        var result = await _hairBookingService.GetAvailableSlotsAsync(request);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.AvailableSlots.Should().NotContain("09:00");
+        result.Value.AvailableSlots.Should().NotContain("09:30");
+        result.Value.AvailableSlots.Should().Contain("10:00");
+    }
 }

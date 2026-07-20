@@ -93,9 +93,13 @@ public class BookingService(
         // Kiểm tra nếu khách đặt lịch cho chính ngày hôm nay
         if (request.Date == berlinToday)
         {
-            var timeNow = TimeOnly.FromDateTime(berlinNow);
-            var earliestAllowableTime = timeNow.AddMinutes(45); // 45p Lead Time
-            cutoffBlockIdx = AppointmentTimeSegment.ConvertTimeToBlockIndex(earliestAllowableTime);
+            // DÙNG DateTime (KHÔNG TimeOnly): TimeOnly.AddMinutes WRAP qua nửa đêm -> 23:30+45' = 00:15
+            // -> block ÂM -> cutoff hỏng -> nhả nhầm toàn bộ slot đã qua. Nếu lead time đẩy sang ngày mai
+            // thì hôm nay chặn sạch (cutoff = TotalBlocksInDay -> mọi block i <= nó đều bị loại).
+            var earliestAllowableTime = berlinNow.AddMinutes(45); // 45p Lead Time
+            cutoffBlockIdx = DateOnly.FromDateTime(earliestAllowableTime) > request.Date
+                ? TotalBlocksInDay
+                : AppointmentTimeSegment.ConvertTimeToBlockIndex(earliestAllowableTime);
         }
 
         // Tính toán khoảng cách ngày nhằm phục vụ quy tắc giữ chỗ phòng thủ cho các ca lớn từ xa
@@ -213,8 +217,11 @@ public class BookingService(
         int cutoffBlockIdx = -1;
         if (targetDate == berlinToday)
         {
-            var earliestTime = TimeOnly.FromDateTime(berlinNow).AddMinutes(45); // 45p Lead Time 
-            cutoffBlockIdx = AppointmentTimeSegment.ConvertTimeToBlockIndex(earliestTime);
+            // DateTime (KHÔNG TimeOnly): tránh wrap nửa đêm làm block âm -> cho đặt nhầm vào giờ đã qua.
+            var earliestTime = berlinNow.AddMinutes(45); // 45p Lead Time
+            cutoffBlockIdx = DateOnly.FromDateTime(earliestTime) > targetDate
+                ? TotalBlocksInDay
+                : AppointmentTimeSegment.ConvertTimeToBlockIndex(earliestTime);
         }
 
         int daysUntilBooking = targetDate.DayNumber - berlinToday.DayNumber;
