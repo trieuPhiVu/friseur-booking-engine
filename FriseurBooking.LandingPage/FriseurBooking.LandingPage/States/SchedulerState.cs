@@ -1,5 +1,6 @@
 using FriseurBooking.Domain.Contexts;
 using FriseurBooking.Domain.Entities.DTOs;
+using FriseurBooking.Domain.Enums;
 using FriseurBooking.Domain.Services;
 using FriseurBooking.LandingPage.Components.Scheduler;
 
@@ -116,12 +117,17 @@ public class SchedulerState
 /// <summary>
 /// Bóng ma khi kéo (Ticket 02b): trạng thái TẠM của lưới khi lễ tân đang rê thẻ, chưa thả.
 /// record -> value-equality dùng dedup chặn re-render thừa (xem SchedulerState.SetPreview).
+/// (Ticket 03C) Mang <see cref="ValidationReason"/> thay cho bool trần -> lưới biết ĐÚNG lý do
+/// đỏ để bơm tooltip; <see cref="IsValid"/> vẫn giữ cho các call-site chỉ cần Đúng/Sai.
 /// </summary>
 public sealed record AppointmentPreview(
     Guid StaffId,
     DateTimeOffset StartTime,
     TimeSpan Duration,
-    bool IsValid)
+    ValidationReason Reason)
 {
     public DateTimeOffset EndTime => StartTime + Duration;
+
+    /// <summary>Xanh (được thả) chỉ khi không vướng luật nào.</summary>
+    public bool IsValid => Reason == ValidationReason.Valid;
 }

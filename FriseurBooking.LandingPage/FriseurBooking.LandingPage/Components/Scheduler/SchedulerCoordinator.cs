@@ -2,6 +2,7 @@ using FriseurBooking.Application.Interfaces;
 using FriseurBooking.Domain.Constants;
 using FriseurBooking.Domain.Contexts;
 using FriseurBooking.Domain.Entities.DTOs;
+using FriseurBooking.Domain.Enums;
 using FriseurBooking.Domain.Results;
 using FriseurBooking.Domain.ValueObjects;
 using FriseurBooking.LandingPage.Hubs;
@@ -180,7 +181,7 @@ public class SchedulerCoordinator(
         // nên phải làm TRƯỚC EndDrag. Ô đỏ -> CHẶN THẢ tại client, khỏi tốn round-trip + tránh nháy snap-back.
         var effectiveBlock = ResolveEffectiveBlock(dragged, col, block, duration);
         var newStart = TimelineLayout.StartOfBlock(state.SelectedDate, effectiveBlock, dateTimeProvider.BerlinTimeZone);
-        var valid = IsPreviewValid(dragged, col, effectiveBlock, newStart, duration);
+        var valid = EvaluatePreview(dragged, col, effectiveBlock, newStart, duration) == ValidationReason.Valid;
 
         EndDrag();   // dọn ghost/preview + nhả cache; Appointments do ReassignAsync cập nhật lạc quan.
 
@@ -297,7 +298,7 @@ public class SchedulerCoordinator(
         var start = TimelineLayout.StartOfBlock(state.SelectedDate, effectiveBlock, dateTimeProvider.BerlinTimeZone);
 
         state.SetPreview(new AppointmentPreview(
-            col.StaffId, start, duration, IsPreviewValid(_dragged, col, effectiveBlock, start, duration)));
+            col.StaffId, start, duration, EvaluatePreview(_dragged, col, effectiveBlock, start, duration)));
     }
 
     [JSInvokable]
@@ -325,37 +326,45 @@ public class SchedulerCoordinator(
         // HÚT về giờ gốc CHỈ KHI ô đó HỢP LỆ HOÀN TOÀN (va chạm cột + cap toàn tiệm);
         // vướng bất kỳ luật nào -> nhả theo ngón tay để lễ tân rảnh tay né sang ô xanh khác.
         var originalStart = TimelineLayout.StartOfBlock(state.SelectedDate, originalBlock, dateTimeProvider.BerlinTimeZone);
-        return IsPreviewValid(dragged, col, originalBlock, originalStart, duration) ? originalBlock : fingerBlock;
+        return EvaluatePreview(dragged, col, originalBlock, originalStart, duration) == ValidationReason.Valid
+            ? originalBlock : fingerBlock;
     }
 
     /// <summary>
-    /// Preview validity — ĐỒNG BỘ 100% chân lý Server (mirror chế độ AdminOverride của BookingEngine + 03B):
-    /// đủ giờ đóng cửa + không quá khứ + không va chạm cột đích + không trùng lịch cùng khách + KHÔNG vượt cap TOÀN TIỆM.
+    /// Preview validity — trả về <see cref="ValidationReason"/> ĐỒNG BỘ 100% chân lý Server
+    /// (mirror chế độ AdminOverride của BookingEngine + 03B). THỨ TỰ CHECK khớp chuẩn Server
+    /// <c>BookingEngine.ValidateSlot</c>: PastCutoff (L1) → AfterClosingTime (L2) → Cap toàn tiệm
+    /// (L4/5/6) → CustomerDoubleBooked (03B) → StaffColumnBusy (client-only, xét CUỐI).
     /// (Golden-hour ca ≥3.5h & chống phân mảnh L7/L8 đã được thả lỏng cho Admin -> không soi ở đây.)
+    /// Ưu tiên đúng thứ tự -> khi ô vướng NHIỀU luật, lý do trả về khớp đúng lý do Server sẽ reject.
     /// </summary>
-    private bool IsPreviewValid(AppointmentTimelineDto dragged, StaffColumn col, int block, DateTimeOffset start, TimeSpan duration)
+    private ValidationReason EvaluatePreview(AppointmentTimelineDto dragged, StaffColumn col, int block, DateTimeOffset start, TimeSpan duration)
     {
-        // (1) Đủ chỗ trước giờ đóng cửa (đo phút thực, ca 45' không bị chặn oan)
-        if (!TimelineLayout.FitsBeforeClose(block, duration)) return false;
-
-        // (2) Chặn kéo về quá khứ khi đang xem hôm nay (cutoff = block hiện tại, KHÔNG 45p lead time)
+        // (1) LUẬT 1 — quá khứ: chặn kéo về block đã trôi qua khi đang xem hôm nay
+        //     (cutoff = block hiện tại, KHÔNG 45p lead time -> lễ tân được xếp sát block hiện tại).
         var now = dateTimeProvider.GetBerlinNow();
         if (state.SelectedDate == DateOnly.FromDateTime(now))
         {
             var nowOffset = new DateTimeOffset(now, dateTimeProvider.BerlinTimeZone.GetUtcOffset(now));
-            if (block < TimelineLayout.CutoffBlock(nowOffset)) return false;
+            if (block < TimelineLayout.CutoffBlock(nowOffset)) return ValidationReason.PastCutoff;
         }
 
-        // (3) Không va chạm ca khác cùng CỘT đích — LOẠI CHÍNH NÓ (mirror excludeAppointmentId).
-        //     (Rule UX riêng của client: không cho chồng khối trên 1 thợ; server chỉ đếm pool toàn tiệm.)
-        if (!IsSlotFree(dragged, col, start, duration)) return false;
+        // (2) LUẬT 2 — đủ chỗ trước giờ đóng cửa (đo phút thực, ca 45' không bị chặn oan)
+        if (!TimelineLayout.FitsBeforeClose(block, duration)) return ValidationReason.AfterClosingTime;
+
+        // (3) LUẬT 4/5/6 — cap TOÀN TIỆM: lane cắt (1) + lane hóa chất (MaxParallelSlots) + pool sấy (3).
+        var capacity = SalonCapacityAllows(dragged, block);
+        if (capacity != ValidationReason.Valid) return capacity;
 
         // (4) HARD CONSTRAINT (Ticket 03B): 1 khách không được có 2 ca chồng giờ dù ở CỘT THỢ KHÁC —
         //     mirror AppointmentService.HasCustomerOverlapAsync (chân lý server) để preview khớp API.
-        if (HasCustomerOverlap(dragged, start, duration)) return false;
+        if (HasCustomerOverlap(dragged, start, duration)) return ValidationReason.CustomerDoubleBooked;
 
-        // (5) Không vượt CAP TOÀN TIỆM: lane cắt (1) + lane hóa chất (MaxParallelSlots) + pool sấy (3).
-        return SalonCapacityAllows(dragged, block);
+        // (5) CLIENT-ONLY — không va chạm ca khác cùng CỘT đích (LOẠI CHÍNH NÓ, mirror excludeAppointmentId).
+        //     Server chỉ đếm pool toàn tiệm nên không có luật này -> xét CUỐI cùng.
+        if (!IsSlotFree(dragged, col, start, duration)) return ValidationReason.StaffColumnBusy;
+
+        return ValidationReason.Valid;
     }
 
     /// <summary>
@@ -386,14 +395,16 @@ public class SchedulerCoordinator(
 
     /// <summary>
     /// Cap TOÀN TIỆM cho ca đặt tại <paramref name="startBlock"/> — COPY nguyên LUẬT 4/5/6 của
-    /// <c>BookingEngine.IsSlotValid</c> lên tải in-memory (<see cref="_salonLoad"/> dựng ở BeginDrag):
-    ///  • Pha Service: lane hóa chất &lt; MaxParallelSlots; lane cắt &lt; 1 (chỉ Anh Chủ).
-    ///  • Pha Styling: pool thợ &lt; TotalStaffOnShift (3).
-    /// Thiếu cache (không ở phiên kéo) -> coi như không chặn (để rule khác quyết).
+    /// <c>BookingEngine.ValidateSlot</c> lên tải in-memory (<see cref="_salonLoad"/> dựng ở BeginDrag),
+    /// trả về ĐÚNG <see cref="ValidationReason"/> mà Server sẽ trả:
+    ///  • Pha Service: lane hóa chất &lt; MaxParallelSlots (ChemicalLaneFull); lane cắt &lt; 1 (CuttingLaneFull, chỉ Anh Chủ).
+    ///  • Pha Styling: pool thợ &lt; TotalStaffOnShift (3) (StaffPoolFull).
+    ///  • Pha tràn qua giờ đóng cửa -> AfterClosingTime (mirror nẹp khiên đoản mạch của ValidateSlot).
+    /// Thiếu cache (không ở phiên kéo) -> Valid (để rule khác quyết).
     /// </summary>
-    private bool SalonCapacityAllows(AppointmentTimelineDto dragged, int startBlock)
+    private ValidationReason SalonCapacityAllows(AppointmentTimelineDto dragged, int startBlock)
     {
-        if (_salonLoad is null || _draggedSegment is null) return true;
+        if (_salonLoad is null || _draggedSegment is null) return ValidationReason.Valid;
 
         var seg = _draggedSegment;
 
@@ -401,9 +412,11 @@ public class SchedulerCoordinator(
         for (var s = 0; s < seg.ServiceBlocks; s++)
         {
             var idx = startBlock + s;
-            if (idx < 0 || idx >= TimelineLayout.TotalBlocks) return false;
-            if (dragged.IsChemical && _salonLoad.ChemicalTimeLine[idx] >= dragged.MaxParallelSlots) return false;
-            if (dragged.IsCutting && _salonLoad.CuttingTimeLine[idx] >= 1) return false;
+            if (idx < 0 || idx >= TimelineLayout.TotalBlocks) return ValidationReason.AfterClosingTime;
+            if (dragged.IsChemical && _salonLoad.ChemicalTimeLine[idx] >= dragged.MaxParallelSlots)
+                return ValidationReason.ChemicalLaneFull;
+            if (dragged.IsCutting && _salonLoad.CuttingTimeLine[idx] >= 1)
+                return ValidationReason.CuttingLaneFull;
         }
 
         // LUẬT 6 — pha Styling (sấy/hoàn thiện) tiêu tốn 1 đầu người trong pool 3 thợ
@@ -411,11 +424,12 @@ public class SchedulerCoordinator(
         for (var st = 0; st < seg.StylingBlocks; st++)
         {
             var idx = stylingStart + st;
-            if (idx < 0 || idx >= TimelineLayout.TotalBlocks) return false;
-            if (_salonLoad.StaffTimeLine[idx] >= SalonConfigConstants.TotalStaffOnShift) return false;
+            if (idx < 0 || idx >= TimelineLayout.TotalBlocks) return ValidationReason.AfterClosingTime;
+            if (_salonLoad.StaffTimeLine[idx] >= SalonConfigConstants.TotalStaffOnShift)
+                return ValidationReason.StaffPoolFull;
         }
 
-        return true;
+        return ValidationReason.Valid;
     }
 
     // ==========================================================

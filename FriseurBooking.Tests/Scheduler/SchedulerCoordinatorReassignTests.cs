@@ -1,6 +1,7 @@
 using FluentAssertions;
 using FriseurBooking.Application.Interfaces;
 using FriseurBooking.Domain.Entities.DTOs;
+using FriseurBooking.Domain.Enums;
 using FriseurBooking.Domain.Errors;
 using FriseurBooking.Domain.Results;
 using FriseurBooking.LandingPage.Components.Scheduler;
@@ -426,5 +427,172 @@ public class SchedulerCoordinatorReassignTests
 
         VerifyNoBackendCall();                               // client tự chặn -> không round-trip
         _state.Appointments.Should().BeSameAs(before);       // không optimistic move, khối đứng yên
+    }
+
+    // ==========================================================
+    // VALIDATION REASON (Ticket 03C) — preview mang ĐÚNG lý do reject (không còn bool trần).
+    // Mỗi luật -> đúng một ValidationReason khớp chân lý Server (BookingEngine.ValidateSlot + 03B),
+    // riêng StaffColumnBusy là client-only (Server chỉ đếm pool toàn tiệm).
+    // ==========================================================
+
+    [Fact]
+    public void Reason_OTrong_TraVeValid()
+    {
+        Seed(Appt(_apptId, HoaId, 10, 0));
+        _sut.OnDragStart(_apptId);
+
+        _sut.OnPreviewMoved(staffIndex: 0, block: 3);   // 10:30 trống hoàn toàn
+
+        _state.DragPreview!.Reason.Should().Be(ValidationReason.Valid);
+        _state.DragPreview.IsValid.Should().BeTrue();   // computed bool vẫn đồng bộ
+    }
+
+    [Fact]
+    public void Reason_OGocBanCungCot_StaffColumnBusy()
+    {
+        // Ca đã có thợ Hoa; ô 10:30 trên CHÍNH cột Hoa đã có ca khách KHÁC -> lý do client-only StaffColumnBusy.
+        var blocker = Appt(Guid.NewGuid(), HoaId, 10, 30) with { CustomerId = Guid.NewGuid() };
+        var dragged = Appt(_apptId, HoaId, 9, 0) with { CustomerId = Guid.NewGuid() };
+        Seed(dragged, blocker);
+        _sut.OnDragStart(_apptId);
+
+        _sut.OnPreviewMoved(staffIndex: 0, block: 3);   // 10:30 = ô blocker
+
+        _state.DragPreview!.Reason.Should().Be(ValidationReason.StaffColumnBusy);
+        _state.DragPreview.IsValid.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Reason_LaneCatFull_CuttingLaneFull()
+    {
+        var dragged = ApptFull(_apptId, HoaId, 9, 0, 30, 0, 0, isCutting: true);
+        var otherCut = ApptFull(Guid.NewGuid(), SchedulerState.WartelisteStaffId, 11, 0, 30, 0, 0, isCutting: true);
+        Seed(dragged, otherCut);
+        _sut.OnDragStart(_apptId);
+
+        _sut.OnPreviewMoved(staffIndex: 0, block: 4);   // 11:00 -> lane cắt toàn tiệm đã full=1
+
+        _state.DragPreview!.Reason.Should().Be(ValidationReason.CuttingLaneFull);
+    }
+
+    [Fact]
+    public void Reason_LaneHoaChatFull_ChemicalLaneFull()
+    {
+        var dragged = ApptFull(_apptId, HoaId, 9, 0, 30, 0, 0, isChemical: true, maxParallel: 2);
+        var chem1 = ApptFull(Guid.NewGuid(), SchedulerState.WartelisteStaffId, 11, 0, 30, 0, 0, isChemical: true, maxParallel: 2);
+        var chem2 = ApptFull(Guid.NewGuid(), SchedulerState.WartelisteStaffId, 11, 0, 30, 0, 0, isChemical: true, maxParallel: 2);
+        Seed(dragged, chem1, chem2);
+        _sut.OnDragStart(_apptId);
+
+        _sut.OnPreviewMoved(staffIndex: 0, block: 4);   // 11:00 -> 2 ca hóa chất đã chạm trần song song
+
+        _state.DragPreview!.Reason.Should().Be(ValidationReason.ChemicalLaneFull);
+    }
+
+    [Fact]
+    public void Reason_PoolSayFull_StaffPoolFull()
+    {
+        // Ca 3 pha (service 30' + waiting 30' + styling 30') đặt block 4 (11:00) -> pha sấy rơi block 6 (12:00).
+        var dragged = ApptFull(_apptId, HoaId, 9, 0, 30, 30, 30);
+        var b1 = ApptFull(Guid.NewGuid(), SchedulerState.WartelisteStaffId, 12, 0, 30, 0, 0);
+        var b2 = ApptFull(Guid.NewGuid(), SchedulerState.WartelisteStaffId, 12, 0, 30, 0, 0);
+        var b3 = ApptFull(Guid.NewGuid(), SchedulerState.WartelisteStaffId, 12, 0, 30, 0, 0);
+        Seed(dragged, b1, b2, b3);
+        _sut.OnDragStart(_apptId);
+
+        _sut.OnPreviewMoved(staffIndex: 0, block: 4);   // pha sấy đụng pool 3 thợ đầy tại block 6
+
+        _state.DragPreview!.Reason.Should().Be(ValidationReason.StaffPoolFull);
+    }
+
+    [Fact]
+    public void Reason_TrungKhachKhacCot_CustomerDoubleBooked()
+    {
+        SeedTwoStaff();
+        var customerX = Guid.NewGuid();
+        var dragged = Appt(_apptId, AnnaId, 9, 0) with { CustomerId = customerX };
+        var otherOfSameCustomer = Appt(Guid.NewGuid(), AnnaId, 10, 0) with { CustomerId = customerX };
+        Seed(dragged, otherOfSameCustomer);
+        _sut.OnDragStart(_apptId);
+
+        _sut.OnPreviewMoved(staffIndex: 1, block: 2);   // kéo sang Hoa @10:00 -> trùng lịch chính khách X
+
+        _state.DragPreview!.Reason.Should().Be(ValidationReason.CustomerDoubleBooked);
+    }
+
+    [Fact]
+    public void Reason_KeoVeQuaKhu_PastCutoff()
+    {
+        // now = 14:00 -> cutoff block = BlockOf(14:00) = (14-9)*2 = 10. Kéo về block 2 (10:00) = đã trôi qua.
+        _dateTimeMock.Setup(x => x.GetBerlinNow()).Returns(TestDate.ToDateTime(new TimeOnly(14, 0)));
+        Seed(Appt(_apptId, HoaId, 15, 0));   // ca đã có thợ -> magnet tắt, theo ngón tay
+        _sut.OnDragStart(_apptId);
+
+        _sut.OnPreviewMoved(staffIndex: 0, block: 2);   // 10:00 < cutoff 10
+
+        _state.DragPreview!.Reason.Should().Be(ValidationReason.PastCutoff);
+    }
+
+    [Fact]
+    public void Reason_TranGioDongCua_AfterClosingTime()
+    {
+        // Ca 60' kéo tới block 19 (18:30) -> kết thúc 19:30 > 19:00 đóng cửa.
+        var dragged = ApptFull(_apptId, HoaId, 9, 0, 60, 0, 0);
+        Seed(dragged);
+        _sut.OnDragStart(_apptId);
+
+        _sut.OnPreviewMoved(staffIndex: 0, block: 19);
+
+        _state.DragPreview!.Reason.Should().Be(ValidationReason.AfterClosingTime);
+    }
+
+    // ==========================================================
+    // THỨ TỰ ƯU TIÊN (Ticket 03C) — khi ô vướng NHIỀU luật, Reason phải khớp luật Server xét TRƯỚC:
+    // PastCutoff → AfterClosingTime → Cap(L4/5/6) → CustomerDoubleBooked → StaffColumnBusy.
+    // ==========================================================
+
+    [Fact]
+    public void Priority_TrungKhach_TrumStaffColumnBusy()
+    {
+        // Ô đích trên cột Hoa VỪA bận (ca khác cùng cột) VỪA trùng khách -> Customer xét TRƯỚC StaffColumnBusy.
+        var customerX = Guid.NewGuid();
+        var dragged = Appt(_apptId, HoaId, 9, 0) with { CustomerId = customerX };
+        var sameCustomerSameCol = Appt(Guid.NewGuid(), HoaId, 10, 0) with { CustomerId = customerX };
+        Seed(dragged, sameCustomerSameCol);
+        _sut.OnDragStart(_apptId);
+
+        _sut.OnPreviewMoved(staffIndex: 0, block: 2);   // Hoa @10:00 = đúng ô của sameCustomerSameCol
+
+        _state.DragPreview!.Reason.Should().Be(ValidationReason.CustomerDoubleBooked);
+    }
+
+    [Fact]
+    public void Priority_Cap_TrumTrungKhach()
+    {
+        // Ô đích VỪA đầy lane cắt VỪA trùng khách -> Cap (L4/5/6) xét TRƯỚC CustomerDoubleBooked.
+        var customerX = Guid.NewGuid();
+        var dragged = ApptFull(_apptId, HoaId, 9, 0, 30, 0, 0, isCutting: true) with { CustomerId = customerX };
+        var otherCutSameCustomer = ApptFull(Guid.NewGuid(), SchedulerState.WartelisteStaffId, 11, 0, 30, 0, 0, isCutting: true) with { CustomerId = customerX };
+        Seed(dragged, otherCutSameCustomer);
+        _sut.OnDragStart(_apptId);
+
+        _sut.OnPreviewMoved(staffIndex: 0, block: 4);   // 11:00 -> lane cắt full + trùng khách X
+
+        _state.DragPreview!.Reason.Should().Be(ValidationReason.CuttingLaneFull);
+    }
+
+    [Fact]
+    public void Priority_PastCutoff_TrumMoiLuat()
+    {
+        // now = 14:00; ô 10:00 (quá khứ) đồng thời có ca khác cùng cột -> vẫn phải là PastCutoff (xét đầu tiên).
+        _dateTimeMock.Setup(x => x.GetBerlinNow()).Returns(TestDate.ToDateTime(new TimeOnly(14, 0)));
+        var blocker = Appt(Guid.NewGuid(), HoaId, 10, 0) with { CustomerId = Guid.NewGuid() };
+        var dragged = Appt(_apptId, HoaId, 15, 0) with { CustomerId = Guid.NewGuid() };
+        Seed(dragged, blocker);
+        _sut.OnDragStart(_apptId);
+
+        _sut.OnPreviewMoved(staffIndex: 0, block: 2);   // 10:00 < cutoff 10 & ô bận
+
+        _state.DragPreview!.Reason.Should().Be(ValidationReason.PastCutoff);
     }
 }

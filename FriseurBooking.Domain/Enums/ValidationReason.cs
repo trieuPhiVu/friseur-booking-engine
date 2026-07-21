@@ -29,6 +29,15 @@ public enum ValidationReason
     /// <summary>Hard Constraint (Application/Client, 03B): 1 khách có 2 ca chồng giờ trong salon.</summary>
     CustomerDoubleBooked,
 
+    // --- CLIENT-ONLY (chỉ tồn tại ở preview kéo-thả, Server KHÔNG bao giờ trả) ---
+
+    /// <summary>
+    /// CLIENT-ONLY (Ticket 03C): ô đích đã có ca khác trên CÙNG 1 cột thợ (không cho chồng khối
+    /// trên một thợ — rule UX riêng của lưới kéo-thả). Server chỉ đếm pool toàn tiệm nên KHÔNG có
+    /// khái niệm này; đây là lý do cuối cùng, xét sau mọi Hard Constraint đồng bộ với Server.
+    /// </summary>
+    StaffColumnBusy,
+
     // --- SOFT/PLACEMENT RULES (CHỈ áp cho SelfBooking) ---
 
     /// <summary>L3: ca ≥3.5h phải đặt đầu ca sáng/chiều/sát giờ đóng.</summary>
