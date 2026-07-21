@@ -1,0 +1,128 @@
+# Ticket 06 — Refactor UI Bảng lịch sang "Jira Workstation + Slack Channel" (Color Restraint System)
+
+> **Mục tiêu:** Thay bảng màu salon ấm (kem/rêu/đất-nung, hex tự chế rải khắp nơi) bằng **Bộ Quy Chuẩn Thiết Kế tiết chế** (slate/white + accent border theo loại dịch vụ). Chuẩn hoá typography, touch-target iPad và thang z-index TRƯỚC khi làm Ticket 05 (Status Lifecycle) — để 05 chỉ việc gắn hành vi lên nền UI đã sạch.
+>
+> **Spec nguồn (đã chốt):** [`.claude/DesignSystemSpec.md`](../.claude/DesignSystemSpec.md). Tài liệu này là bản dịch spec → hiện trạng code → sub-tasks.
+
+---
+
+## 1. Rà soát hiện trạng (findings)
+
+Các file UI liên quan và vướng mắc phát hiện được:
+
+| File | Vai trò | Vướng gì hiện tại |
+|------|---------|-------------------|
+| `wwwroot/css/app.tailwind.css` | Nguồn Tailwind v4 (CSS-first) | Chỉ khai `--font-title`/`--font-sans` (Satoshi/Clash). **Chưa có token màu hệ thống, chưa có `--font-mono`.** Modal/reconnect hardcode màu kem `#FDFBF7`, rêu `#2D362E`. |
+| `Components/Scheduler/SchedulerGrid.razor` | Lưới Đề-các (trục Y giờ, trục X thợ) | Nền + viền hardcode `#FDFBF7`/`#E4DDD0`. Header cột thợ chỉ có tên+chức danh — **thiếu avatar / dot online / capacity bar (Slack style)**. Vạch "now" màu đất-nung `#C97A63` (spec: rose-500). Ghost preview dùng emerald/red (spec: teal/rose). |
+| `Components/Scheduler/SchedulerBlock.razor` | Khối 1 ca trên lưới | ⚠️ **Điểm nóng nhất.** Màu thẻ do `GetLiveStatusClass()` quyết theo *thời gian*: đang trong giờ → **cả thẻ đen rêu** `#2D362E`, ngoài giờ → beige `#F3EFE6`. **Không có accent-border theo loại dịch vụ. Không phản ánh Status** (Done/NoShow/Cancelled trông y hệt Confirmed). Pha Warten dùng `bg-white/10` (chỉ đọc được vì nền thẻ đang tối — sẽ mù khi đổi sang nền trắng). Sàn chiều cao 22px < **44px touch-target iPad**. Mốc giờ `text-[10px] tabular-nums` chưa `font-mono`. |
+| `Components/Scheduler/AppointmentDetailPopup.razor` | Popup chi tiết read-only | Toàn bộ nền/viền hardcode kem-rêu-đất-nung. Badge status/source lấy từ `SchedulerVisuals` (emerald/stone/red — lệch palette slate mới). z-50 (đúng). |
+| `Components/Scheduler/SchedulerVisuals.cs` | Gom màu/nhãn tập trung | `BlockAccent()` (màu theo loại dịch vụ) **là code chết — `SchedulerBlock` KHÔNG gọi**. `StatusDim()` cũng chưa dùng. Badge palette cũ. Đây là chỗ nên trở thành **single source of truth** cho token màu mới. |
+| `Components/Scheduler/TimelineLayout.cs` | Toán toạ độ (pure) | Không màu — giữ nguyên. `BlockHeightPx=64`, sàn 22px trong `SchedulerGrid.BlockPositionStyle` cần nâng ⟶ `min-h-[44px]`. |
+
+### Vấn đề gốc (root causes)
+1. **Màu rải rác dạng hex tự chế (`bg-[#...]`)** trong 4 file → không có nguồn chân lý, đổi theme phải sửa nhiều nơi, dễ lệch.
+2. **Ngữ nghĩa thẻ đang "1 chiều" theo thời gian** (live/overdue), trong khi spec mới tách **2 trục độc lập**: (a) *loại dịch vụ* = accent-border trái, (b) *trạng thái* = nền chìm + chip. Đây là thay đổi mô hình, không chỉ đổi màu.
+3. **Status chưa được thể hiện trên lưới** — đây vừa là gap UI vừa là tiền đề bắt buộc cho Ticket 05.
+4. **Touch-target & z-index chưa chuẩn hoá** cho iPad công cộng.
+
+---
+
+## 2. Bộ Quy Chuẩn chốt (tóm tắt để tra nhanh)
+
+### 🎨 Màu
+| Vùng | Class |
+|------|-------|
+| Canvas chính | `bg-slate-100` |
+| Nền cột thợ | `bg-slate-50/70` · viền `border-slate-200/80` |
+| Thẻ ca (chưa xong) | `bg-white` · `border-slate-200` · `shadow-sm hover:shadow-md` |
+| Accent trái 4px — Cắt/Tạo kiểu | `border-l-4 border-l-blue-600` |
+| Accent trái 4px — Hoá chất | `border-l-4 border-l-purple-600` |
+| Accent trái 4px — Dưỡng/Gội/Sấy | `border-l-4 border-l-teal-500` |
+| Active Phase | `bg-purple-50/60 text-purple-950 font-medium` |
+| Waiting Phase (Ủ) | `bg-slate-100/90 text-slate-600 border border-dashed border-slate-300` + icon ⏳ |
+| Ca Lồng (IsNested) | `mx-1.5 bg-amber-50/90 border-2 border-dashed border-amber-400 text-amber-950 shadow-md` |
+| Done/Fertig | `bg-slate-50/80 opacity-60 border-slate-200` + chip `✓ Fertig` (`bg-slate-200 text-slate-700`) |
+| No-Show | `bg-rose-50/80 border-rose-300 opacity-70` + chip `🚫 No-Show` (`bg-rose-100 text-rose-800`) |
+| Conflict | `border-2 border-rose-500 bg-rose-50/40` |
+| **Live (đang diễn ra)** | `ring-2 ring-blue-500` (nhẹ, KHÔNG nhuộm nền — xem Quyết định Q3) |
+
+### 🔤 Typography & touch
+- Chữ: `font-sans` (**Satoshi** — giữ nguyên toàn app) · Mốc giờ: `font-mono font-medium text-[11px] text-slate-500`.
+- Tên khách: `font-bold text-slate-800 text-xs truncate` (iPad) → `sm:text-sm` (laptop).
+- Min-height thẻ: `min-h-[44px]`. Padding: `p-1.5` (tablet) → `sm:p-2.5` (laptop).
+- Micro-interaction: `active:scale-[0.98] transition-transform duration-75 cursor-pointer`.
+
+### 🏗️ Thang Z-Index (Elevation)
+`Grid z-0` → `Base card z-10` → `Nested card z-20` → `Now-indicator / Drag ghost z-30` → `Sticky header z-40` → `Modal z-50`.
+
+> ⚠️ Hiện `SchedulerGrid` để **sticky header `z-30`** và **now-line `z-10`** → phải bơm lại: header → `z-40`, now-line → `z-30`.
+
+---
+
+## 3. Chiến lược kiến trúc (cách làm cho đúng, không chỉ thay hex)
+
+**Nguyên tắc: tập trung token, mỏng hoá razor.** Biến `SchedulerVisuals.cs` thành nguồn chân lý duy nhất cho lớp màu, razor chỉ gọi hàm.
+
+1. **`SchedulerVisuals` = design tokens.** Viết lại/bổ sung các hàm thuần trả class Tailwind:
+   - `ServiceAccent(dto)` → `border-l-4 border-l-{blue-600|purple-600|teal-500}` theo `IsCutting`/`IsChemical`/else. (Thay `BlockAccent` cũ — xoá code chết.)
+   - `SurfaceClass(dto, currentTime)` → chọn nền theo **Status trước, thời gian sau**: NoShow (rose chìm), Done (slate chìm), Confirmed+overdue (conflict rose viền), Confirmed đang-diễn-ra (`bg-white ring-2 ring-blue-500`), Confirmed thường (`bg-white`). (Cancelled ẩn khỏi lưới — thuộc Ticket 05, ticket này để `bg-white` mặc định.)
+   - `StatusChip(status)` → `(icon+label, chipClass)` cho chip góc (`✓ Fertig`, `🚫 No-Show`).
+   - Cập nhật `StatusBadge`/`SourceBadge` sang palette slate/blue/purple/teal.
+   - Có thể tách hằng chuỗi class dùng lại (canvas/column/nowline...) để Grid gọi.
+2. **`app.tailwind.css`:** thêm `--font-mono` (stack mono hệ thống). Giữ `--font-sans` (Satoshi) làm chữ chính.
+3. **Tách 2 trục ngữ nghĩa trong `SchedulerBlock`:** left-accent (loại dịch vụ) độc lập với surface (trạng thái/thời gian). Bỏ mô hình "cả thẻ đen khi live".
+4. **Nền trắng → pha Warten phải đổi:** `bg-white/10` không còn đọc được ⟹ chuyển Waiting sang `bg-slate-100/90 border-dashed` + ⏳; Active sang `bg-purple-50/60`.
+5. **Giữ nguyên toàn bộ toán `TimelineLayout`** (toạ độ pure) — refactor này thuần trình bày, không đụng logic đặt lịch/lane. Chỉ nâng sàn chiều cao 22px → 44px.
+
+---
+
+## 4. Sub-tasks (scope chốt: **06A → 06F thuần-UI**; 06G tách ticket riêng)
+
+### 06A — Design tokens tập trung (`SchedulerVisuals` + `app.tailwind.css`)
+- Thêm `--font-mono`.
+- Viết `ServiceAccent`, `SurfaceClass`, `StatusChip`; cập nhật `StatusBadge`/`SourceBadge`; xoá `BlockAccent` chết.
+- **Test:** cập nhật/thêm unit test cho các hàm map (mirror `SchedulerVisualsReasonLabelTests`) — mỗi Status/loại DV → đúng class.
+
+### 06B — `SchedulerGrid` canvas + thang z-index + now-line
+- Canvas `bg-slate-100`; cột `bg-slate-50/70` + `border-slate-200/80`; đường kẻ block sang slate.
+- Sticky header `z-30 → z-40`; now-line `z-10 → z-30`, đổi màu `bg-rose-500`.
+- Ghost preview: valid → teal, invalid → `border-rose-500 bg-rose-50/40` (đồng bộ Conflict); nhãn lý do đỏ giữ.
+- Nâng sàn chiều cao khối `Math.Max(22,…)` → **44** trong `BlockPositionStyle` (đảm bảo `min-h-[44px]`).
+
+### 06C — `SchedulerBlock` surface + accent + phase (trái tim refactor)
+- Thẻ nền `bg-white` + `border-slate-200 shadow-sm hover:shadow-md`, **left-accent 4px** theo loại DV.
+- Active phase `bg-purple-50/60 text-purple-950`; Waiting `bg-slate-100/90 border-dashed border-slate-300` + ⏳; Styling label slate.
+- Tên khách `font-bold text-slate-800 text-xs sm:text-sm truncate`; giờ `font-mono text-[11px] text-slate-500`.
+- Padding `p-1.5 sm:p-2.5`; `active:scale-[0.98] transition-transform duration-75 cursor-pointer`; `min-h-[44px]`.
+- **Live:** ca đang trong khung giờ hiện tại → `ring-2 ring-blue-500` (bỏ hẳn nhuộm-đen cũ).
+
+### 06D — Trạng thái trên lưới: Conflict + Done + No-Show (bản UI, tiền đề Ticket 05)
+- Done: `bg-slate-50/80 opacity-60` + chip `✓ Fertig`. No-Show: `bg-rose-50/80 border-rose-300 opacity-70` + chip `🚫 No-Show`. Conflict: `border-2 border-rose-500 bg-rose-50/40` (thay `GetOverdueClass` đất-nung).
+- Dùng `StatusChip`/`SurfaceClass` từ 06A — giữ ranh giới với hành vi (đổi status) sẽ do Ticket 05 làm.
+
+### 06E — Ca Lồng (IsNested) tương phản trên nền Ủ xám
+- `mx-1.5 bg-amber-50/90 border-2 border-dashed border-amber-400 text-amber-950 shadow-md z-20`.
+- Nhãn góc "Eingeschoben" giữ, đổi từ đất-nung sang amber. Đồng bộ ghost lồng trong `SchedulerGrid`.
+
+### 06F — `AppointmentDetailPopup` sang palette slate
+- Overlay `bg-slate-900/40`; thẻ `bg-white border-slate-200`; header `bg-slate-50`; link SĐT `text-blue-600`; badge dùng token 06A. Giữ `z-50`, dvh, safe-area.
+
+### ~~06G — Header cột thợ kiểu Slack (avatar + dot + capacity bar)~~ → **TÁCH TICKET RIÊNG**
+- Cần dữ liệu mới (avatar URL, sức chứa) mà `StaffColumn` chưa có → đụng repo/DTO, ra ngoài phạm vi "thuần-UI" của Ticket 06. Ghi nhận làm sau.
+
+---
+
+## 5. Quyết định đã chốt (Decisions)
+- **Q1 — Font:** ✅ **Giữ Satoshi** làm `font-sans` chính toàn app. Chỉ **bổ sung stack `font-mono`** cho mốc thời gian.
+- **Q2 — Scope:** ✅ **Khoanh 06A → 06F thuần-UI** (không đụng repo/backend). **Tách 06G** (Slack header data) sang ticket riêng.
+- **Q3 — Live card:** ✅ **Bỏ hẳn** hiệu ứng nhuộm-đen cả thẻ. Ca đang diễn ra chỉ dùng **`ring-2 ring-blue-500`** nhẹ; nhận biết thời gian thực dựa vào **now-line**.
+
+## 6. Rủi ro & lưu ý kỹ thuật
+- **Tailwind purge:** class động sinh từ chuỗi C# phải là **literal đầy đủ** để `@source` quét được — không ghép `border-l-{x}` bằng nội suy runtime. Giữ chuỗi nguyên vẹn trong switch.
+- **Không đụng** `TimelineLayout`/`BookingEngine`/logic lane — chỉ trình bày.
+
+## 7. Kiểm thử & nghiệm thu
+- Unit test cho `SchedulerVisuals` (06A) xanh: mỗi loại DV → đúng accent; mỗi Status → đúng surface/chip.
+- Chạy `dotnet build` + `dotnet test FriseurBooking.sln` (mốc hiện tại ~200 test xanh, không được vỡ).
+- Kiểm mắt trên iPad landscape: touch-target ≥44px, không chói, phân tầng z đúng (nested nổi trên Ủ, header ghim khi cuộn, modal trên cùng).
+- So khớp với spec `.claude/DesignSystemSpec.md` từng dòng màu.

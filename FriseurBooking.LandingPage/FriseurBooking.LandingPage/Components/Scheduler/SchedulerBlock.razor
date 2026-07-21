@@ -6,14 +6,18 @@
 @* data-appointment-id + data-draggable (chỉ ca Confirmed) + touch-action:none: mở khoá kéo-thả
    Reschedule cho khối ĐÃ nằm trên lưới (mirror SchedulerInboxCard của Sảnh chờ). Ca Done/NoShow/Cancelled
    không gắn data-draggable -> chỉ click mở popup (backend cũng chặn đổi lịch ca không-Confirmed). *@
+@* (06C) Da thẻ tách 2 TRỤC ĐỘC LẬP: accent-border trái = loại dịch vụ (ServiceAccent),
+   nền/viền = trạng thái + trục thời gian (SurfaceClass: white mặc định, ring xanh khi đang diễn ra,
+   đỏ khi lố giờ, xám/hồng chìm khi Done/NoShow). Bỏ hẳn mô hình "nhuộm đen cả thẻ khi live" cũ. *@
 <button type="button"
         @onclick="OnClick"
         data-appointment-id="@Appt.AppointmentId"
         data-draggable="@DraggableAttr"
         style="@BlockStyle"
-        class="absolute rounded-[4px] border-[1px] overflow-hidden text-left transition-all duration-300
-               hover:z-20 hover:-translate-y-[0.5px] focus:outline-none focus:z-20 focus:ring-2 focus:ring-[#C97A63]
-               @GetLiveStatusClass() @GetOverdueClass() @GetNestedClass()">
+        class="absolute z-10 min-h-[44px] rounded-[4px] overflow-hidden text-left shadow-sm cursor-pointer
+               transition-all duration-75 active:scale-[0.98]
+               hover:z-20 hover:shadow-md focus:outline-none focus:z-20 focus:ring-2 focus:ring-blue-500
+               @SchedulerVisuals.ServiceAccent(Appt) @SchedulerVisuals.SurfaceClass(Appt, CurrentTime) @GetNestedClass()">
 
     @* (04A) Ca lồng vào pha Ủ của khách khác -> nhãn góc "Eingeschoben" (chèn vào) để lễ tân đọc ngay
        đây là ca MƯỢN giờ ngấm thuốc, phân biệt với split-đỏ trùng thợ. *@
@@ -31,22 +35,27 @@
         var stylingH = TimelineLayout.SpanPx(Appt.WaitingEnd, Appt.EndTime);
 
         <div class="flex h-full w-full flex-col">
-            <div class="px-1.5 pt-1 overflow-hidden" style="height:@(TimelineLayout.Px(serviceH))px">
+            @* Pha Service (bận tay): nền tím siêu nhạt = đang làm chủ động *@
+            <div class="overflow-hidden bg-purple-50/60 px-1.5 pt-1 font-medium text-purple-950 sm:px-2.5"
+                 style="height:@(TimelineLayout.Px(serviceH))px">
                 @Content()
             </div>
-            @* Pha Warten (ngấm thuốc): thợ rảnh tay, có thể gối đầu ca khác -> hạ đậm tối đa *@
-            <div class="flex items-center justify-center border-y border-white/10 bg-white/10"
+            @* Pha Warten (ngấm thuốc): thợ rảnh tay, có thể gối đầu ca khác -> nền xám dịu + nét đứt + ⏳ *@
+            <div class="flex items-center justify-center gap-1 border border-dashed border-slate-300 bg-slate-100/90 text-slate-600"
                  style="height:@(TimelineLayout.Px(waitingH))px">
-                <span class="text-[10px] italic tracking-wide opacity-60">Warten</span>
+                <span class="text-[11px] leading-none">⏳</span>
+                <span class="text-[10px] italic tracking-wide">Warten</span>
             </div>
-            <div class="px-1.5 pb-1 overflow-hidden" style="height:@(TimelineLayout.Px(stylingH))px">
-                <span class="text-[10px] uppercase tracking-[0.15em] opacity-60">Styling</span>
+            @* Pha Styling (bận tay trở lại): cùng nền tím active *@
+            <div class="overflow-hidden bg-purple-50/60 px-1.5 pb-1 text-purple-950 sm:px-2.5"
+                 style="height:@(TimelineLayout.Px(stylingH))px">
+                <span class="text-[10px] uppercase tracking-[0.15em]">Styling</span>
             </div>
         </div>
     }
     else
     {
-        <div class="h-full w-full px-1.5 py-1 overflow-hidden">
+        <div class="h-full w-full overflow-hidden p-1.5 sm:p-2.5">
             @Content()
         </div>
     }
@@ -76,26 +85,14 @@
     private string BlockStyle => IsDraggable ? PositionStyle + ";touch-action:none" : PositionStyle;
 
     // Tiêu đề khối (giờ + khách đã ẩn danh sẵn từ backend + dịch vụ) — cắt chữ nghiêm ngặt, không vỡ khung.
+    // (06C) Giờ dùng font-mono (số đều), tên khách đậm slate-800 to hơn ở laptop (sm:), phụ đề slate-500.
     private RenderFragment Content() =>@<text>
-        <div class="text-[10px] font-semibold leading-none tabular-nums truncate">
+        <div class="truncate font-mono text-[11px] leading-none text-slate-500">
             @Appt.StartTime.ToString("HH:mm")–@Appt.EndTime.ToString("HH:mm")
         </div>
-        <div class="mt-0.5 text-xs font-semibold leading-tight truncate">@Appt.MaskedCustomerName</div>
-        <div class="text-[10px] leading-tight truncate opacity-70">@Appt.ServiceName</div>
+        <div class="mt-0.5 truncate text-xs font-bold leading-tight text-slate-800 sm:text-sm">@Appt.MaskedCustomerName</div>
+        <div class="truncate text-[10px] leading-tight text-slate-500">@Appt.ServiceName</div>
     </text>;
-
-    // (2) Màu sống theo trục thời gian: CurrentTime trong khung [Start, End] -> bừng xanh rêu; ngoài giờ -> tĩnh mờ.
-    private string GetLiveStatusClass()
-        => CurrentTime >= Appt.StartTime && CurrentTime <= Appt.EndTime
-            ? "bg-[#2D362E] text-[#FDFBF7]"
-            : "bg-[#F3EFE6] text-[#2D362E]";
-
-    // (3) Cảnh báo câm khi lố giờ (suy ra từ trục thời gian, không cần status mới):
-    // ca đã xác nhận (Confirmed) mà đã quá EndTime -> viền terracotta + ring + chớp nhẹ.
-    private string GetOverdueClass()
-        => Appt.Status == "Confirmed" && CurrentTime > Appt.EndTime
-            ? "border-[#C97A63] ring-[1px] ring-[#C97A63] animate-pulse"
-            : "border-[#2D362E]/10";
 
     // (04A) Ca lồng: viền nét đứt đất-nung + bóng đổ -> tách bạch thị giác với khối thường,
     // báo hiệu "chèn vào pha Ủ". Ghi đè màu viền tĩnh của GetOverdueClass (đứng SAU trong chuỗi class).

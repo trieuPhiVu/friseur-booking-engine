@@ -4,27 +4,65 @@ using FriseurBooking.Domain.Enums;
 namespace FriseurBooking.LandingPage.Components.Scheduler;
 
 /// <summary>
-/// Gom quy tắc tô màu/nhãn của Timeline về một chỗ để razor gọn (bám bảng màu hệ thống:
-/// #2D362E xanh rêu, #C97A63 terracotta, #FDFBF7 kem).
+/// Gom quy tắc tô màu/nhãn của Timeline về MỘT chỗ (nguồn chân lý duy nhất) để razor gọn.
+/// (Ticket 06 — Color Restraint System) Bám Bộ Quy Chuẩn Thiết Kế slate/white:
+///  • Loại dịch vụ -> accent-border trái 4px (<see cref="ServiceAccent"/>): Cắt=blue, Hóa chất=purple, Dưỡng=teal.
+///  • Trạng thái + trục thời gian -> nền/viền thẻ (<see cref="SurfaceClass"/>): Done/NoShow chìm, live=ring xanh, lố giờ=đỏ.
+/// Mọi chuỗi Tailwind là LITERAL đầy đủ (không nội suy runtime) để @source purge quét được.
 /// </summary>
 public static class SchedulerVisuals
 {
-    /// <summary>Màu khối ca theo LANE-TYPE: cắt (Anh Chủ) xanh rêu, hóa chất terracotta, còn lại trung tính.</summary>
-    public static string BlockAccent(AppointmentTimelineDto a)
+    /// <summary>
+    /// (Ticket 06) Accent-border TRÁI 4px phân loại dịch vụ — độc lập với trạng thái thẻ:
+    /// Cắt/Tạo kiểu = blue-600, Hóa chất (nhuộm/tẩy) = purple-600, Dưỡng/Gội/Sấy = teal-500
+    /// (dùng teal tránh trùng emerald/Done).
+    /// </summary>
+    public static string ServiceAccent(AppointmentTimelineDto a)
     {
-        if (a.IsCutting) return "bg-[#2D362E] text-[#FDFBF7] border-[#232A24]";
-        if (a.IsChemical) return "bg-[#C97A63] text-[#FDFBF7] border-[#B4674F]";
-        return "bg-[#EFE9DE] text-[#2D362E] border-[#D8CFBE]";
+        if (a.IsCutting) return "border-l-4 border-l-blue-600";
+        if (a.IsChemical) return "border-l-4 border-l-purple-600";
+        return "border-l-4 border-l-teal-500";
     }
 
-    /// <summary>Trạng thái -> (nhãn tiếng Đức, class badge).</summary>
+    /// <summary>
+    /// (Ticket 06) Nền + viền thẻ ca theo TRẠNG THÁI trước, TRỤC THỜI GIAN sau. Thay hẳn mô hình cũ
+    /// "nhuộm đen cả thẻ khi live". Ưu tiên:
+    ///  1. NoShow  -> hồng chìm (đã bùng).
+    ///  2. Done    -> xám chìm (đã xong).
+    ///  3. Confirmed &amp; đã quá EndTime -> viền đỏ (lố giờ / cần chú ý).
+    ///  4. Confirmed &amp; đang trong khung giờ -> nền trắng + ring xanh nhẹ (đang diễn ra — nhận biết chính qua now-line).
+    ///  5. Còn lại (sắp tới / Cancelled v1) -> nền trắng mặc định.
+    /// </summary>
+    public static string SurfaceClass(AppointmentTimelineDto a, DateTimeOffset now) => a.Status switch
+    {
+        "NoShow" => "bg-rose-50/80 border border-rose-300 opacity-70",
+        "Done" => "bg-slate-50/80 border border-slate-200 opacity-60",
+        _ when now > a.EndTime && a.Status == "Confirmed"
+            => "bg-rose-50/40 border-2 border-rose-500",
+        _ when now >= a.StartTime && now <= a.EndTime && a.Status == "Confirmed"
+            => "bg-white border border-slate-200 ring-2 ring-blue-500",
+        _ => "bg-white border border-slate-200"
+    };
+
+    /// <summary>
+    /// (Ticket 06) Chip góc trạng thái trên khối lưới: chỉ hiện cho ca ĐÃ chốt số phận
+    /// (Done/NoShow). Confirmed/Cancelled trả null -> không vẽ chip. (icon+nhãn, class chip).
+    /// </summary>
+    public static (string Label, string Class)? StatusChip(string status) => status switch
+    {
+        "Done" => ("✓ Fertig", "bg-slate-200 text-slate-700"),
+        "NoShow" => ("🚫 No-Show", "bg-rose-100 text-rose-800"),
+        _ => null
+    };
+
+    /// <summary>Trạng thái -> (nhãn tiếng Đức, class badge) cho popup chi tiết (palette slate).</summary>
     public static (string Label, string Class) StatusBadge(string status) => status switch
     {
         "Confirmed" => ("Bestätigt", "bg-emerald-100 text-emerald-800"),
-        "Done" => ("Erledigt", "bg-stone-200 text-stone-600"),
-        "NoShow" => ("Nicht erschienen", "bg-red-100 text-red-700"),
-        "Cancelled" => ("Storniert", "bg-stone-200 text-stone-500 line-through"),
-        _ => (status, "bg-stone-100 text-stone-600")
+        "Done" => ("Erledigt", "bg-slate-200 text-slate-700"),
+        "NoShow" => ("Nicht erschienen", "bg-rose-100 text-rose-800"),
+        "Cancelled" => ("Storniert", "bg-slate-200 text-slate-500 line-through"),
+        _ => (status, "bg-slate-100 text-slate-600")
     };
 
     /// <summary>Nguồn đặt -> (nhãn, class badge màu) cho badge nhỏ trên khối.</summary>
@@ -33,11 +71,12 @@ public static class SchedulerVisuals
         "Online" => ("Online", "bg-sky-100 text-sky-700"),
         "Phone" => ("Telefon", "bg-violet-100 text-violet-700"),
         "WalkIn" => ("Walk-in", "bg-amber-100 text-amber-800"),
-        "Internal" => ("Intern", "bg-stone-200 text-stone-700"),
-        _ => (source, "bg-stone-100 text-stone-600")
+        "Internal" => ("Intern", "bg-slate-200 text-slate-700"),
+        _ => (source, "bg-slate-100 text-slate-600")
     };
 
-    /// <summary>Ca đã xong/bùng thì làm mờ bớt cho lễ tân dễ phân biệt với ca đang hoạt động.</summary>
+    /// <summary>Ca đã xong/bùng thì làm mờ bớt cho lễ tân dễ phân biệt với ca đang hoạt động.
+    /// (Dùng cho Sảnh chờ <c>SchedulerInboxCard</c>; trên lưới đã gộp vào <see cref="SurfaceClass"/>.)</summary>
     public static string StatusDim(string status) => status is "Done" or "NoShow" ? "opacity-60" : "";
 
     /// <summary>

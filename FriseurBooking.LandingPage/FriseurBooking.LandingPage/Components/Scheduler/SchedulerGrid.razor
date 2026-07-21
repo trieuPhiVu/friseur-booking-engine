@@ -8,17 +8,17 @@
 @* LƯỚI ĐỀ-CÁC (Flex-fill Adaptive): trục Y = thời gian (20 block/30'), trục X = cột thợ.
    Ít thợ -> cột tự giãn chia đều lấp đầy màn; đông thợ -> cột co về sàn 180px + cuộn ngang.
    Timer nội bộ đập mỗi 30s -> cập nhật CurrentTime -> khối lịch tự đổi màu live/nháy overdue. *@
-<div class="w-full overflow-x-auto rounded-[6px] border border-[#E4DDD0] bg-[#FDFBF7]">
+<div class="w-full overflow-x-auto rounded-[6px] border border-slate-200/80 bg-slate-100">
     <div class="min-w-full">
 
-        @* ---------- HÀNG TIÊU ĐỀ CỘT THỢ (sticky) ---------- *@
-        <div class="flex w-full sticky top-0 z-30 border-b border-[#E4DDD0] bg-[#FDFBF7]/95 backdrop-blur">
+        @* ---------- HÀNG TIÊU ĐỀ CỘT THỢ (sticky, z-40 = ghim trên mọi khối khi cuộn) ---------- *@
+        <div class="flex w-full sticky top-0 z-40 border-b border-slate-200/80 bg-slate-50/95 backdrop-blur">
             <div class="w-14 shrink-0"></div>
             @foreach (var col in StaffColumns)
             {
-                <div class="flex-1 min-w-[180px] border-l border-[#E4DDD0] px-2 py-2">
-                    <div class="truncate text-sm font-semibold text-[#2D362E]">@col.Name</div>
-                    <div class="truncate text-[10px] uppercase tracking-wider text-[#2D362E]/50">@col.Title</div>
+                <div class="flex-1 min-w-[180px] border-l border-slate-200/80 px-2 py-2">
+                    <div class="truncate text-sm font-semibold text-slate-800">@col.Name</div>
+                    <div class="truncate text-[10px] uppercase tracking-wider text-slate-500">@col.Title</div>
                 </div>
             }
         </div>
@@ -33,7 +33,7 @@
                 }
                 @foreach (var label in TimelineLayout.RowLabels())
                 {
-                    <div class="absolute right-1 text-[10px] tabular-nums text-[#2D362E]/40"
+                    <div class="absolute right-1 font-mono font-medium text-[11px] text-slate-500"
                          style="top:@(TimelineLayout.Px(rowIndex * TimelineLayout.BlockHeightPx))px">
                         @label
                     </div>
@@ -52,16 +52,17 @@
                 @* Đường kẻ ngang mỗi block *@
                 @for (var i = 0; i <= TimelineLayout.TotalBlocks; i++)
                 {
-                    <div class="absolute left-0 right-0 border-t border-[#2D362E]/[0.06]"
+                    <div class="absolute left-0 right-0 border-t border-slate-200/70"
                          style="top:@(TimelineLayout.Px(i * TimelineLayout.BlockHeightPx))px"></div>
                 }
 
-                @* Vạch "bây giờ" (đất nung) — chỉ khi đang xem hôm nay *@
+                @* Vạch "bây giờ" (rose-500) — chỉ khi đang xem hôm nay. z-30 = nổi trên mọi khối/ca lồng
+                   để lễ tân luôn thấy mốc thời gian thực; pointer-events-none để không chặn click khối. *@
                 @if (_nowLineTop is { } nowTop)
                 {
-                    <div class="absolute left-0 right-0 z-10 pointer-events-none" style="top:@(TimelineLayout.Px(nowTop))px">
-                        <div class="h-px bg-[#C97A63]"></div>
-                        <div class="absolute -left-1 -top-[3px] h-[7px] w-[7px] rounded-full bg-[#C97A63]"></div>
+                    <div class="absolute left-0 right-0 z-30 pointer-events-none" style="top:@(TimelineLayout.Px(nowTop))px">
+                        <div class="h-0.5 bg-rose-500"></div>
+                        <div class="absolute -left-1 -top-[3px] h-[7px] w-[7px] rounded-full bg-rose-500"></div>
                     </div>
                 }
 
@@ -70,7 +71,7 @@
                     @{ var staffIndex = 0; }
                     @foreach (var col in StaffColumns)
                     {
-                        <div class="relative flex-1 min-w-[180px] border-l border-[#E4DDD0]"
+                        <div class="relative flex-1 min-w-[180px] border-l border-slate-200/80 bg-slate-50/70"
                              data-staff-index="@staffIndex">
                             @foreach (var positioned in TimelineLayout.PackLanesWithPhases(col.Items))
                             {
@@ -86,16 +87,17 @@
                                VÌ SAO bị chặn tại chỗ, khớp nghĩa với toast snap-back nếu server cũng từ chối. *@
                             @if (Preview is { } g && g.StaffId == col.StaffId)
                             {
-                                @* (04A) Ghost LỒNG vào pha Ủ -> thụt lề sâu hơn + viền nét đứt, khớp thị giác khối lồng thật. *@
-                                <div class="absolute z-20 flex items-center justify-center overflow-hidden rounded-[4px] border-2 px-1 text-center pointer-events-none transition-colors
+                                @* (04A) Ghost LỒNG vào pha Ủ -> thụt lề sâu hơn + viền nét đứt, khớp thị giác khối lồng thật.
+                                   (06B) z-30 = bóng ma nổi trên khối/ca lồng khi kéo; valid=teal, invalid=rose (đồng bộ Conflict). *@
+                                <div class="absolute z-30 flex items-center justify-center overflow-hidden rounded-[4px] border-2 px-1 text-center pointer-events-none transition-colors
                                             @(g.IsNested ? "inset-x-3 border-dashed" : "inset-x-1")
-                                            @(g.IsValid ? "border-emerald-500 bg-emerald-500/10"
-                                                        : "border-red-500 bg-red-500/10")"
+                                            @(g.IsValid ? "border-teal-500 bg-teal-500/10"
+                                                        : "border-rose-500 bg-rose-50/40")"
                                      style="top:@(TimelineLayout.Px(TimelineLayout.TopPx(g.StartTime)))px;
                                             height:@(TimelineLayout.Px(g.Duration.TotalMinutes * TimelineLayout.PixelsPerMinute))px;">
                                     @if (!g.IsValid)
                                     {
-                                        <span class="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold leading-tight text-white shadow-sm">
+                                        <span class="rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-semibold leading-tight text-white shadow-sm">
                                             @SchedulerVisuals.ReasonLabel(g.Reason)
                                         </span>
                                     }
@@ -157,7 +159,7 @@
     private string BlockPositionStyle(PositionedAppointment p)
     {
         var top = TimelineLayout.TopPx(p.Dto.StartTime);
-        var height = Math.Max(22, TimelineLayout.SpanPx(p.Dto.StartTime, p.Dto.EndTime)); // sàn 22px cho ca siêu ngắn
+        var height = Math.Max(44, TimelineLayout.SpanPx(p.Dto.StartTime, p.Dto.EndTime)); // (06B) sàn 44px = touch-target iPad cho ca siêu ngắn
         var widthPct = 100.0 / p.LaneCount;
         var leftPct = p.Lane * widthPct;
 
