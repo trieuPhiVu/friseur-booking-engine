@@ -72,10 +72,11 @@
                     {
                         <div class="relative flex-1 min-w-[180px] border-l border-[#E4DDD0]"
                              data-staff-index="@staffIndex">
-                            @foreach (var positioned in TimelineLayout.PackLanes(col.Items))
+                            @foreach (var positioned in TimelineLayout.PackLanesWithPhases(col.Items))
                             {
                                 <SchedulerBlock Appt="positioned.Dto"
                                                 CurrentTime="_currentTime"
+                                                IsNested="positioned.IsNested"
                                                 PositionStyle="@BlockPositionStyle(positioned)"
                                                 OnClick="() => OnAppointmentSelected.InvokeAsync(positioned.Dto)" />
                             }
@@ -148,6 +149,8 @@
 
     private void RecomputeNowLine() => _nowLineTop = TimelineLayout.NowLineTopPx(ViewingDate, _currentTime);
 
+    private const int NestInsetPx = 6; // (04A) thụt lề ca lồng -> chừa "khung" host bao quanh, đọc rõ mượn pha Ủ
+
     // Toạ độ 1 khối: trục Y (top/height) theo thời gian; trục X (left/width) KHÓA CỨNG bằng % -> co giãn khít theo cột.
     private string BlockPositionStyle(PositionedAppointment p)
     {
@@ -155,6 +158,17 @@
         var height = Math.Max(22, TimelineLayout.SpanPx(p.Dto.StartTime, p.Dto.EndTime)); // sàn 22px cho ca siêu ngắn
         var widthPct = 100.0 / p.LaneCount;
         var leftPct = p.Lane * widthPct;
+
+        // (04A) Ca LỒNG vào pha Ủ: thụt lề 2 mép trong lòng sub-column của host + z cao -> nổi trên băng Warten,
+        // host GIỮ NGUYÊN full width. top/height vẫn theo thời gian thật của chính ca lồng.
+        if (p.IsNested)
+        {
+            return $"top:{TimelineLayout.Px(top)}px;" +
+                   $"height:{TimelineLayout.Px(height)}px;" +
+                   $"left:calc({TimelineLayout.Px(leftPct)}% + {NestInsetPx}px);" +
+                   $"width:calc({TimelineLayout.Px(widthPct)}% - {NestInsetPx * 2}px);" +
+                   $"z-index:20;";
+        }
 
         return $"top:{TimelineLayout.Px(top)}px;" +
                $"height:{TimelineLayout.Px(height)}px;" +

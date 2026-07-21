@@ -13,7 +13,16 @@
         style="@BlockStyle"
         class="absolute rounded-[4px] border-[1px] overflow-hidden text-left transition-all duration-300
                hover:z-20 hover:-translate-y-[0.5px] focus:outline-none focus:z-20 focus:ring-2 focus:ring-[#C97A63]
-               @GetLiveStatusClass() @GetOverdueClass()">
+               @GetLiveStatusClass() @GetOverdueClass() @GetNestedClass()">
+
+    @* (04A) Ca lồng vào pha Ủ của khách khác -> nhãn góc "Eingeschoben" (chèn vào) để lễ tân đọc ngay
+       đây là ca MƯỢN giờ ngấm thuốc, phân biệt với split-đỏ trùng thợ. *@
+    @if (IsNested)
+    {
+        <span class="absolute right-0.5 top-0.5 z-10 rounded bg-[#C97A63] px-1 text-[8px] font-semibold uppercase tracking-wide text-white shadow-sm">
+            Eingeschoben
+        </span>
+    }
 
     @if (Appt.IsMultiPhase)
     {
@@ -52,6 +61,9 @@
     // Mốc "bây giờ" do lưới cha bơm xuống mỗi phút -> nguồn chân lý cho màu live & cảnh báo lố giờ
     [Parameter] public DateTimeOffset CurrentTime { get; set; }
 
+    // (04A) Ca "lồng" vào pha Ủ của khách khác -> đổi da (viền nét đứt + nhãn) để nổi trên băng Warten.
+    [Parameter] public bool IsNested { get; set; }
+
     [Parameter] public EventCallback OnClick { get; set; }
 
     // Chỉ ca Confirmed mới cho kéo Reschedule (mirror guard backend AssignStaff/Reschedule).
@@ -84,4 +96,9 @@
         => Appt.Status == "Confirmed" && CurrentTime > Appt.EndTime
             ? "border-[#C97A63] ring-[1px] ring-[#C97A63] animate-pulse"
             : "border-[#2D362E]/10";
+
+    // (04A) Ca lồng: viền nét đứt đất-nung + bóng đổ -> tách bạch thị giác với khối thường,
+    // báo hiệu "chèn vào pha Ủ". Ghi đè màu viền tĩnh của GetOverdueClass (đứng SAU trong chuỗi class).
+    private string GetNestedClass()
+        => IsNested ? "border-dashed border-[#C97A63] shadow-md" : "";
 }

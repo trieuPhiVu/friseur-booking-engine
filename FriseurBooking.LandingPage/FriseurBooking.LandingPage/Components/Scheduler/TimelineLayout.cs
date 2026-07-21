@@ -191,10 +191,93 @@ public static class TimelineLayout
         FlushCluster(); // chốt nốt cụm cuối cùng
         return result;
     }
+
+    /// <summary>
+    /// Xếp lane NHẬN-PHA (Ticket 04A): phản chiếu đúng mô hình occupancy của BookingEngine
+    /// (thợ chỉ bận ở pha Service + Styling, RẢNH suốt pha Ủ). Nhờ đó ca ngắn "lồng gọn" vào
+    /// pha Ủ của ca hóa chất KHÔNG ép host co width — chỉ nổi thụt lề đè lên băng Warten.
+    ///
+    /// Chiến lược (tái dùng <see cref="PackLanes"/> làm xương sống):
+    ///  1. Nhận diện ca lồng: active(B) ⊆ gap(A) với A multiphase, và B KHÔNG đụng pha active
+    ///     của bất kỳ ca nào khác cùng cột (gate chống che giấu trùng thợ thật).
+    ///  2. Backbone: chạy PackLanes CŨ y nguyên cho các ca không-lồng -> giữ nguyên split-đỏ khi trùng active.
+    ///  3. Gắn ca lồng kế thừa (Lane, LaneCount) của host + cờ IsNested. v1: mỗi gap chỉ nhận
+    ///     1 khách (ca bắt đầu sớm nhất); ca thứ 2 rơi về backbone -> split thường.
+    /// </summary>
+    public static IReadOnlyList<PositionedAppointment> PackLanesWithPhases(IEnumerable<AppointmentTimelineDto> items)
+    {
+        var all = items.ToList();
+
+        // (1) Ứng viên lồng: B nằm gọn trong pha Ủ của một host multiphase, không đụng active ca khác.
+        var hostOf = new Dictionary<Guid, AppointmentTimelineDto>();
+        foreach (var b in all)
+        {
+            var host = all.FirstOrDefault(a =>
+                a.AppointmentId != b.AppointmentId && a.IsMultiPhase &&
+                b.StartTime >= a.ServiceEnd && b.EndTime <= a.WaitingEnd);
+
+            if (host is not null && !CollidesActive(b, all, host))
+                hostOf[b.AppointmentId] = host;
+        }
+
+        // v1: mỗi host chỉ giữ ca lồng SỚM NHẤT; phần dư loại khỏi hostOf -> vào backbone.
+        var nestedIds = hostOf
+            .GroupBy(kv => kv.Value.AppointmentId)
+            .Select(g => g.OrderBy(kv => FindStart(all, kv.Key)).First().Key)
+            .ToHashSet();
+
+        // (2) Xương sống: PackLanes cũ cho mọi ca KHÔNG lồng (giữ nguyên hành vi split trùng active).
+        var backbone = all.Where(a => !nestedIds.Contains(a.AppointmentId));
+        var positioned = PackLanes(backbone).ToDictionary(p => p.Dto.AppointmentId);
+        var result = positioned.Values.ToList();
+
+        // (3) Gắn ca lồng: kế thừa lane host + cờ IsNested/HostId. top/height vẫn tự tính từ Dto khi render.
+        foreach (var id in nestedIds)
+        {
+            var dto = all.First(a => a.AppointmentId == id);
+            var host = hostOf[id];
+            var hostPos = positioned[host.AppointmentId];
+            result.Add(hostPos with { Dto = dto, IsNested = true, HostId = host.AppointmentId });
+        }
+
+        return result;
+    }
+
+    private static DateTimeOffset FindStart(IReadOnlyList<AppointmentTimelineDto> all, Guid id)
+        => all.First(a => a.AppointmentId == id).StartTime;
+
+    /// <summary>Các đoạn thợ thực sự BẬN của một ca: pha Service, và pha Styling nếu có
+    /// (pha Ủ [ServiceEnd,WaitingEnd] KHÔNG tính — mirror BookingEngine.BuildTimelines).</summary>
+    private static IEnumerable<(DateTimeOffset Start, DateTimeOffset End)> ActiveSegments(AppointmentTimelineDto a)
+    {
+        yield return (a.StartTime, a.ServiceEnd);
+        if (a.EndTime > a.WaitingEnd) yield return (a.WaitingEnd, a.EndTime);
+    }
+
+    private static bool Overlaps(DateTimeOffset s1, DateTimeOffset e1, DateTimeOffset s2, DateTimeOffset e2)
+        => s1 < e2 && s2 < e1;
+
+    /// <summary>B có đụng pha ACTIVE của bất kỳ ca nào khác (ngoài host đang xét) cùng cột không?
+    /// Có -> KHÔNG cho lồng, để B ở backbone và lộ đúng cảnh báo trùng thợ.</summary>
+    private static bool CollidesActive(
+        AppointmentTimelineDto b, IReadOnlyList<AppointmentTimelineDto> all, AppointmentTimelineDto host)
+    {
+        foreach (var other in all)
+        {
+            if (other.AppointmentId == b.AppointmentId || other.AppointmentId == host.AppointmentId) continue;
+
+            foreach (var bs in ActiveSegments(b))
+            foreach (var os in ActiveSegments(other))
+                if (Overlaps(bs.Start, bs.End, os.Start, os.End)) return true;
+        }
+        return false;
+    }
 }
 
-/// <summary>Một ca đã được tính sẵn vị trí lane để render trong cột thợ.</summary>
-public record PositionedAppointment(AppointmentTimelineDto Dto, int Lane, int LaneCount);
+/// <summary>Một ca đã được tính sẵn vị trí lane để render trong cột thợ.
+/// IsNested/HostId (Ticket 04A): ca "lồng" vào pha Ủ của host -> render thụt lề + z cao.</summary>
+public record PositionedAppointment(
+    AppointmentTimelineDto Dto, int Lane, int LaneCount, bool IsNested = false, Guid? HostId = null);
 
 /// <summary>Một cột dọc của Timeline = 1 người thợ + toàn bộ ca của thợ đó trong ngày.</summary>
 public record StaffColumn(Guid StaffId, string Name, string Title, IReadOnlyList<AppointmentTimelineDto> Items);
