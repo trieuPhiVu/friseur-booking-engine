@@ -69,17 +69,17 @@ public class SchedulerVisualsTokenTests
     [Fact]
     public void SurfaceClass_ConfirmedDangDienRa_RingXanh()
         => SchedulerVisuals.SurfaceClass(Dto("Confirmed"), T(10, 15)) // Start <= now <= End
-            .Should().Be("bg-white border border-slate-200 ring-2 ring-blue-500");
+            .Should().Be("bg-white border border-slate-300/90 ring-2 ring-blue-500");
 
     [Fact]
     public void SurfaceClass_ConfirmedSapToi_TrangMacDinh()
         => SchedulerVisuals.SurfaceClass(Dto("Confirmed"), T(9, 0))   // now < StartTime
-            .Should().Be("bg-white border border-slate-200");
+            .Should().Be("bg-white border border-slate-300/90");
 
     [Fact]
     public void SurfaceClass_Cancelled_TrangMacDinh_KhongVienDoDuLoGio()
         => SchedulerVisuals.SurfaceClass(Dto("Cancelled"), T(11, 30)) // lố giờ nhưng không phải Confirmed
-            .Should().Be("bg-white border border-slate-200");
+            .Should().Be("bg-white border border-slate-300/90");
 
     // ---------- StatusChip: chỉ Done/NoShow ----------
     [Fact]

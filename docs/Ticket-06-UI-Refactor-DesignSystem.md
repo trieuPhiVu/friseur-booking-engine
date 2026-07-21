@@ -33,8 +33,9 @@ Các file UI liên quan và vướng mắc phát hiện được:
 | Vùng | Class |
 |------|-------|
 | Canvas chính | `bg-slate-100` |
-| Nền cột thợ | `bg-slate-50/70` · viền `border-slate-200/80` |
-| Thẻ ca (chưa xong) | `bg-white` · `border-slate-200` · `shadow-sm hover:shadow-md` |
+| Nền cột thợ (elevation-fix) | `bg-slate-200/50` (sẫm hơn 1 tông cho thẻ nổi) · ranh giới `border-r border-slate-300/80` |
+| Header cột thợ (sticky) | `bg-white shadow-sm border-b-2 border-slate-300 z-40` (thanh công cụ Jira) |
+| Thẻ ca (chưa xong) | `bg-white` · `border border-slate-300/90` · `shadow-sm hover:shadow-md` |
 | Accent trái 4px — Cắt/Tạo kiểu | `border-l-4 border-l-blue-600` |
 | Accent trái 4px — Hoá chất | `border-l-4 border-l-purple-600` |
 | Accent trái 4px — Dưỡng/Gội/Sấy | `border-l-4 border-l-teal-500` |

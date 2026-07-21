@@ -40,8 +40,8 @@ public static class SchedulerVisuals
         _ when now > a.EndTime && a.Status == "Confirmed"
             => "bg-rose-50/40 border-2 border-rose-500",
         _ when now >= a.StartTime && now <= a.EndTime && a.Status == "Confirmed"
-            => "bg-white border border-slate-200 ring-2 ring-blue-500",
-        _ => "bg-white border border-slate-200"
+            => "bg-white border border-slate-300/90 ring-2 ring-blue-500",
+        _ => "bg-white border border-slate-300/90"
     };
 
     /// <summary>

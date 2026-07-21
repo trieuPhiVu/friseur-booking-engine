@@ -11,12 +11,13 @@
 <div class="w-full overflow-x-auto rounded-[6px] border border-slate-200/80 bg-slate-100">
     <div class="min-w-full">
 
-        @* ---------- HÀNG TIÊU ĐỀ CỘT THỢ (sticky, z-40 = ghim trên mọi khối khi cuộn) ---------- *@
-        <div class="flex w-full sticky top-0 z-40 border-b border-slate-200/80 bg-slate-50/95 backdrop-blur">
+        @* ---------- HÀNG TIÊU ĐỀ CỘT THỢ (sticky, z-40 = ghim trên mọi khối khi cuộn) ----------
+           (06C-fix) Nền TRẮNG đục + shadow + gạch chân đậm 2px -> header nổi như thanh công cụ Jira. *@
+        <div class="flex w-full sticky top-0 z-40 border-b-2 border-slate-300 bg-white shadow-sm">
             <div class="w-14 shrink-0"></div>
             @foreach (var col in StaffColumns)
             {
-                <div class="flex-1 min-w-[180px] border-l border-slate-200/80 px-2 py-2">
+                <div class="flex-1 min-w-[180px] border-l border-slate-300/80 px-2 py-2">
                     <div class="truncate text-sm font-semibold text-slate-800">@col.Name</div>
                     <div class="truncate text-[10px] uppercase tracking-wider text-slate-500">@col.Title</div>
                 </div>
@@ -71,7 +72,8 @@
                     @{ var staffIndex = 0; }
                     @foreach (var col in StaffColumns)
                     {
-                        <div class="relative flex-1 min-w-[180px] border-l border-slate-200/80 bg-slate-50/70"
+                        @* (06C-fix) Nền cột SẪM hơn 1 tông (slate-200/50) + ranh giới phải rõ -> thẻ trắng nảy khối. *@
+                        <div class="relative flex-1 min-w-[180px] border-r border-slate-300/80 bg-slate-200/50"
                              data-staff-index="@staffIndex">
                             @foreach (var positioned in TimelineLayout.PackLanesWithPhases(col.Items))
                             {
