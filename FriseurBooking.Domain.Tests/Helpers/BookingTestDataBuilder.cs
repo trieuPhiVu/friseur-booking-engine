@@ -1,5 +1,6 @@
 using FriseurBooking.Domain.Contexts;
 using FriseurBooking.Domain.Entities.DTOs;
+using FriseurBooking.Domain.Enums;
 using FriseurBooking.Domain.ValueObjects;
 
 namespace FriseurBooking.Domain.Tests.Helpers;
@@ -47,7 +48,8 @@ public static class BookingTestDataBuilder
         int styMins = 30,
         int bufMins = 0,
         int cutoffBlockIdx = -1, // Cho phép cấu hình để test Luật 1
-        int daysUntilBooking = 1) // Cho phép cấu hình để test Luật 8
+        int daysUntilBooking = 1, // Cho phép cấu hình để test Luật 8
+        BookingContext context = BookingContext.SelfBooking) // Mặc định khách online (đủ 8 luật)
     {
         var config = new ServiceTimeConfig(
             ServiceMinutes: svcMins,
@@ -66,7 +68,8 @@ public static class BookingTestDataBuilder
             CutoffBlockIdx: cutoffBlockIdx,
             DaysUntilBooking: daysUntilBooking,
             ServiceTimeConfig: config,
-            NewServiceSegment: segment
+            NewServiceSegment: segment,
+            Context: context
         );
     }
     

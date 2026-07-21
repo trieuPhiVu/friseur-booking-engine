@@ -1,4 +1,5 @@
 using FriseurBooking.Domain.Contexts;
+using FriseurBooking.Domain.Enums;
 using FriseurBooking.Domain.Services;
 using FriseurBooking.Domain.Tests.Helpers;
 using FriseurBooking.Domain.ValueObjects;
@@ -359,5 +360,99 @@ public class BookingEngineTests
 
         bool actualResult = BookingEngine.IsSlotValid(targetBlockIdx, request, timelines);
         Assert.Equal(expectedResult, actualResult);
+    }
+
+    // ===================================================================================
+    // ─── TICKET 03A: PHÂN LẬP BỐI CẢNH — ADMIN OVERRIDE THẢ LỎNG L3/L7/L8 ──────────────
+    // ===================================================================================
+
+    // Cùng 1 fixture "lỗ hổng 30' chết": KHÁCH ONLINE bị Luật 7 chặn, nhưng ADMIN được lấp gap tự do.
+    [Theory]
+    [InlineData(BookingContext.SelfBooking, false)]   // Online: L7 chặn dead-gap
+    [InlineData(BookingContext.AdminOverride, true)]   // Admin: toàn quyền lấp -> QUA
+    public void ValidateSlot_Luat7DeadGap_ChiChanKhachOnline_KhongChanAdmin(
+        BookingContext context, bool expectedValid)
+    {
+        var timelines = new TimeLinesCtx(
+            StaffTimeLine: BookingTestDataBuilder.CreateTimelineFromPattern("10001000000000000000"),
+            ChemicalTimeLine: new int[20],
+            CuttingTimeLine: new int[20]);
+
+        // Đặt vào ô 2 -> để lại đúng ô 1 chết kẹp giữa ca bận ở ô 0 (L7 online sẽ chặn)
+        var request = BookingTestDataBuilder.BuildRequestCtx(
+            isCutting: false, isChemical: false,
+            svcMins: 30, styMins: 30, bufMins: 0,
+            cutoffBlockIdx: -1, daysUntilBooking: 1, context: context);
+
+        Assert.Equal(expectedValid, BookingEngine.IsSlotValid(2, request, timelines));
+    }
+
+    // Ca ≥3.5h (7 blocks) đặt GIỮA ngày (ô 1, ngoài khung vàng 0/9/13): Online dính L3, Admin bỏ qua.
+    [Theory]
+    [InlineData(BookingContext.SelfBooking, ValidationReason.GoldenHourViolation)]
+    [InlineData(BookingContext.AdminOverride, ValidationReason.Valid)]
+    public void ValidateSlot_Luat3GoldenHour_ChiApKhachOnline(
+        BookingContext context, ValidationReason expected)
+    {
+        var timelines = BookingTestDataBuilder.CreateEmptyTimelines();
+
+        var request = BookingTestDataBuilder.BuildRequestCtx(
+            isCutting: false, isChemical: false,
+            svcMins: 210, waitMins: 0, styMins: 0, bufMins: 0, // 7 service blocks -> TotalBlocks = 7
+            cutoffBlockIdx: -1, daysUntilBooking: 1, context: context);
+
+        Assert.Equal(expected, BookingEngine.ValidateSlot(1, request, timelines));
+    }
+
+    // Ca nhỏ đặt trước 5 ngày nhảy vào giữa khoảng trống mênh mông: Online dính L8, Admin bỏ qua.
+    [Theory]
+    [InlineData(BookingContext.SelfBooking, false)]
+    [InlineData(BookingContext.AdminOverride, true)]
+    public void ValidateSlot_Luat8FarFutureBigGap_ChiChanKhachOnline(
+        BookingContext context, bool expectedValid)
+    {
+        var timelines = new TimeLinesCtx(
+            StaffTimeLine: BookingTestDataBuilder.CreateTimelineFromPattern("10000000010000000000"),
+            ChemicalTimeLine: new int[20],
+            CuttingTimeLine: new int[20]);
+
+        var request = BookingTestDataBuilder.BuildRequestCtx(
+            isCutting: false, isChemical: false,
+            svcMins: 30, styMins: 30, bufMins: 0,
+            cutoffBlockIdx: -1, daysUntilBooking: 5, context: context);
+
+        Assert.Equal(expectedValid, BookingEngine.IsSlotValid(4, request, timelines));
+    }
+
+    // HARD CONSTRAINT vẫn sống với Admin: pha sấy đụng pool 3 thợ -> chặn kèm lý do StaffPoolFull.
+    [Fact]
+    public void ValidateSlot_Admin_VanBiChanCapacity_KhiHetNhanSuSay()
+    {
+        var timelines = new TimeLinesCtx(
+            StaffTimeLine: BookingTestDataBuilder.CreateTimelineFromPattern("03000000000000000000"), // ô sấy (index 1) đã kín 3 thợ
+            ChemicalTimeLine: new int[20],
+            CuttingTimeLine: new int[20]);
+
+        // svc 30' (ô 0) + sấy 30' (ô 1 — đang full) -> Admin vẫn phải chặn
+        var request = BookingTestDataBuilder.BuildRequestCtx(
+            isCutting: false, isChemical: false,
+            svcMins: 30, styMins: 30, bufMins: 0,
+            cutoffBlockIdx: -1, daysUntilBooking: 1, context: BookingContext.AdminOverride);
+
+        Assert.Equal(ValidationReason.StaffPoolFull, BookingEngine.ValidateSlot(0, request, timelines));
+    }
+
+    // Cutoff quá khứ chặn cả Admin (Hard Constraint), trả đúng lý do PastCutoff.
+    [Fact]
+    public void ValidateSlot_Admin_VanBiChanCutoffQuaKhu()
+    {
+        var timelines = BookingTestDataBuilder.CreateEmptyTimelines();
+
+        var request = BookingTestDataBuilder.BuildRequestCtx(
+            isCutting: false, isChemical: false,
+            svcMins: 30, styMins: 30, bufMins: 0,
+            cutoffBlockIdx: 5, daysUntilBooking: 0, context: BookingContext.AdminOverride);
+
+        Assert.Equal(ValidationReason.PastCutoff, BookingEngine.ValidateSlot(3, request, timelines));
     }
 }

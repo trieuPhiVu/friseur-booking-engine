@@ -130,7 +130,51 @@ public class AppointmentServiceTests_ReassignAndReschedule
     }
 
     [Fact]
-    public async Task Reassign_KeoVeQuaKhu_ThiChanTimeSlotOccupied_KhongGhiKhongCommit()
+    public async Task Reassign_Admin_LapKhoangChet30p_VuotLuat7_VanGhiThanhCong()
+    {
+        // Ticket 03A: Anh Chủ kéo ca vào ô để lại đúng 1 lỗ 30' chết kẹp cạnh ca bận (10001...).
+        // Khách online sẽ bị Luật 7 chặn — nhưng bối cảnh AdminOverride THẢ LỎNG -> phải ghi thành công.
+        var appointmentId = Guid.NewGuid();
+        var serviceId = Guid.NewGuid();
+        var staffId = Guid.NewGuid();
+        var newStartTime = new DateTimeOffset(2026, 7, 20, 10, 0, 0, TimeSpan.FromHours(2)); // 10:00 Berlin = block 2
+
+        var transactionMock = SetupDbTransactionMock();
+
+        _appointmentRepoMock.Setup(x => x.GetByIdAsync(appointmentId, It.IsAny<IDbTransaction>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<Appointment>.Success(BuildDraggedAppointment(appointmentId, serviceId)));
+        _hairServiceRepoMock.Setup(x => x.GetServiceTimeConfigAsync(serviceId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<ServiceTimeConfig>.Success(LightService));
+
+        // 1 ca bận chiếm block 0 (09:00–09:30) -> thả vào block 2 để lại block 1 là lỗ chết
+        var busyBlockZero = new AppointmentTimeData(
+            StartTime: new DateTime(2026, 7, 20, 9, 0, 0),
+            ServiceEnd: new DateTime(2026, 7, 20, 9, 30, 0),
+            WaitingEnd: new DateTime(2026, 7, 20, 9, 30, 0),
+            EndTime: new DateTime(2026, 7, 20, 9, 30, 0),
+            IsChemical: false, IsCutting: false);
+        _appointmentRepoMock.Setup(x => x.GetExistingAppointmentsAsync(
+                It.IsAny<DateOnly>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(new List<AppointmentTimeData> { busyBlockZero }.AsReadOnly()));
+
+        _dateTimeMock.Setup(x => x.GetBerlinNow()).Returns(new DateTime(2026, 7, 20, 8, 0, 0, DateTimeKind.Utc));
+
+        _appointmentRepoMock.Setup(x => x.UpdateAppointmentAsync(
+                It.IsAny<Appointment>(), It.IsAny<IDbTransaction>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success());
+
+        // Act
+        var result = await _sut.ReassignAndRescheduleAsync(appointmentId, staffId, newStartTime, CancellationToken.None);
+
+        // Assert: Admin được lấp gap -> ghi + commit
+        result.IsSuccess.Should().BeTrue();
+        _appointmentRepoMock.Verify(x => x.UpdateAppointmentAsync(
+            It.IsAny<Appointment>(), It.IsAny<IDbTransaction>(), It.IsAny<CancellationToken>()), Times.Once);
+        transactionMock.Verify(x => x.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Reassign_KeoVeQuaKhu_ThiChanSlotInPast_KhongGhiKhongCommit()
     {
         // Arrange: giờ hiện tại 15:00 nhưng thả ca về 09:00 -> block quá khứ (Lead Time Lễ tân chặn lùi)
         var appointmentId = Guid.NewGuid();
@@ -154,7 +198,8 @@ public class AppointmentServiceTests_ReassignAndReschedule
 
         // Assert
         result.IsFailure.Should().BeTrue();
-        result.ErrorInfo.Should().Be(AppointmentErrors.TimeSlotOccupied);
+        // Admin kéo lùi quá khứ -> lý do CỤ THỂ (không còn TimeSlotOccupied chung chung)
+        result.ErrorInfo.Should().Be(AppointmentErrors.SlotInPast);
 
         _appointmentRepoMock.Verify(x => x.UpdateAppointmentAsync(
             It.IsAny<Appointment>(), It.IsAny<IDbTransaction>(), It.IsAny<CancellationToken>()), Times.Never);

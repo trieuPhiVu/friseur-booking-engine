@@ -1,3 +1,5 @@
+using FriseurBooking.Domain.Enums;
+
 namespace FriseurBooking.Domain.Errors;
 
 public record Error(string Code, string Description)
@@ -170,6 +172,44 @@ public static class AppointmentErrors
         "Dieser Termin ist leider bereits vergeben." // Lịch hẹn này rất tiếc đã có người đặt mất rồi.
     );
 
+    // --- LÝ DO CHẶN CỤ THỂ (map từ ValidationReason -> tooltip/toast nói rõ vì sao) ---
+
+    // Kéo ca lùi về khung giờ đã trôi qua
+    public static readonly Error SlotInPast = new(
+        "Appointment.SlotInPast",
+        "Diese Uhrzeit liegt bereits in der Vergangenheit." // Giờ này đã trôi qua rồi.
+    );
+
+    // Ca tràn qua giờ đóng cửa
+    public static readonly Error SlotAfterClosingTime = new(
+        "Appointment.SlotAfterClosingTime",
+        "Der Termin überschreitet die Öffnungszeiten." // Ca vượt quá giờ đóng cửa.
+    );
+
+    // Kẹt ghế cắt (chỉ 1 đầu cắt song song)
+    public static readonly Error CuttingLaneFull = new(
+        "Appointment.CuttingLaneFull",
+        "Der Schneidestuhl ist zu dieser Zeit belegt." // Ghế cắt đang bận giờ này.
+    );
+
+    // Quá tải bôi thuốc/nhuộm song song
+    public static readonly Error ChemicalLaneFull = new(
+        "Appointment.ChemicalLaneFull",
+        "Zu viele Färbungen gleichzeitig." // Quá tải nhuộm/hóa chất cùng lúc.
+    );
+
+    // Hết nhân sự pha sấy/hoàn thiện
+    public static readonly Error StaffPoolFull = new(
+        "Appointment.StaffPoolFull",
+        "Kein Mitarbeiter zum Föhnen frei." // Quá tải ca sấy — hết thợ rảnh.
+    );
+
+    // 1 khách có 2 ca chồng giờ trong salon (Hard Constraint 03B)
+    public static readonly Error CustomerDoubleBooked = new(
+        "Appointment.CustomerDoubleBooked",
+        "Dieser Kunde hat zu dieser Zeit bereits einen Termin." // Khách này đã có ca khác trùng giờ.
+    );
+
     // 422 Unprocessable / Concurrency: Nghẽn mạch tranh chấp giây cuối (Npgsql 40001) tại Block Catch
     public static readonly Error ConcurrentCollision = new(
         "Appointment.ConcurrentCollision",
@@ -199,6 +239,21 @@ public static class AppointmentErrors
         "Appointment.NotFound",
         "Der Termin wurde nicht gefunden." // Không tìm thấy lịch hẹn.
     );
+
+    /// <summary>
+    /// Quy đổi <see cref="ValidationReason"/> (chân lý Engine) -> Error cụ thể để toast/tooltip nói RÕ vì sao.
+    /// Các lý do xếp mềm (Golden Hour, phân mảnh) chỉ xảy ra ở bối cảnh khách online -> gộp về TimeSlotOccupied.
+    /// </summary>
+    public static Error FromReason(ValidationReason reason) => reason switch
+    {
+        ValidationReason.PastCutoff => SlotInPast,
+        ValidationReason.AfterClosingTime => SlotAfterClosingTime,
+        ValidationReason.CuttingLaneFull => CuttingLaneFull,
+        ValidationReason.ChemicalLaneFull => ChemicalLaneFull,
+        ValidationReason.StaffPoolFull => StaffPoolFull,
+        ValidationReason.CustomerDoubleBooked => CustomerDoubleBooked,
+        _ => TimeSlotOccupied
+    };
 }
 
 public static class StaffErrors

@@ -3,6 +3,7 @@ using FriseurBooking.Application.Common.Interfaces;
 using FriseurBooking.Application.Interfaces;
 using FriseurBooking.Domain.Contexts;
 using FriseurBooking.Domain.Entities.DTOs;
+using FriseurBooking.Domain.Enums;
 using FriseurBooking.Domain.Errors;
 using FriseurBooking.Domain.Interfaces;
 using FriseurBooking.Domain.Results;
@@ -185,19 +186,22 @@ public class AppointmentService(
                 CutoffBlockIdx: cutoffBlockIdx,
                 DaysUntilBooking: daysUntilBooking,
                 ServiceTimeConfig: serviceTimeConfig,
-                NewServiceSegment: newServiceSegment
+                NewServiceSegment: newServiceSegment,
+                // ADMIN OVERRIDE: Anh Chủ / Lễ tân thao tác tay -> thả lỏng L3 (Golden Hour) + L7/L8 (chống phân mảnh).
+                // Chỉ còn gác Hard Constraint thực tế: cutoff quá khứ, giờ đóng cửa, Capacity (Cắt/Nhuộm/Sấy).
+                Context: BookingContext.AdminOverride
             );
 
             // ==========================================
-            // 🚦 BƯỚC 7: RE-VALIDATE SLOT (8 tầng luật Domain)
+            // 🚦 BƯỚC 7: RE-VALIDATE SLOT — lấy LÝ DO cụ thể để toast nói rõ vì sao chặn
             // ==========================================
             int targetBlockIdx =
                 AppointmentTimeSegment.ConvertTimeToBlockIndex(TimeOnly.FromDateTime(sanitizedBerlinTime));
-            if (!BookingEngine.IsSlotValid(targetBlockIdx, reqCtx, timelinesCtx))
+            var slotReason = BookingEngine.ValidateSlot(targetBlockIdx, reqCtx, timelinesCtx);
+            if (slotReason != ValidationReason.Valid)
             {
-                return Result.Failure(
-                    AppointmentErrors.TimeSlotOccupied.Description,
-                    AppointmentErrors.TimeSlotOccupied);
+                var error = AppointmentErrors.FromReason(slotReason);
+                return Result.Failure(error.Description, error);
             }
 
             // ==========================================

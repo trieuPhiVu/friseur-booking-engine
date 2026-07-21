@@ -1,6 +1,7 @@
 using FriseurBooking.Domain.Constants;
 using FriseurBooking.Domain.Contexts;
 using FriseurBooking.Domain.Entities.DTOs;
+using FriseurBooking.Domain.Enums;
 using FriseurBooking.Domain.ValueObjects;
 
 namespace FriseurBooking.Domain.Services;
@@ -71,89 +72,110 @@ public static class BookingEngine
     
     /// <summary>
     /// Xác định một ô Index (i) cụ thể có đủ điều kiện để kích hoạt lịch hẹn mới hay không.
+    /// Wrapper mỏng cho <see cref="ValidateSlot"/> — giữ chữ ký bool cho các call-site chỉ cần Đúng/Sai
+    /// (quét slot trống, test regression). Cần LÝ DO cụ thể (map Error / tooltip) thì gọi thẳng ValidateSlot.
     /// </summary>
     public static bool IsSlotValid(int i, BookingRequestCtx requestCtx, TimeLinesCtx timeline)
+        => ValidateSlot(i, requestCtx, timeline) == ValidationReason.Valid;
+
+    /// <summary>
+    /// PHƯƠNG THỨC CHÂN LÝ: trả về <see cref="ValidationReason"/> cho ô Index (i).
+    /// Hard Constraint (L1, L2, L4/5/6) áp MỌI bối cảnh; các luật xếp mềm (L3 Golden Hour,
+    /// L7/L8 chống phân mảnh) CHỈ áp cho <see cref="BookingContext.SelfBooking"/> —
+    /// Admin drag&drop được thả lỏng để toàn quyền dời ca / lấp gap.
+    /// </summary>
+    public static ValidationReason ValidateSlot(int i, BookingRequestCtx requestCtx, TimeLinesCtx timeline)
     {
+        bool isSelfBooking = requestCtx.Context == BookingContext.SelfBooking;
+
         // LUẬT 1: Phòng thủ thời gian quá khứ (Tránh việc đặt lịch gối đầu vào khung giờ đã trôi qua trong ngày)
-        if (i <= requestCtx.CutoffBlockIdx) return false;
-        
+        if (i <= requestCtx.CutoffBlockIdx) return ValidationReason.PastCutoff;
+
         // LUẬT 2: Quy tắc giờ đóng cửa (Tổng số block cần thiết của toàn ca không được vượt biên giới hạn ngày)
-        if (i + requestCtx.NewServiceSegment.TotalBlocks > TotalBlocksInDay) return false;
+        if (i + requestCtx.NewServiceSegment.TotalBlocks > TotalBlocksInDay) return ValidationReason.AfterClosingTime;
 
         int latestValidBlockIdx = TotalBlocksInDay - requestCtx.NewServiceSegment.TotalBlocks;
-        
-        // LUẬT 3: Quy tắc khung giờ vàng (Ca siêu lớn >= 3.5 tiếng bắt buộc phải đặt vào đầu ca sáng, đầu ca chiều hoặc sát giờ đóng cửa để tránh nát lịch)
-        if (requestCtx.NewServiceSegment.TotalBlocks >= 7 && i != 0 && i != 9 && i != latestValidBlockIdx) return false;
-        
+
+        // LUẬT 3 (CHỈ KHÁCH ONLINE): Quy tắc khung giờ vàng (Ca siêu lớn >= 3.5 tiếng bắt buộc phải đặt vào đầu ca sáng, đầu ca chiều hoặc sát giờ đóng cửa để tránh nát lịch)
+        if (isSelfBooking &&
+            requestCtx.NewServiceSegment.TotalBlocks >= 7 && i != 0 && i != 9 && i != latestValidBlockIdx)
+            return ValidationReason.GoldenHourViolation;
+
         // ==========================================
-        // ⚔️ TẦNG 2: KIỂM TRA GIỚI HẠN TẢI THEO TỪNG PHÂN LÔ TAY NGHỀ
+        // ⚔️ TẦNG 2: KIỂM TRA GIỚI HẠN TẢI THEO TỪNG PHÂN LÔ TAY NGHỀ (Hard Constraint - áp cả Admin)
         // ==========================================
-        
+
         // LUẬT 4 & 5: Kiểm tra tải pha đầu (Thực hiện kỹ thuật / Vào thuốc / Cắt tóc)
         for (int s = 0; s < requestCtx.NewServiceSegment.ServiceBlocks; s++)
         {
             int targetIdx = i + s;
-            
+
             // B. Nếu là dịch vụ hóa chất, check xem có vượt quá giới hạn bôi thuốc song song không
-            if (requestCtx.ServiceTimeConfig.IsChemical && 
-                timeline.ChemicalTimeLine[targetIdx] >= requestCtx.ServiceTimeConfig.MaxParallelSlots) return false;
+            if (requestCtx.ServiceTimeConfig.IsChemical &&
+                timeline.ChemicalTimeLine[targetIdx] >= requestCtx.ServiceTimeConfig.MaxParallelSlots)
+                return ValidationReason.ChemicalLaneFull;
 
             // C. Cắt thì muôn đời Anh Chủ chỉ gánh được 1 đầu! Không xài MaxParallelSlots ở đây.
-            if (requestCtx.ServiceTimeConfig.IsCutting && 
-                timeline.CuttingTimeLine[targetIdx] >= 1) return false;
+            if (requestCtx.ServiceTimeConfig.IsCutting &&
+                timeline.CuttingTimeLine[targetIdx] >= 1)
+                return ValidationReason.CuttingLaneFull;
         }
-        
+
         // LUẬT 6: Kiểm tra giới hạn tải pha cuối (Sấy tạo kiểu / Hoàn thiện)
         // Khúc này 3 người bọc lót tốt -> Chỉ check xem còn nhân sự tổng hợp để sấy tóc không, giải phóng hoàn toàn thợ chính!
         int newStylingStart = i + requestCtx.NewServiceSegment.ServiceBlocks + requestCtx.NewServiceSegment.WaitingBlocks;
         for (int st = 0; st < requestCtx.NewServiceSegment.StylingBlocks; st++)
         {
             int targetIdx = newStylingStart + st;
-            
-            // Nẹp khiên đoản mạch chống tràn mảng IndexOutOfBound
-            if (targetIdx >= TotalBlocksInDay) return false;
-        
+
+            // Nẹp khiên đoản mạch chống tràn mảng IndexOutOfBound (pha sấy tràn qua giờ đóng cửa)
+            if (targetIdx >= TotalBlocksInDay) return ValidationReason.AfterClosingTime;
+
             // Tiệm có đúng 3 người đi làm, hễ từ khách thứ 3 trở lên đang sấy là chặn, đợi ca sau
-            if (timeline.StaffTimeLine[targetIdx] >= SalonConfigConstants.TotalStaffOnShift) return false;
+            if (timeline.StaffTimeLine[targetIdx] >= SalonConfigConstants.TotalStaffOnShift)
+                return ValidationReason.StaffPoolFull;
         }
 
         // ==========================================
-        // LUẬT 7: QUY TẮC PHÒNG CHỐNG PHÂN MẢNH LỊCH (SỬA ĐỔI CHUẨN CHỈNH)
+        // LUẬT 7 & 8: CHỐNG PHÂN MẢNH LỊCH — CHỈ ÁP CHO KHÁCH ONLINE.
+        // Admin (Anh Chủ / Lễ tân) được thả lỏng: toàn quyền lấp gap / chấp nhận hở 30'.
         // ==========================================
-    
-        // Nhánh 1: Quét sang trái (Before) - Chỉ chặn nếu chạm vào một ca bận khác
-        int blocksBefore = 0;
-        int checkIdx = i - 1;
-        while (checkIdx >= 0 && timeline.StaffTimeLine[checkIdx] == 0)
+        if (isSelfBooking)
         {
-            blocksBefore++;
-            checkIdx--;
-        }
-        // CẢI TIẾN: checkIdx >= 0 nghĩa là phía trước khoảng trống có một ca bận chặn đầu
-        if (blocksBefore == 1 && checkIdx >= 0) return false;
-
-        // Nhánh 2: Quét sang phải (After) - Chỉ chặn nếu bị một ca bận phía sau chặn đuôi
-        int blocksAfter = 0;
-        int checkAfterIdx = i + requestCtx.NewServiceSegment.TotalBlocks;
-        while (checkAfterIdx < TotalBlocksInDay && timeline.StaffTimeLine[checkAfterIdx] == 0)
-        {
-            blocksAfter++;
-            checkAfterIdx++;
-        }
-        // CẢI TIẾN: checkAfterIdx < TotalBlocksInDay nghĩa là phía sau khoảng trống có ca bận chặn đuôi
-        if (blocksAfter == 1 && checkAfterIdx < TotalBlocksInDay) return false;
-
-        // LUẬT 8: Luật phòng thủ ca lớn từ xa (Nếu đặt lịch trước > 3 ngày, ca nhỏ < 2 tiếng không được phép nhảy vào giữa khoảng trống mênh mông >= 4 tiếng)
-        if (requestCtx.NewServiceSegment.TotalBlocks < 4 && requestCtx.DaysUntilBooking > 3)
-        {
-            int totalContinuousGap = blocksBefore + requestCtx.NewServiceSegment.TotalBlocks + blocksAfter;
-            if (totalContinuousGap >= 8 && blocksBefore > 0 && blocksAfter > 0)
+            // Nhánh 1: Quét sang trái (Before) - Chỉ chặn nếu chạm vào một ca bận khác
+            int blocksBefore = 0;
+            int checkIdx = i - 1;
+            while (checkIdx >= 0 && timeline.StaffTimeLine[checkIdx] == 0)
             {
-                return false;
+                blocksBefore++;
+                checkIdx--;
+            }
+            // CẢI TIẾN: checkIdx >= 0 nghĩa là phía trước khoảng trống có một ca bận chặn đầu
+            if (blocksBefore == 1 && checkIdx >= 0) return ValidationReason.CreatesDeadGap;
+
+            // Nhánh 2: Quét sang phải (After) - Chỉ chặn nếu bị một ca bận phía sau chặn đuôi
+            int blocksAfter = 0;
+            int checkAfterIdx = i + requestCtx.NewServiceSegment.TotalBlocks;
+            while (checkAfterIdx < TotalBlocksInDay && timeline.StaffTimeLine[checkAfterIdx] == 0)
+            {
+                blocksAfter++;
+                checkAfterIdx++;
+            }
+            // CẢI TIẾN: checkAfterIdx < TotalBlocksInDay nghĩa là phía sau khoảng trống có ca bận chặn đuôi
+            if (blocksAfter == 1 && checkAfterIdx < TotalBlocksInDay) return ValidationReason.CreatesDeadGap;
+
+            // LUẬT 8: Luật phòng thủ ca lớn từ xa (Nếu đặt lịch trước > 3 ngày, ca nhỏ < 2 tiếng không được phép nhảy vào giữa khoảng trống mênh mông >= 4 tiếng)
+            if (requestCtx.NewServiceSegment.TotalBlocks < 4 && requestCtx.DaysUntilBooking > 3)
+            {
+                int totalContinuousGap = blocksBefore + requestCtx.NewServiceSegment.TotalBlocks + blocksAfter;
+                if (totalContinuousGap >= 8 && blocksBefore > 0 && blocksAfter > 0)
+                {
+                    return ValidationReason.FarFutureBigGap;
+                }
             }
         }
 
-        // Vượt qua toàn bộ 8 tầng gác cổng -> Slot hợp lệ hoàn hảo!
-        return true;
+        // Vượt qua toàn bộ tầng gác cổng áp dụng cho bối cảnh -> Slot hợp lệ hoàn hảo!
+        return ValidationReason.Valid;
     }
 }

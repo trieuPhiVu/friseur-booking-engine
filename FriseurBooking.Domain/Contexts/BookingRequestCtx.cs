@@ -1,4 +1,5 @@
 using FriseurBooking.Domain.Entities.DTOs;
+using FriseurBooking.Domain.Enums;
 using FriseurBooking.Domain.ValueObjects;
 
 namespace FriseurBooking.Domain.Contexts;
@@ -8,6 +9,8 @@ public record BookingRequestCtx(
     int CutoffBlockIdx,
     int DaysUntilBooking,
     ServiceTimeConfig ServiceTimeConfig,
-    AppointmentTimeSegment NewServiceSegment
+    AppointmentTimeSegment NewServiceSegment,
+    // Bối cảnh gác cổng — mặc định KHÁCH ONLINE (đủ 8 luật). Admin drag&drop phải truyền AdminOverride.
+    BookingContext Context = BookingContext.SelfBooking
 );
 
