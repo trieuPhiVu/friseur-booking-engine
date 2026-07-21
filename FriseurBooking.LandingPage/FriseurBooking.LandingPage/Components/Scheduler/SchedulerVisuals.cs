@@ -1,4 +1,5 @@
 using FriseurBooking.Domain.Entities.DTOs;
+using FriseurBooking.Domain.Enums;
 
 namespace FriseurBooking.LandingPage.Components.Scheduler;
 
@@ -38,4 +39,27 @@ public static class SchedulerVisuals
 
     /// <summary>Ca đã xong/bùng thì làm mờ bớt cho lễ tân dễ phân biệt với ca đang hoạt động.</summary>
     public static string StatusDim(string status) => status is "Done" or "NoShow" ? "opacity-60" : "";
+
+    /// <summary>
+    /// (Ticket 03D) Lý do bóng ma ĐỎ -> nhãn NGẮN tiếng Đức bơm thẳng lên lưới, khớp NGHĨA với
+    /// <c>ErrorInfo.Description</c> mà Server trả khi snap-back (<see cref="AppointmentErrors.FromReason"/>)
+    /// -> tooltip trên lưới == toast báo lỗi, lễ tân đọc một mạch cùng lý do dù chặn ở client hay server.
+    /// Chuỗi rút gọn (không chấm câu) để lọt khối 30' hẹp; comment Việt giữ nguyên quy ước dự án.
+    /// <see cref="ValidationReason.Valid"/> trả rỗng (bóng xanh không cần nhãn).
+    /// </summary>
+    public static string ReasonLabel(ValidationReason reason) => reason switch
+    {
+        ValidationReason.PastCutoff => "Vergangenheit",                  // Giờ đã trôi qua
+        ValidationReason.AfterClosingTime => "Nach Öffnungszeit",        // Quá giờ đóng cửa
+        ValidationReason.CuttingLaneFull => "Schneidestuhl belegt",      // Kẹt ghế cắt
+        ValidationReason.ChemicalLaneFull => "Färben ausgelastet",       // Quá tải nhuộm/hóa chất
+        ValidationReason.StaffPoolFull => "Kein Föhn-Platz frei",        // Quá tải ca sấy — hết thợ rảnh
+        ValidationReason.CustomerDoubleBooked => "Kunde doppelt gebucht",// Trùng lịch khách
+        ValidationReason.StaffColumnBusy => "Platz belegt",              // Ô trên cột thợ này đã có ca (client-only)
+        // Các luật mềm (chỉ khách online mới vấp) — Admin đã thả lỏng nên hầu như không hiện ở đây:
+        ValidationReason.GoldenHourViolation => "Ungünstige Zeit",       // Ngoài khung giờ vàng
+        ValidationReason.CreatesDeadGap => "Lücke entsteht",             // Tạo khoảng chết 30'
+        ValidationReason.FarFutureBigGap => "Zu früh platziert",         // Nhảy vào giữa khoảng trống xa
+        _ => ""                                                          // Valid -> không nhãn
+    };
 }

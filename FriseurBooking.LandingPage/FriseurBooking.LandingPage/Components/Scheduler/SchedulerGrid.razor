@@ -80,14 +80,23 @@
                                                 OnClick="() => OnAppointmentSelected.InvokeAsync(positioned.Dto)" />
                             }
 
-                            @* Bóng ma preview (02b): cùng lớp toạ độ với SchedulerBlock -> đặt trùng khít nơi sẽ render *@
+                            @* Bóng ma preview (02b): cùng lớp toạ độ với SchedulerBlock -> đặt trùng khít nơi sẽ render.
+                               (03D) Bóng ĐỎ bơm nhãn lý do NGẮN (tiếng Đức) ngay giữa khối -> lễ tân đọc được
+                               VÌ SAO bị chặn tại chỗ, khớp nghĩa với toast snap-back nếu server cũng từ chối. *@
                             @if (Preview is { } g && g.StaffId == col.StaffId)
                             {
-                                <div class="absolute inset-x-1 z-20 rounded-[4px] border-2 pointer-events-none transition-colors
+                                <div class="absolute inset-x-1 z-20 flex items-center justify-center overflow-hidden rounded-[4px] border-2 px-1 text-center pointer-events-none transition-colors
                                             @(g.IsValid ? "border-emerald-500 bg-emerald-500/10"
                                                         : "border-red-500 bg-red-500/10")"
                                      style="top:@(TimelineLayout.Px(TimelineLayout.TopPx(g.StartTime)))px;
-                                            height:@(TimelineLayout.Px(g.Duration.TotalMinutes * TimelineLayout.PixelsPerMinute))px;"></div>
+                                            height:@(TimelineLayout.Px(g.Duration.TotalMinutes * TimelineLayout.PixelsPerMinute))px;">
+                                    @if (!g.IsValid)
+                                    {
+                                        <span class="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold leading-tight text-white shadow-sm">
+                                            @SchedulerVisuals.ReasonLabel(g.Reason)
+                                        </span>
+                                    }
+                                </div>
                             }
                         </div>
                         staffIndex++;
