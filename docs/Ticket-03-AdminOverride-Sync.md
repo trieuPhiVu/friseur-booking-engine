@@ -77,7 +77,9 @@ Công thức chung, viết 1 lần mỗi phía, cùng semantics:
 overlap = start < other.EndTime && end > other.StartTime
         && other.CustomerId == thisCustomerId
         && other.AppointmentId != thisAppointmentId   // loại chính nó
+        && thisCustomerId != Guid.Empty               // BỎ QUA khách vô danh
 ```
+> **Chốt khi code:** guard `Guid.Empty`. Khách vô danh / ca chưa gắn CustomerId thật (Empty) KHÔNG được gom thành "cùng 1 khách" → nếu không, mọi ca `Empty` sẽ trùng nhau. Server so trên UTC, end mới = `startUtc + (EndTime-StartTime)` (Reschedule bảo toàn độ dài); Client so trên `DateTimeOffset` của `state.Appointments`.
 
 ### Phạm vi & file — Server
 - ➕ `IAppointmentRepository.HasCustomerOverlapAsync(customerId, startUtc, endUtc, excludeAppointmentId, tx, ct)` (query nằm **trong** Serializable tx của reassign)
@@ -148,7 +150,7 @@ overlap = start < other.EndTime && end > other.StartTime
 | Sub-ticket | Trạng thái |
 |---|---|
 | **03A** Phân lập bối cảnh + `ValidationReason` | ✅ **XONG** — enum `BookingContext`/`ValidationReason`; `BookingEngine.ValidateSlot` (reason) + `IsSlotValid` wrapper bool; L3/L7/L8 gate `SelfBooking`; `AppointmentService` → `AdminOverride` + map reason→Error; **62 Domain + 91 Service test xanh, build 0 lỗi** |
-| **03B** CustomerId overlap (Server + Client) | ⬜ Chưa bắt đầu |
+| **03B** CustomerId overlap (Server + Client) | ✅ **XONG** (chưa commit): ➕ `IAppointmentRepository.HasCustomerOverlapAsync(customerId, startUtc, endUtc, excludeAppointmentId, tx, ct)` + impl (`SELECT EXISTS`, `status='Confirmed'`, chạy trong tx); `AppointmentService` BƯỚC 7.5 (exclude chính ca) + `BookingService.CreateBookingAsync` (exclude=null) → `CustomerDoubleBooked`; Client `SchedulerCoordinator.HasCustomerOverlap` quét `state.Appointments` toàn salon, **bỏ qua `Guid.Empty`**, cắm vào `IsPreviewValid`. **Test: 96 Service + 62 Domain xanh** (reassign trùng khách→chặn+no-update; chồng giờ khác khách→OK; online tự-trùng→chặn+no-insert; coordinator preview chéo cột đỏ/xanh). Mỗi test file gọi create/reassign phải có default mock `HasCustomerOverlapAsync→false` (Moq trả null cho `Result<bool>` un-setup → NRE). |
 | **03C** Client `IsPreviewValid` trả reason + mirror | ⬜ Chưa bắt đầu |
 | **03D** Tooltip lý do + Magnet snap giữ nguyên | ⬜ Chưa bắt đầu |
 | **03E** Test rounding (code đã xong) | ⬜ Chưa bắt đầu |

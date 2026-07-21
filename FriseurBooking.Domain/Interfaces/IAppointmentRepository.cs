@@ -22,4 +22,11 @@ public interface IAppointmentRepository
 
     // Cập nhật thợ + 4 mốc 3-Phase của 1 ca đã có. BẮT BUỘC chạy trong Serializable Transaction do tầng Application cấp.
     Task<Result> UpdateAppointmentAsync(Appointment appointment, IDbTransaction transaction, CancellationToken cancellationToken = default);
+
+    // HARD CONSTRAINT (Ticket 03B): 1 khách KHÔNG được có 2 ca chồng giờ (dù ở 2 cột thợ khác nhau).
+    // Công thức interval-overlap CHUNG với Client (SchedulerCoordinator.HasCustomerOverlap): start < other.End && end > other.Start.
+    // So trên mốc UTC (startUtc/endUtc đã sanitize). excludeAppointmentId: loại chính ca đang kéo (null khi tạo mới).
+    // BẮT BUỘC chạy TRONG Serializable Transaction của reassign/create để check + ghi là 1 khối nguyên tử.
+    Task<Result<bool>> HasCustomerOverlapAsync(Guid customerId, DateTime startUtc, DateTime endUtc,
+        Guid? excludeAppointmentId, IDbTransaction transaction, CancellationToken cancellationToken = default);
 }

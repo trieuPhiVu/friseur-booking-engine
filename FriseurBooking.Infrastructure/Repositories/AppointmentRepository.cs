@@ -354,6 +354,60 @@ public class AppointmentRepository(IDbConnectionFactory connectionFactory) : IAp
         }
     }
 
+    public async Task<Result<bool>> HasCustomerOverlapAsync(Guid customerId, DateTime startUtc, DateTime endUtc,
+        Guid? excludeAppointmentId, IDbTransaction transaction, CancellationToken cancellationToken)
+    {
+        // Interval-overlap CHUNG với Client: 1 khách trùng giờ khi starttime < @EndUtc && endtime > @StartUtc.
+        // Chỉ soi ca 'Confirmed' (đồng bộ GetExistingAppointmentsAsync); Cancelled đã trả slot, NoShow không kẹp khách nữa.
+        // @ExcludeId: loại chính ca đang kéo khỏi phép so (mirror excludeAppointmentId của BuildTimelines).
+        string sql = @"
+            SELECT EXISTS (
+                SELECT 1
+                FROM appointments
+                WHERE customerid = @CustomerId
+                  AND status = 'Confirmed'
+                  AND starttime < @EndUtc
+                  AND endtime   > @StartUtc";
+        if (excludeAppointmentId.HasValue)
+        {
+            sql += " AND id <> @ExcludeId";
+        }
+        sql += ");";
+        try
+        {
+            // Chạy trên connection của transaction để check + ghi nằm chung 1 giao dịch Serializable (nguyên tử, chống race)
+            var connection = transaction.Connection;
+            if (connection is null)
+            {
+                return Result<bool>.Failure(
+                    $"{RepoErrors.ExistingAppointmentsFetchFailed.Description} | Lỗi: Connection của Transaction đã bị đóng hoặc vô hiệu.",
+                    RepoErrors.ExistingAppointmentsFetchFailed);
+            }
+
+            var hasOverlap = await connection.ExecuteScalarAsync<bool>(
+                new CommandDefinition(
+                    sql,
+                    new
+                    {
+                        CustomerId = customerId,
+                        // Ép chặt Kind=Utc trước khi so với cột TIMESTAMPTZ (Npgsql yêu cầu mốc UTC tường minh)
+                        StartUtc = DateTime.SpecifyKind(startUtc, DateTimeKind.Utc),
+                        EndUtc = DateTime.SpecifyKind(endUtc, DateTimeKind.Utc),
+                        ExcludeId = excludeAppointmentId
+                    },
+                    transaction,
+                    cancellationToken: cancellationToken));
+
+            return Result<bool>.Success(hasOverlap);
+        }
+        catch (Exception ex)
+        {
+            return Result<bool>.Failure(
+                $"{RepoErrors.ExistingAppointmentsFetchFailed.Description} | Details: {ex.Message}",
+                RepoErrors.ExistingAppointmentsFetchFailed);
+        }
+    }
+
     // Row phẳng để Dapper map cột SQL -> rồi đẩy qua Appointment.Restore (rehydrate aggregate)
     private sealed record AppointmentRow(
         Guid Id, Guid CustomerId, Guid ServiceId, Guid StaffId, string Token,

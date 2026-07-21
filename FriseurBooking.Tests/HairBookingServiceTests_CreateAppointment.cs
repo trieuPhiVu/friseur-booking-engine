@@ -9,6 +9,7 @@ using FriseurBooking.Application.Services;
 using FriseurBooking.Domain.Constants;
 using FriseurBooking.Domain.Entities;
 using FriseurBooking.Domain.Entities.DTOs;
+using FriseurBooking.Domain.Errors;
 using FriseurBooking.Domain.Interfaces;
 using FriseurBooking.Domain.Results;
 using Moq;
@@ -46,6 +47,12 @@ public class HairBookingServiceTests_CreateAppointment
         _createBookingValidatorMock
             .Setup(v => v.ValidateAsync(It.IsAny<CreateBookingRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new FluentValidation.Results.ValidationResult());
+
+        // Mặc định: khách KHÔNG tự trùng lịch (Ticket 03B) -> mọi happy-path cũ vẫn xanh.
+        _appointmentRepoMock
+            .Setup(x => x.HasCustomerOverlapAsync(It.IsAny<Guid>(), It.IsAny<DateTime>(), It.IsAny<DateTime>(),
+                It.IsAny<Guid?>(), It.IsAny<IDbTransaction>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<bool>.Success(false));
 
         _hairBookingService = new BookingService(
             _connectionFactoryMock.Object,
@@ -154,6 +161,53 @@ public class HairBookingServiceTests_CreateAppointment
 
         // Kiểm tra xem Transaction có được Commit thành công không
         transactionMock.Verify(x => x.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    // Ticket 03B: khách quay lại (upsert khớp SĐT) đã có ca chồng giờ -> chặn CustomerDoubleBooked, KHÔNG insert.
+    [Fact]
+    public async Task CreateBooking_KhachTuTrungLichChongGio_ThiChanCustomerDoubleBooked_KhongInsert()
+    {
+        var request = new CreateBookingRequest
+        {
+            ServiceId = Guid.NewGuid(),
+            StartTime = new DateTimeOffset(2026, 7, 25, 14, 30, 0, TimeSpan.FromHours(2)),
+            FullName = "Bân Triệu",
+            Phone = "017685992706",
+            Email = "ban.trieu@domain.de",
+            Notes = null
+        };
+
+        var (_, transactionMock) = SetupDbTransactionMock();
+
+        var config = new ServiceTimeConfig(30, 0, 15, 0, 3, false, true, "35");
+        _hairServiceRepoMock.Setup(x => x.GetServiceTimeConfigAsync(request.ServiceId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<ServiceTimeConfig>.Success(config));
+        _appointmentRepoMock.Setup(x =>
+                x.GetExistingAppointmentsAsync(It.IsAny<DateOnly>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(new List<AppointmentTimeData>().AsReadOnly()));
+        // Đặt CÙNG NGÀY (daysUntil=0) để không dính Luật 8 (ca nhỏ đặt xa) -> chạm được tới overlap check.
+        _dateTimeMock.Setup(x => x.GetBerlinNow()).Returns(new DateTime(2026, 7, 25, 10, 0, 0, DateTimeKind.Utc));
+
+        var customerId = Guid.NewGuid();
+        _customerRepoMock.Setup(x => x.UpsertCustomerAsync(
+                It.IsAny<Customer>(), It.IsAny<DbTransaction>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<Guid>.Success(customerId));
+
+        // Khách này đã có ca chồng giờ trong salon -> repo báo overlap = true
+        _appointmentRepoMock.Setup(x => x.HasCustomerOverlapAsync(
+                customerId, It.IsAny<DateTime>(), It.IsAny<DateTime>(),
+                null, It.IsAny<IDbTransaction>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<bool>.Success(true));
+
+        // Act
+        var result = await _hairBookingService.CreateBookingAsync(request, CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(AppointmentErrors.CustomerDoubleBooked, result.ErrorInfo);
+        _appointmentRepoMock.Verify(x => x.InsertAppointmentAsync(
+            It.IsAny<Appointment>(), It.IsAny<IDbTransaction>(), It.IsAny<CancellationToken>()), Times.Never);
+        transactionMock.Verify(x => x.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     // REGRESSION (hợp nhất mô hình buffer): service 30' + BUFFER 15' (không styling) phải LƯU footprint

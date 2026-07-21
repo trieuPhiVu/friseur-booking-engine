@@ -329,9 +329,9 @@ public class SchedulerCoordinator(
     }
 
     /// <summary>
-    /// Preview validity — ĐỒNG BỘ 100% chân lý Server Engine (mirror BookingEngine.IsSlotValid):
-    /// đủ giờ đóng cửa + không quá khứ + không va chạm cột đích + KHÔNG vượt cap TOÀN TIỆM.
-    /// (Golden-hour ca ≥3.5h & chống phân mảnh là edge hiếm khi dispatch trong ngày -> để server + snap-back bắt.)
+    /// Preview validity — ĐỒNG BỘ 100% chân lý Server (mirror chế độ AdminOverride của BookingEngine + 03B):
+    /// đủ giờ đóng cửa + không quá khứ + không va chạm cột đích + không trùng lịch cùng khách + KHÔNG vượt cap TOÀN TIỆM.
+    /// (Golden-hour ca ≥3.5h & chống phân mảnh L7/L8 đã được thả lỏng cho Admin -> không soi ở đây.)
     /// </summary>
     private bool IsPreviewValid(AppointmentTimelineDto dragged, StaffColumn col, int block, DateTimeOffset start, TimeSpan duration)
     {
@@ -350,8 +350,29 @@ public class SchedulerCoordinator(
         //     (Rule UX riêng của client: không cho chồng khối trên 1 thợ; server chỉ đếm pool toàn tiệm.)
         if (!IsSlotFree(dragged, col, start, duration)) return false;
 
-        // (4) Không vượt CAP TOÀN TIỆM: lane cắt (1) + lane hóa chất (MaxParallelSlots) + pool sấy (3).
+        // (4) HARD CONSTRAINT (Ticket 03B): 1 khách không được có 2 ca chồng giờ dù ở CỘT THỢ KHÁC —
+        //     mirror AppointmentService.HasCustomerOverlapAsync (chân lý server) để preview khớp API.
+        if (HasCustomerOverlap(dragged, start, duration)) return false;
+
+        // (5) Không vượt CAP TOÀN TIỆM: lane cắt (1) + lane hóa chất (MaxParallelSlots) + pool sấy (3).
         return SalonCapacityAllows(dragged, block);
+    }
+
+    /// <summary>
+    /// Trùng lịch cùng 1 khách trên TOÀN SALON (mọi cột thợ) — công thức interval-overlap CHUNG với
+    /// <c>IAppointmentRepository.HasCustomerOverlapAsync</c>: <c>start &lt; other.End &amp;&amp; end &gt; other.Start</c>.
+    /// Loại chính ca đang kéo (mirror excludeAppointmentId). BỎ QUA CustomerId rỗng (Guid.Empty = khách
+    /// không định danh / dữ liệu chưa gắn khách) để không gom nhầm nhiều ca vô danh thành "cùng 1 khách".
+    /// </summary>
+    private bool HasCustomerOverlap(AppointmentTimelineDto dragged, DateTimeOffset start, TimeSpan duration)
+    {
+        if (dragged.CustomerId == Guid.Empty) return false;
+
+        var end = start + duration;
+        return state.Appointments.Any(a =>
+            a.AppointmentId != dragged.AppointmentId &&
+            a.CustomerId == dragged.CustomerId &&
+            start < a.EndTime && end > a.StartTime);
     }
 
     /// <summary>Ô [start, start+duration) trên cột thợ có trống không (LOẠI chính ca đang kéo)?</summary>

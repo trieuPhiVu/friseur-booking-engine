@@ -273,6 +273,25 @@ public class BookingService(
         var waitingEnd = serviceEnd.AddMinutes(newServiceSegment.WaitingBlocks * blockMinutes);
         var appointmentEndTime = waitingEnd.AddMinutes(newServiceSegment.StylingBlocks * blockMinutes);
 
+        // ==========================================
+        // 🧍 HARD CONSTRAINT — CẤM TỰ TRÙNG LỊCH CÙNG 1 KHÁCH (Ticket 03B)
+        // Khách quay lại (upsert khớp SĐT) không được ôm 2 ca chồng giờ. Nằm TRONG Serializable tx,
+        // dùng CHUNG công thức interval-overlap với Client & reassign. Ca mới -> không loại trừ ai (exclude=null).
+        // ==========================================
+        var overlapResult = await appointmentRepository.HasCustomerOverlapAsync(
+            customerIdResult.Value, sanitizedStartTime, appointmentEndTime,
+            excludeAppointmentId: null, transaction, cancellationToken);
+        if (overlapResult.IsFailure)
+        {
+            return Result<Guid>.Failure(overlapResult.ErrorInfo);
+        }
+        if (overlapResult.Value)
+        {
+            return Result<Guid>.Failure(
+                AppointmentErrors.CustomerDoubleBooked.Description,
+                AppointmentErrors.CustomerDoubleBooked);
+        }
+
         var appointmentResult = Appointment.CreateNew(
             customerId: customerIdResult.Value,
             staffId: SystemConstants.Staff.UnassignedStaffId,

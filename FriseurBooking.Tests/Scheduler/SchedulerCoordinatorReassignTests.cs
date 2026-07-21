@@ -364,6 +364,55 @@ public class SchedulerCoordinatorReassignTests
         _state.DragPreview!.IsValid.Should().BeFalse();
     }
 
+    // ==========================================================
+    // CUSTOMER OVERLAP (Ticket 03B) — 1 khách không được 2 ca chồng giờ, kể cả KHÁC CỘT THỢ.
+    // Mirror AppointmentService.HasCustomerOverlapAsync: quét state.Appointments toàn salon.
+    // ==========================================================
+
+    private static readonly Guid AnnaId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+
+    // Thêm cột thợ thứ 2 (Anna) để dựng kịch bản trùng khách CHÉO CỘT (không phải va chạm cùng cột).
+    private void SeedTwoStaff() => _state.AllStaff = new List<StaffDto>
+    {
+        new() { Id = HoaId, Name = "Hoa", Title = "Stylistin" },
+        new() { Id = AnnaId, Name = "Anna", Title = "Stylistin" },
+    };
+
+    [Fact]
+    public void CustomerOverlap_CungKhachChongGioKhacCot_VienDo()
+    {
+        // Khách X đã có ca ở cột Anna lúc 10:00–10:30. Kéo ca KHÁC của chính khách X (đang ở cột Anna)
+        // sang cột Hoa cũng 10:00 -> cột Hoa trống nhưng TRÙNG KHÁCH -> đỏ (khớp server reject).
+        SeedTwoStaff();
+        var customerX = Guid.NewGuid();
+        var dragged = Appt(_apptId, AnnaId, 9, 0) with { CustomerId = customerX };
+        var otherOfSameCustomer = Appt(Guid.NewGuid(), AnnaId, 10, 0) with { CustomerId = customerX };
+        Seed(dragged, otherOfSameCustomer);
+        _sut.OnDragStart(_apptId);
+
+        // StaffColumns OrderBy Name -> [Anna(0), Hoa(1)]; kéo vào Hoa (index 1) @10:00 (block 2).
+        _sut.OnPreviewMoved(staffIndex: 1, block: 2);
+
+        _state.DragPreview!.StaffId.Should().Be(HoaId);
+        _state.DragPreview.StartTime.Should().Be(At(10, 0));
+        _state.DragPreview.IsValid.Should().BeFalse();   // đỏ vì trùng lịch chính khách X
+    }
+
+    [Fact]
+    public void CustomerOverlap_KhacKhachChongGioKhacCot_VienXanh()
+    {
+        // Đối chứng: ca kề 10:00 ở cột Anna là của KHÁCH KHÁC -> kéo ca sang Hoa @10:00 vẫn hợp lệ.
+        SeedTwoStaff();
+        var dragged = Appt(_apptId, AnnaId, 9, 0) with { CustomerId = Guid.NewGuid() };
+        var otherCustomer = Appt(Guid.NewGuid(), AnnaId, 10, 0) with { CustomerId = Guid.NewGuid() };
+        Seed(dragged, otherCustomer);
+        _sut.OnDragStart(_apptId);
+
+        _sut.OnPreviewMoved(staffIndex: 1, block: 2);
+
+        _state.DragPreview!.IsValid.Should().BeTrue();   // khác khách -> không chặn
+    }
+
     [Fact]
     public async Task OnDrop_ViPhamCapToanTiem_ClientChanTha_KhongGhi()
     {

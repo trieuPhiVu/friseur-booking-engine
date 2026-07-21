@@ -205,6 +205,28 @@ public class AppointmentService(
             }
 
             // ==========================================
+            // 🧍 BƯỚC 7.5: HARD CONSTRAINT — CẤM TRÙNG LỊCH CÙNG 1 KHÁCH (Ticket 03B)
+            // BookingEngine thuần density-array không biết CustomerId -> chân lý này đặt ở Application layer.
+            // Nằm TRONG Serializable tx: check + ghi là 1 khối nguyên tử, chống 2 lễ tân kéo chồng khách cùng lúc.
+            // ==========================================
+            // Reschedule tịnh tiến NGUYÊN KHỐI -> độ dài bảo toàn; suy end mới = start mới + duration hiện tại.
+            var appointmentDuration = appointment.EndTime - appointment.StartTime;
+            var newEndTimeUtc = sanitizedStartTimeUtc + appointmentDuration;
+            var overlapResult = await appointmentRepository.HasCustomerOverlapAsync(
+                appointment.CustomerId, sanitizedStartTimeUtc, newEndTimeUtc,
+                excludeAppointmentId: appointmentId, transaction, cancellationToken);
+            if (overlapResult.IsFailure)
+            {
+                return Result.Failure(overlapResult.ErrorInfo);
+            }
+            if (overlapResult.Value)
+            {
+                return Result.Failure(
+                    AppointmentErrors.CustomerDoubleBooked.Description,
+                    AppointmentErrors.CustomerDoubleBooked);
+            }
+
+            // ==========================================
             // ✍️ BƯỚC 8: ĐỔI TRẠNG THÁI QUA HÀNH VI DOMAIN (gán thợ + tịnh tiến 3 pha)
             // ==========================================
             var assignResult = appointment.AssignStaff(staffId);

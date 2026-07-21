@@ -38,6 +38,12 @@ public class AppointmentServiceTests_ReassignAndReschedule
         _dateTimeMock.Setup(x => x.BerlinTimeZone)
             .Returns(TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"));
 
+        // Mặc định: khách KHÔNG trùng lịch (Ticket 03B) -> mọi test reassign cũ vẫn xanh.
+        _appointmentRepoMock
+            .Setup(x => x.HasCustomerOverlapAsync(It.IsAny<Guid>(), It.IsAny<DateTime>(), It.IsAny<DateTime>(),
+                It.IsAny<Guid?>(), It.IsAny<IDbTransaction>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<bool>.Success(false));
+
         _sut = new AppointmentService(
             _appointmentRepoMock.Object,
             _hairServiceRepoMock.Object,
@@ -63,11 +69,11 @@ public class AppointmentServiceTests_ReassignAndReschedule
     }
 
     // Ca đang kéo (Confirmed, đang ở Sảnh chờ StaffId=Guid.Empty), sẽ bị tịnh tiến sang giờ mới
-    private static Appointment BuildDraggedAppointment(Guid id, Guid serviceId)
+    private static Appointment BuildDraggedAppointment(Guid id, Guid serviceId, Guid? customerId = null)
     {
         var start = new DateTime(2026, 7, 20, 6, 0, 0, DateTimeKind.Utc);
         return Appointment.Restore(
-            id: id, customerId: Guid.NewGuid(), serviceId: serviceId, staffId: Guid.Empty,
+            id: id, customerId: customerId ?? Guid.NewGuid(), serviceId: serviceId, staffId: Guid.Empty,
             token: "tok", startTime: start, serviceEnd: start.AddMinutes(30),
             waitingEnd: start.AddMinutes(30), endTime: start.AddMinutes(45),
             priceAtBooking: "35", status: "Confirmed", isWalkIn: false, notesFromCustomer: null,
@@ -251,6 +257,89 @@ public class AppointmentServiceTests_ReassignAndReschedule
         result.IsFailure.Should().BeTrue();
         result.ErrorInfo.Should().Be(AppointmentErrors.NotFound);
         _connectionFactoryMock.Verify(x => x.CreateConnectionAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Reassign_GayTrungLichCungKhach_ThiChanCustomerDoubleBooked_KhongGhi()
+    {
+        // Ticket 03B: slot hợp lệ (Admin) nhưng khách đã có ca khác chồng giờ ở cột thợ khác
+        // -> Hard Constraint CustomerDoubleBooked chặn, KHÔNG update, KHÔNG commit.
+        var appointmentId = Guid.NewGuid();
+        var serviceId = Guid.NewGuid();
+        var staffId = Guid.NewGuid();
+        var customerId = Guid.NewGuid();
+        var newStartTime = new DateTimeOffset(2026, 7, 20, 11, 0, 0, TimeSpan.FromHours(2));
+
+        var transactionMock = SetupDbTransactionMock();
+
+        _appointmentRepoMock.Setup(x => x.GetByIdAsync(appointmentId, It.IsAny<IDbTransaction>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<Appointment>.Success(BuildDraggedAppointment(appointmentId, serviceId, customerId)));
+        _hairServiceRepoMock.Setup(x => x.GetServiceTimeConfigAsync(serviceId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<ServiceTimeConfig>.Success(LightService));
+        _appointmentRepoMock.Setup(x => x.GetExistingAppointmentsAsync(
+                It.IsAny<DateOnly>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(new List<AppointmentTimeData>().AsReadOnly()));
+        _dateTimeMock.Setup(x => x.GetBerlinNow()).Returns(new DateTime(2026, 7, 20, 9, 30, 0, DateTimeKind.Utc));
+
+        // Khách này đã có ca chồng giờ -> repo báo overlap = true (loại chính ca đang kéo)
+        _appointmentRepoMock.Setup(x => x.HasCustomerOverlapAsync(
+                customerId, It.IsAny<DateTime>(), It.IsAny<DateTime>(),
+                appointmentId, It.IsAny<IDbTransaction>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<bool>.Success(true));
+
+        // Act
+        var result = await _sut.ReassignAndRescheduleAsync(appointmentId, staffId, newStartTime, CancellationToken.None);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.ErrorInfo.Should().Be(AppointmentErrors.CustomerDoubleBooked);
+
+        // Overlap check phải loại CHÍNH ca đang kéo (excludeAppointmentId == appointmentId)
+        _appointmentRepoMock.Verify(x => x.HasCustomerOverlapAsync(
+            customerId, It.IsAny<DateTime>(), It.IsAny<DateTime>(),
+            appointmentId, It.IsAny<IDbTransaction>(), It.IsAny<CancellationToken>()), Times.Once);
+
+        _appointmentRepoMock.Verify(x => x.UpdateAppointmentAsync(
+            It.IsAny<Appointment>(), It.IsAny<IDbTransaction>(), It.IsAny<CancellationToken>()), Times.Never);
+        transactionMock.Verify(x => x.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Reassign_ChongGioNhungKhacKhach_ThiVanGhiThanhCong()
+    {
+        // Ticket 03B: chồng giờ với ca của KHÁCH KHÁC không phải lỗi -> repo overlap=false -> ghi bình thường.
+        var appointmentId = Guid.NewGuid();
+        var serviceId = Guid.NewGuid();
+        var staffId = Guid.NewGuid();
+        var customerId = Guid.NewGuid();
+        var newStartTime = new DateTimeOffset(2026, 7, 20, 11, 0, 0, TimeSpan.FromHours(2));
+
+        var transactionMock = SetupDbTransactionMock();
+
+        _appointmentRepoMock.Setup(x => x.GetByIdAsync(appointmentId, It.IsAny<IDbTransaction>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<Appointment>.Success(BuildDraggedAppointment(appointmentId, serviceId, customerId)));
+        _hairServiceRepoMock.Setup(x => x.GetServiceTimeConfigAsync(serviceId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<ServiceTimeConfig>.Success(LightService));
+        _appointmentRepoMock.Setup(x => x.GetExistingAppointmentsAsync(
+                It.IsAny<DateOnly>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(new List<AppointmentTimeData>().AsReadOnly()));
+        _dateTimeMock.Setup(x => x.GetBerlinNow()).Returns(new DateTime(2026, 7, 20, 9, 30, 0, DateTimeKind.Utc));
+        _appointmentRepoMock.Setup(x => x.UpdateAppointmentAsync(
+                It.IsAny<Appointment>(), It.IsAny<IDbTransaction>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success());
+        // Overlap = false (mặc định constructor) -> khác khách, không đụng nhau
+
+        // Act
+        var result = await _sut.ReassignAndRescheduleAsync(appointmentId, staffId, newStartTime, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        _appointmentRepoMock.Verify(x => x.HasCustomerOverlapAsync(
+            customerId, It.IsAny<DateTime>(), It.IsAny<DateTime>(),
+            appointmentId, It.IsAny<IDbTransaction>(), It.IsAny<CancellationToken>()), Times.Once);
+        _appointmentRepoMock.Verify(x => x.UpdateAppointmentAsync(
+            It.IsAny<Appointment>(), It.IsAny<IDbTransaction>(), It.IsAny<CancellationToken>()), Times.Once);
+        transactionMock.Verify(x => x.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

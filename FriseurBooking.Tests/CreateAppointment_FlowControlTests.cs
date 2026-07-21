@@ -56,6 +56,12 @@ public class CreateAppointment_FlowControlTests
             .Setup(v => v.ValidateAsync(It.IsAny<CreateBookingRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ValidationResult());
 
+        // Mặc định: khách KHÔNG tự trùng lịch (Ticket 03B) -> flow-control cũ không vấp overlap.
+        _appointmentRepoMock
+            .Setup(x => x.HasCustomerOverlapAsync(It.IsAny<Guid>(), It.IsAny<DateTime>(), It.IsAny<DateTime>(),
+                It.IsAny<Guid?>(), It.IsAny<IDbTransaction>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<bool>.Success(false));
+
         _hairBookingService = new BookingService(
             _connectionFactoryMock.Object,
             _hairServiceRepoMock.Object,
