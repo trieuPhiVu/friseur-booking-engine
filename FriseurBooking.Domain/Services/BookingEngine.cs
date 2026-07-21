@@ -8,7 +8,8 @@ namespace FriseurBooking.Domain.Services;
 
 public static class BookingEngine
 {
-    private const int TotalBlocksInDay = 20;
+    // Alias nội bộ TRỎ THẲNG về nguồn chân lý duy nhất -> đổi quy mô lưới chỉ sửa 1 nơi (chống drift).
+    private const int TotalBlocksInDay = SalonConfigConstants.TotalBlocksInDay;
 
     /// <summary>
     /// PHƯƠNG THỨC LÕI: Mô hình hóa danh sách lịch hẹn cũ thành Bản đồ mật độ tải trên RAM.
@@ -98,7 +99,9 @@ public static class BookingEngine
 
         // LUẬT 3 (CHỈ KHÁCH ONLINE): Quy tắc khung giờ vàng (Ca siêu lớn >= 3.5 tiếng bắt buộc phải đặt vào đầu ca sáng, đầu ca chiều hoặc sát giờ đóng cửa để tránh nát lịch)
         if (isSelfBooking &&
-            requestCtx.NewServiceSegment.TotalBlocks >= 7 && i != 0 && i != 9 && i != latestValidBlockIdx)
+            requestCtx.NewServiceSegment.TotalBlocks >= SalonConfigConstants.GoldenHourThresholdBlocks &&
+            i != SalonConfigConstants.MorningAnchorBlock && i != SalonConfigConstants.AfternoonAnchorBlock &&
+            i != latestValidBlockIdx)
             return ValidationReason.GoldenHourViolation;
 
         // ==========================================
@@ -151,7 +154,7 @@ public static class BookingEngine
                 checkIdx--;
             }
             // CẢI TIẾN: checkIdx >= 0 nghĩa là phía trước khoảng trống có một ca bận chặn đầu
-            if (blocksBefore == 1 && checkIdx >= 0) return ValidationReason.CreatesDeadGap;
+            if (blocksBefore == SalonConfigConstants.DeadGapBlocks && checkIdx >= 0) return ValidationReason.CreatesDeadGap;
 
             // Nhánh 2: Quét sang phải (After) - Chỉ chặn nếu bị một ca bận phía sau chặn đuôi
             int blocksAfter = 0;
@@ -162,13 +165,14 @@ public static class BookingEngine
                 checkAfterIdx++;
             }
             // CẢI TIẾN: checkAfterIdx < TotalBlocksInDay nghĩa là phía sau khoảng trống có ca bận chặn đuôi
-            if (blocksAfter == 1 && checkAfterIdx < TotalBlocksInDay) return ValidationReason.CreatesDeadGap;
+            if (blocksAfter == SalonConfigConstants.DeadGapBlocks && checkAfterIdx < TotalBlocksInDay) return ValidationReason.CreatesDeadGap;
 
             // LUẬT 8: Luật phòng thủ ca lớn từ xa (Nếu đặt lịch trước > 3 ngày, ca nhỏ < 2 tiếng không được phép nhảy vào giữa khoảng trống mênh mông >= 4 tiếng)
-            if (requestCtx.NewServiceSegment.TotalBlocks < 4 && requestCtx.DaysUntilBooking > 3)
+            if (requestCtx.NewServiceSegment.TotalBlocks < SalonConfigConstants.SmallServiceMaxBlocks &&
+                requestCtx.DaysUntilBooking > SalonConfigConstants.FarBookingDaysThreshold)
             {
                 int totalContinuousGap = blocksBefore + requestCtx.NewServiceSegment.TotalBlocks + blocksAfter;
-                if (totalContinuousGap >= 8 && blocksBefore > 0 && blocksAfter > 0)
+                if (totalContinuousGap >= SalonConfigConstants.HugeGapBlocks && blocksBefore > 0 && blocksAfter > 0)
                 {
                     return ValidationReason.FarFutureBigGap;
                 }

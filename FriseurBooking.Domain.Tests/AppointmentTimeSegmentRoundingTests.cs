@@ -14,6 +14,7 @@ public class AppointmentTimeSegmentRoundingTests
     // ---------- Pha Service: CEIL, không bao giờ round-down ----------
     [Theory]
     [InlineData(30, 1)]   // khớp đúng
+    [InlineData(31, 2)]   // 1.03 -> 2 (chỉ hơn 1' cũng phải chiếm trọn block sau -> không cho ca khác đè)
     [InlineData(35, 2)]   // 1.17 -> 2 (Round cũ ra 1 = THIẾU giờ thợ)
     [InlineData(40, 2)]   // 1.33 -> 2 (Round cũ ra 1)
     [InlineData(45, 2)]   // 1.5  -> 2
@@ -54,5 +55,31 @@ public class AppointmentTimeSegmentRoundingTests
 
         seg.ServiceBlocks.Should().Be(2);   // 40' -> CEIL 2 block
         seg.StylingBlocks.Should().Be(1);   // 20' -> CEIL 1 block
+    }
+
+    // ---------- ĐỐI XỨNG: lịch cũ (bounds) vs khách mới (minutes) ra CÙNG số block ----------
+    // Bất biến sống còn cho BuildTimelines: cùng cấu hình dịch vụ -> cùng dấu chân block, dù đi qua
+    // factory nào. Lệch ở đây = ca cũ và ca mới đè/hụt lẫn nhau lúc dựng bản đồ tải.
+    [Theory]
+    [InlineData(30, 0, 0, 0)]     // ca cắt 30'
+    [InlineData(35, 0, 20, 0)]    // svc lẻ 35' + styling 20' (đều ceil)
+    [InlineData(40, 15, 40, 0)]   // đủ 3 pha, waiting round
+    [InlineData(45, 45, 45, 0)]   // waiting 1.5 -> round-up 2
+    [InlineData(25, 30, 25, 15)]  // có buffer gộp vào styling
+    public void HaiFactory_CungCauHinh_RaCungSoBlock(int svc, int wait, int sty, int buf)
+    {
+        var fromMinutes = AppointmentTimeSegment.CreateFromMinutes(svc, wait, sty, buf);
+
+        // Dựng mốc DateTime tương ứng: buffer gộp vào pha styling (đúng như CreateFromMinutes cộng sty+buf).
+        var start = new DateTime(2026, 7, 20, 9, 0, 0);
+        var svcEnd = start.AddMinutes(svc);
+        var waitEnd = svcEnd.AddMinutes(wait);
+        var end = waitEnd.AddMinutes(sty + buf);
+        var fromBounds = AppointmentTimeSegment.CreateFromDateTimeBounds(start, svcEnd, waitEnd, end);
+
+        fromBounds.ServiceBlocks.Should().Be(fromMinutes.ServiceBlocks);
+        fromBounds.WaitingBlocks.Should().Be(fromMinutes.WaitingBlocks);
+        fromBounds.StylingBlocks.Should().Be(fromMinutes.StylingBlocks);
+        fromBounds.TotalBlocks.Should().Be(fromMinutes.TotalBlocks);
     }
 }

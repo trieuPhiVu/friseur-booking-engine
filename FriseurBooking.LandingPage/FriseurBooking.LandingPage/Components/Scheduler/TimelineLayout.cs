@@ -1,4 +1,5 @@
 using System.Globalization;
+using FriseurBooking.Domain.Constants;
 using FriseurBooking.Domain.Entities.DTOs;
 
 namespace FriseurBooking.LandingPage.Components.Scheduler;
@@ -11,7 +12,8 @@ namespace FriseurBooking.LandingPage.Components.Scheduler;
 public static class TimelineLayout
 {
     public const int OpenHour = 9;        // Giờ mở cửa tiệm (đồng bộ Domain OpenHour)
-    public const int TotalBlocks = 20;    // 20 block/ngày
+    // TRỎ THẲNG nguồn chân lý domain (SalonConfigConstants) -> lưới UI & Server Engine không bao giờ lệch số block.
+    public const int TotalBlocks = SalonConfigConstants.TotalBlocksInDay;    // 20 block/ngày
     public const int BlockMinutes = 30;   // mỗi block 30 phút
     public const int BlockHeightPx = 64;  // chiều cao 1 block trên màn -> 1 tiếng = 128px
 
