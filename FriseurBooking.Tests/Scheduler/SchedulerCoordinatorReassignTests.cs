@@ -520,6 +520,43 @@ public class SchedulerCoordinatorReassignTests
         _state.DragPreview!.Reason.Should().Be(ValidationReason.CustomerDoubleBooked);
     }
 
+    // ==========================================================
+    // PREVIEW NHẬN-PHA (Ticket 04A follow-up) — kéo ca ngắn vào pha Ủ (Warten) của ca hóa chất:
+    // thợ RẢNH suốt pha Ủ (mirror BookingEngine) -> preview XANH + cờ IsNested (lưới vẽ thụt lề).
+    // Đè vào pha Service (active thật) -> vẫn ĐỎ StaffColumnBusy, KHÔNG nested.
+    // ==========================================================
+
+    [Fact]
+    public void PreviewNhanPha_LongVaoPhaU_XanhVaDanhDauNested()
+    {
+        // Host hóa chất 09:00: Service 09:00–09:30, Warten 09:30–10:30, Styling 10:30–11:00.
+        var host = ApptFull(Guid.NewGuid(), HoaId, 9, 0, 30, 60, 30, isChemical: true, maxParallel: 2);
+        // Ca kéo = cắt 30' đơn pha (đã có thợ Hoa -> magnet tắt, theo ngón tay).
+        var dragged = ApptFull(_apptId, HoaId, 9, 0, 30, 0, 0);
+        Seed(host, dragged);
+        _sut.OnDragStart(_apptId);
+
+        _sut.OnPreviewMoved(staffIndex: 0, block: 1);   // 09:30 = lọt gọn pha Ủ của host
+
+        _state.DragPreview!.StartTime.Should().Be(At(9, 30));
+        _state.DragPreview.Reason.Should().Be(ValidationReason.Valid);   // pha Ủ = thợ rảnh -> KHÔNG StaffColumnBusy
+        _state.DragPreview.IsNested.Should().BeTrue();      // lưới sẽ vẽ thụt lề nổi trên băng Warten
+    }
+
+    [Fact]
+    public void PreviewNhanPha_DeVaoPhaService_DoVaKhongNested()
+    {
+        var host = ApptFull(Guid.NewGuid(), HoaId, 9, 0, 30, 60, 30, isChemical: true, maxParallel: 2);
+        var dragged = ApptFull(_apptId, HoaId, 9, 0, 30, 0, 0);
+        Seed(host, dragged);
+        _sut.OnDragStart(_apptId);
+
+        _sut.OnPreviewMoved(staffIndex: 0, block: 0);   // 09:00 = chồng lên pha Service của host
+
+        _state.DragPreview!.Reason.Should().Be(ValidationReason.StaffColumnBusy);
+        _state.DragPreview.IsNested.Should().BeFalse();
+    }
+
     [Fact]
     public void Reason_KeoVeQuaKhu_PastCutoff()
     {

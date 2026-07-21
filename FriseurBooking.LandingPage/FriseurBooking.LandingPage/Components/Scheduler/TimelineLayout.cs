@@ -212,10 +212,7 @@ public static class TimelineLayout
         var hostOf = new Dictionary<Guid, AppointmentTimelineDto>();
         foreach (var b in all)
         {
-            var host = all.FirstOrDefault(a =>
-                a.AppointmentId != b.AppointmentId && a.IsMultiPhase &&
-                b.StartTime >= a.ServiceEnd && b.EndTime <= a.WaitingEnd);
-
+            var host = FindWaitingHost(b.StartTime, b.EndTime, all, b.AppointmentId);
             if (host is not null && !CollidesActive(b, all, host))
                 hostOf[b.AppointmentId] = host;
         }
@@ -246,29 +243,54 @@ public static class TimelineLayout
     private static DateTimeOffset FindStart(IReadOnlyList<AppointmentTimelineDto> all, Guid id)
         => all.First(a => a.AppointmentId == id).StartTime;
 
-    /// <summary>Các đoạn thợ thực sự BẬN của một ca: pha Service, và pha Styling nếu có
+    /// <summary>
+    /// Tìm host mà khoảng [start,end) LỒNG GỌN vào pha Ủ (Warten) của nó:
+    /// host có gap ủ thật (WaitingEnd > ServiceEnd) và [start,end) ⊆ [host.ServiceEnd, host.WaitingEnd].
+    /// null = không lồng được. Dùng CHUNG cho khối thật (<see cref="PackLanesWithPhases"/>) và bóng ma
+    /// kéo-thả -> luật lồng ĐỒNG BỘ. Xét WaitingEnd>ServiceEnd (gap thật) thay vì cờ IsMultiPhase
+    /// (cờ gộp cả styling -> ca chỉ-styling-không-ủ sẽ không có chỗ lồng).
+    /// </summary>
+    public static AppointmentTimelineDto? FindWaitingHost(
+        DateTimeOffset start, DateTimeOffset end,
+        IEnumerable<AppointmentTimelineDto> items, Guid? excludeId = null)
+        => items.FirstOrDefault(a =>
+            (excludeId is null || a.AppointmentId != excludeId.Value) &&
+            a.WaitingEnd > a.ServiceEnd && start >= a.ServiceEnd && end <= a.WaitingEnd);
+
+    /// <summary>Các đoạn thợ thực sự BẬN: pha Service, và pha Styling nếu có
     /// (pha Ủ [ServiceEnd,WaitingEnd] KHÔNG tính — mirror BookingEngine.BuildTimelines).</summary>
-    private static IEnumerable<(DateTimeOffset Start, DateTimeOffset End)> ActiveSegments(AppointmentTimelineDto a)
+    public static IReadOnlyList<(DateTimeOffset Start, DateTimeOffset End)> ActiveSegments(
+        DateTimeOffset start, DateTimeOffset serviceEnd, DateTimeOffset waitingEnd, DateTimeOffset end)
     {
-        yield return (a.StartTime, a.ServiceEnd);
-        if (a.EndTime > a.WaitingEnd) yield return (a.WaitingEnd, a.EndTime);
+        var segs = new List<(DateTimeOffset, DateTimeOffset)>(2) { (start, serviceEnd) };
+        if (end > waitingEnd) segs.Add((waitingEnd, end));
+        return segs;
     }
 
-    private static bool Overlaps(DateTimeOffset s1, DateTimeOffset e1, DateTimeOffset s2, DateTimeOffset e2)
-        => s1 < e2 && s2 < e1;
+    public static IReadOnlyList<(DateTimeOffset Start, DateTimeOffset End)> ActiveSegments(AppointmentTimelineDto a)
+        => ActiveSegments(a.StartTime, a.ServiceEnd, a.WaitingEnd, a.EndTime);
+
+    /// <summary>Hai tập đoạn active có giao nhau không (interval-overlap từng cặp).</summary>
+    public static bool ActiveSegmentsCollide(
+        IReadOnlyList<(DateTimeOffset Start, DateTimeOffset End)> a,
+        IReadOnlyList<(DateTimeOffset Start, DateTimeOffset End)> b)
+    {
+        foreach (var s1 in a)
+        foreach (var s2 in b)
+            if (s1.Start < s2.End && s2.Start < s1.End) return true;
+        return false;
+    }
 
     /// <summary>B có đụng pha ACTIVE của bất kỳ ca nào khác (ngoài host đang xét) cùng cột không?
     /// Có -> KHÔNG cho lồng, để B ở backbone và lộ đúng cảnh báo trùng thợ.</summary>
     private static bool CollidesActive(
         AppointmentTimelineDto b, IReadOnlyList<AppointmentTimelineDto> all, AppointmentTimelineDto host)
     {
+        var bActive = ActiveSegments(b);
         foreach (var other in all)
         {
             if (other.AppointmentId == b.AppointmentId || other.AppointmentId == host.AppointmentId) continue;
-
-            foreach (var bs in ActiveSegments(b))
-            foreach (var os in ActiveSegments(other))
-                if (Overlaps(bs.Start, bs.End, os.Start, os.End)) return true;
+            if (ActiveSegmentsCollide(bActive, ActiveSegments(other))) return true;
         }
         return false;
     }

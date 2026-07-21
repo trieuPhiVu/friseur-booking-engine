@@ -86,7 +86,9 @@
                                VÌ SAO bị chặn tại chỗ, khớp nghĩa với toast snap-back nếu server cũng từ chối. *@
                             @if (Preview is { } g && g.StaffId == col.StaffId)
                             {
-                                <div class="absolute inset-x-1 z-20 flex items-center justify-center overflow-hidden rounded-[4px] border-2 px-1 text-center pointer-events-none transition-colors
+                                @* (04A) Ghost LỒNG vào pha Ủ -> thụt lề sâu hơn + viền nét đứt, khớp thị giác khối lồng thật. *@
+                                <div class="absolute z-20 flex items-center justify-center overflow-hidden rounded-[4px] border-2 px-1 text-center pointer-events-none transition-colors
+                                            @(g.IsNested ? "inset-x-3 border-dashed" : "inset-x-1")
                                             @(g.IsValid ? "border-emerald-500 bg-emerald-500/10"
                                                         : "border-red-500 bg-red-500/10")"
                                      style="top:@(TimelineLayout.Px(TimelineLayout.TopPx(g.StartTime)))px;

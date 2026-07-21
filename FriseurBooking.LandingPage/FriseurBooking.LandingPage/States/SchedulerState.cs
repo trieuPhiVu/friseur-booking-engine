@@ -124,7 +124,8 @@ public sealed record AppointmentPreview(
     Guid StaffId,
     DateTimeOffset StartTime,
     TimeSpan Duration,
-    ValidationReason Reason)
+    ValidationReason Reason,
+    bool IsNested = false)   // (04A) ghost LỒNG vào pha Ủ host -> lưới vẽ thụt lề + z cao (mirror khối thật)
 {
     public DateTimeOffset EndTime => StartTime + Duration;
 

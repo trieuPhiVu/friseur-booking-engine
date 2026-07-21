@@ -297,8 +297,13 @@ public class SchedulerCoordinator(
         var effectiveBlock = ResolveEffectiveBlock(_dragged, col, block, duration);
         var start = TimelineLayout.StartOfBlock(state.SelectedDate, effectiveBlock, dateTimeProvider.BerlinTimeZone);
 
+        // (04A) Ghost có LỒNG vào pha Ủ của host cùng cột không? -> lưới vẽ thụt lề (mirror khối thật).
+        var nested = TimelineLayout.FindWaitingHost(
+            start, start + duration, col.Items, _dragged.AppointmentId) is not null;
+
         state.SetPreview(new AppointmentPreview(
-            col.StaffId, start, duration, EvaluatePreview(_dragged, col, effectiveBlock, start, duration)));
+            col.StaffId, start, duration,
+            EvaluatePreview(_dragged, col, effectiveBlock, start, duration), nested));
     }
 
     [JSInvokable]
@@ -384,13 +389,24 @@ public class SchedulerCoordinator(
             start < a.EndTime && end > a.StartTime);
     }
 
-    /// <summary>Ô [start, start+duration) trên cột thợ có trống không (LOẠI chính ca đang kéo)?</summary>
+    /// <summary>
+    /// Ô trên cột thợ có trống cho ca đang kéo không (LOẠI chính nó)? NHẬN-PHA (Ticket 04A):
+    /// chỉ tính đụng ở PHA ACTIVE (Service/Styling) — pha Ủ [ServiceEnd,WaitingEnd] coi là RẢNH cả hai phía,
+    /// mirror BookingEngine.BuildTimelines. Nhờ đó ca ngắn lồng gọn vào pha Ủ của ca hóa chất KHÔNG bị
+    /// chặn oan StaffColumnBusy (trước đây so full-interval nên đỏ, lệch chân lý Server).
+    /// Phân rã 3 pha của ca kéo tịnh tiến theo <paramref name="start"/> (giữ nguyên độ dài từng pha).
+    /// </summary>
     private static bool IsSlotFree(AppointmentTimelineDto dragged, StaffColumn col, DateTimeOffset start, TimeSpan duration)
     {
-        var end = start + duration;
+        var draggedActive = TimelineLayout.ActiveSegments(
+            start,
+            start + (dragged.ServiceEnd - dragged.StartTime),
+            start + (dragged.WaitingEnd - dragged.StartTime),
+            start + duration);
+
         return !col.Items.Any(a =>
             a.AppointmentId != dragged.AppointmentId &&
-            start < a.EndTime && end > a.StartTime);
+            TimelineLayout.ActiveSegmentsCollide(draggedActive, TimelineLayout.ActiveSegments(a)));
     }
 
     /// <summary>
