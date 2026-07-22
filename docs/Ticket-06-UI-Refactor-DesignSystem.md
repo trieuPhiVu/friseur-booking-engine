@@ -122,6 +122,15 @@ Các file UI liên quan và vướng mắc phát hiện được:
 ### ~~06G — Header cột thợ kiểu Slack (avatar + dot + capacity bar)~~ → **TÁCH TICKET RIÊNG**
 - Cần dữ liệu mới (avatar URL, sức chứa) mà `StaffColumn` chưa có → đụng repo/DTO, ra ngoài phạm vi "thuần-UI" của Ticket 06. Ghi nhận làm sau.
 
+### 06I — Bám sát `DesignSystemSpec` từng dòng + dứt điểm lỗi render mốc giờ ✅ XONG
+> Pass rà lại `SchedulerBlock` theo spec iPad Native và xử lý 2 lỗi trình bày phát hiện khi kiểm mắt.
+- ✅ **Accent Bar dạng pill thụt-vào:** đổi thanh accent từ dán mép full-height sang `absolute left-1 top-1.5 bottom-1.5 w-[4px] rounded-full` (đúng spec §1, vạch nổi tách mép). Padding nội dung `pl-3 → pl-2.5` để chừa vạch.
+- ✅ **ServiceName ở CẢ 2 nhánh:** chuyển dòng mô tả tổng dịch vụ vào `Header()` dùng chung (`<p class="mb-1 mt-0.5 truncate text-[10px] font-normal text-slate-500">`) — trước đây ca **đa pha bị thiếu** (vi phạm spec §3). Bỏ bản lặp `text-[11px]` ở nhánh ca đơn.
+- ✅ **Đồng bộ token pha active:** `bg-fuchsia-100/70 text-fuchsia-900 → bg-fuchsia-50/70 text-fuchsia-950`; tên pha `font-bold → font-semibold` (spec §4).
+- ✅ **Fix chèn đè mốc giờ (ca 09:00–10:15):** mỗi Phase Pill về `flex min-h-[22px] items-center justify-between px-1.5 py-0.5`; mốc giờ góc phải gộp về **1 dòng nghèo** `HH:mm–HH:mm` (bỏ 2 `<span class="block">` xếp dọc gây trào `overflow`).
+- ✅ **Compact Mode (ca < 30', vd 11:30–11:50):** thêm `IsCompact => (EndTime−StartTime) < 30 phút`; render nhánh ưu tiên cao nhất — 1 dòng ngang canh giữa `flex items-center gap-1.5 truncate pr-10 text-[11px]` (giờ mono + viết-tắt màu theo `AvatarColor` + tên khách truncate). Ca ≥ 30' giữ layout 3 dòng / multi-phase.
+- ✅ **Test:** `SchedulerVisualsTokenTests` cập nhật cho `AvatarColor`/`SourceLabel`/`ServiceAccent` (fuchsia) — 38 test xanh.
+
 ---
 
 ## 5. Quyết định đã chốt (Decisions)

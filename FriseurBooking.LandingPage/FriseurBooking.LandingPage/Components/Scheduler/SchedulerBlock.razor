@@ -2,81 +2,122 @@
 @using FriseurBooking.Domain.Entities.DTOs
 
 @* Khối ca trên lưới Đề-các. Màu/viền tính theo CurrentTime do lưới cha bơm xuống (Timer mỗi phút),
-   nên khi giờ trôi qua, card tự bừng màu rêu hoặc nháy viền đất nung mà không cần thao tác tay. *@
+   nên khi giờ trôi qua, card tự bừng màu hoặc nháy viền cảnh báo mà không cần thao tác tay. *@
 @* data-appointment-id + data-draggable (chỉ ca Confirmed) + touch-action:none: mở khoá kéo-thả
    Reschedule cho khối ĐÃ nằm trên lưới (mirror SchedulerInboxCard của Sảnh chờ). Ca Done/NoShow/Cancelled
    không gắn data-draggable -> chỉ click mở popup (backend cũng chặn đổi lịch ca không-Confirmed). *@
-@* (06C) Da thẻ tách 2 TRỤC ĐỘC LẬP: accent-border trái = loại dịch vụ (ServiceAccent),
-   nền/viền = trạng thái + trục thời gian (SurfaceClass: white mặc định, ring xanh khi đang diễn ra,
-   đỏ khi lố giờ, xám/hồng chìm khi Done/NoShow). Bỏ hẳn mô hình "nhuộm đen cả thẻ khi live" cũ.
-   (06E) Ca lồng (IsNested) NUỐT trọn skin sang amber nét-đứt — KHÔNG chồng SurfaceClass/accent lên
-   để tránh 2 lớp bg/border đá nhau theo thứ tự purge (xem CardSkin). *@
+@* Da thẻ tách 2 TRỤC ĐỘC LẬP:
+     • Loại dịch vụ  = 1 thanh Accent Bar ĐỒNG NHẤT (absolute, full-height, w-4px) ở lề trái
+       -> KHÔNG dùng border-left rời rạc trên từng khối (tránh "gãy màu" nửa trên/nửa dưới).
+     • Trạng thái + trục thời gian = nền/viền thẻ (SurfaceClass: white mặc định, ring xanh khi đang diễn ra,
+       đỏ khi lố giờ, xám/hồng chìm khi Done/NoShow).
+   Ca lồng (IsNested) NUỐT trọn skin sang amber nét-đứt -> KHÔNG có Accent Bar, KHÔNG chồng SurfaceClass. *@
 <button type="button"
         @onclick="OnClick"
         data-appointment-id="@Appt.AppointmentId"
         data-draggable="@DraggableAttr"
         style="@BlockStyle"
-        class="absolute z-10 min-h-[44px] rounded-lg overflow-hidden text-left cursor-pointer
-               transition-all duration-75 active:scale-[0.98]
-               hover:z-20 hover:shadow-md focus:outline-none focus:z-20 focus:ring-2 focus:ring-blue-500
+        class="absolute z-10 flex min-h-[44px] flex-col overflow-hidden rounded-2xl text-left cursor-pointer outline-none
+               transition-all duration-75 hover:z-20 hover:shadow-md active:scale-[0.98] active:shadow-sm
                @CardSkin()">
 
-    @* (04A/06E) Ca lồng vào pha Ủ của khách khác -> nhãn góc "Eingeschoben" (chèn vào) amber để lễ tân đọc ngay
-       đây là ca MƯỢN giờ ngấm thuốc, phân biệt với split-đỏ trùng thợ. *@
+    @* (Spec §1) Accent Bar 1 DẢI ĐỒNG NHẤT dạng pill THỤT-VÀO — chỉ ca thường (ca lồng dùng skin amber).
+       left-1 + top/bottom-1.5 tách khỏi mép, rounded-full bo 2 đầu, z-20 nổi trên nền/band. *@
+    @if (!IsNested)
+    {
+        <div class="absolute left-1 top-1.5 bottom-1.5 z-20 w-[4px] rounded-full @SchedulerVisuals.ServiceAccent(Appt)"></div>
+    }
+
+    @* Cụm badge góc trên-phải — loại trừ nhau qua if/else nên KHÔNG bao giờ chồng lên nhau. *@
     @if (IsNested)
     {
-        <span class="absolute right-0.5 top-0.5 z-10 rounded bg-amber-500 px-1 text-[8px] font-semibold uppercase tracking-wide text-white shadow-sm">
+        @* Ca MƯỢN pha Ủ của khách khác -> nhãn "Eingeschoben" amber để lễ tân đọc ngay. *@
+        <span class="absolute right-1 top-1 z-30 rounded-md bg-amber-100 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-amber-800 shadow-sm">
             Eingeschoben
         </span>
     }
-    @* (06D) Chip số-phận góc phải: chỉ ca Done/NoShow (Confirmed/Cancelled -> StatusChip null).
-       Không đụng ca lồng vì ca lồng luôn Confirmed -> hai nhãn góc không bao giờ chồng nhau. *@
     else if (SchedulerVisuals.StatusChip(Appt.Status) is { } chip)
     {
-        <span class="absolute right-0.5 top-0.5 z-10 rounded px-1 py-0.5 text-[9px] font-semibold shadow-sm @chip.Class">
+        @* Chip số-phận: chỉ ca Done/NoShow (Confirmed/Cancelled -> null). *@
+        <span class="absolute right-1 top-1 z-30 rounded-md px-1.5 py-0.5 text-[9px] font-semibold shadow-sm @chip.Class">
             @chip.Label
         </span>
     }
-    @* (06H) Cụm góc phải cho ca Confirmed: icon nguồn cô đọng (🌐 Online / 📞 Direct).
-       Chung một góc với chip số-phận & nhãn Eingeschoben (loại trừ nhau qua if/else) -> không bao giờ chồng. *@
     else
     {
+        @* (Lỗi 4) Ca Confirmed -> pill nguồn: ICON + CHỮ (🌐 Online / 📞 Telefon…), không còn mỗi chữ trơ. *@
         var src = SchedulerVisuals.SourceGridIcon(Appt.BookingSource);
-        <span class="absolute right-0.5 top-0.5 z-10 rounded bg-white/70 px-1 py-0.5 text-[10px] leading-none shadow-sm"
-              title="@src.Title">@src.Icon</span>
+        <span class="absolute right-1 top-1 z-30 inline-flex items-center gap-1 rounded-full bg-slate-100/90 px-2 py-0.5 text-[10px] font-medium text-slate-600 shadow-sm"
+              title="@src.Title">
+            <span class="leading-none">@src.Icon</span>
+            <span>@SchedulerVisuals.SourceLabel(Appt.BookingSource)</span>
+        </span>
     }
 
-    @if (Appt.IsMultiPhase)
+    @if (IsCompact)
     {
-        var serviceH = TimelineLayout.SpanPx(Appt.StartTime, Appt.ServiceEnd);
-        var waitingH = TimelineLayout.SpanPx(Appt.ServiceEnd, Appt.WaitingEnd);
-        var stylingH = TimelineLayout.SpanPx(Appt.WaitingEnd, Appt.EndTime);
-        var waitMin = (int)Math.Round((Appt.WaitingEnd - Appt.ServiceEnd).TotalMinutes);
+        @* (Fix 2) Ca SIÊU NGẮN (< 30') — thẻ quá thấp cho layout 3 dòng -> COMPACT: dồn giờ + viết-tắt +
+           tên khách trên MỘT dòng ngang, canh giữa theo chiều cao thẻ. pr-10 chừa cụm badge góc phải. *@
+        <div class="flex h-full w-full items-center overflow-hidden py-0.5 pl-2.5 pr-1">
+            <div class="flex items-center gap-1.5 truncate pr-10 text-[11px]">
+                <span class="shrink-0 font-mono font-black text-slate-800">@Appt.StartTime.ToString("HH:mm")</span>
+                <span class="shrink-0 font-black leading-none @SchedulerVisuals.AvatarColor(Appt.MaskedCustomerName)">@SchedulerVisuals.Initials(Appt.MaskedCustomerName)</span>
+                <span class="truncate font-bold text-slate-900">@Appt.MaskedCustomerName</span>
+            </div>
+        </div>
+    }
+    else if (Appt.IsMultiPhase && Appt.WaitingEnd > Appt.ServiceEnd)
+    {
+        // (Điểm 3) DTO KHÔNG có collection Phases -> guard ngữ nghĩa tương đương: cờ IsMultiPhase VÀ
+        // có pha Ủ THẬT (WaitingEnd > ServiceEnd, mirror FindWaitingHost). Ca thường (Schnitt…) rơi else.
+        // Chiều cao cả thẻ = tổng phút (grid slot cố định); Header chiếm px auto, 3 pha lấp phần còn lại
+        // theo TỶ LỆ PHÚT bằng flex-grow (gap + padding ăn bớt đều nhau -> vẫn cân đối).
+        var serviceMin = Math.Max(1, (Appt.ServiceEnd - Appt.StartTime).TotalMinutes);
+        var waitMin = Math.Max(1, (Appt.WaitingEnd - Appt.ServiceEnd).TotalMinutes);
+        var stylingMin = Math.Max(1, (Appt.EndTime - Appt.WaitingEnd).TotalMinutes);
+        var waitMinLabel = (int)Math.Round((Appt.WaitingEnd - Appt.ServiceEnd).TotalMinutes);
 
-        <div class="flex h-full w-full flex-col">
-            @* Pha Service (bận tay): nền tím siêu nhạt = đang làm chủ động *@
-            <div class="overflow-hidden bg-purple-50/60 px-1.5 pt-1 font-medium text-purple-950 sm:px-2.5"
-                 style="height:@(TimelineLayout.Px(serviceH))px">
-                @Content()
+        @* HEADER ĐỘC LẬP trên cùng: mốc giờ tổng + info khách. TUYỆT ĐỐI không có emoji ở đây. *@
+        <div class="shrink-0 pb-1 pl-2.5 pr-12 pt-1.5">
+            @Header()
+        </div>
+
+        @* (Điểm 1) Cụm 3 pha THỤT LÙI vào trong thẻ: container có padding + gap-0.5 (2px) tách khỏi mép & khỏi
+           nhau nhưng SÁT ruler giờ hết mức; mỗi pha rounded-lg + border riêng -> card con (đổi từ "band liền").
+           (Điểm 2) Mỗi pha neo Top-Left (items-start): tên+emoji trái, mốc giờ pha phải. *@
+        <div class="flex min-h-0 flex-1 flex-col gap-0.5 px-1.5 pb-1.5">
+            @* Pha 1 — Tönung (active) *@
+            <div class="flex min-h-[22px] items-center justify-between gap-1 overflow-hidden rounded-lg border border-fuchsia-100 bg-fuchsia-50/70 px-1.5 py-0.5 text-fuchsia-950"
+                 style="flex-grow:@TimelineLayout.Px(serviceMin);flex-basis:0">
+                <span class="flex min-w-0 items-center gap-1 truncate text-[10px] font-semibold">
+                    <span class="leading-none">🎨</span>Tönung
+                </span>
+                <span class="shrink-0 font-mono text-[9px] font-bold">@Appt.StartTime.ToString("HH:mm")–@Appt.ServiceEnd.ToString("HH:mm")</span>
             </div>
-            @* Pha Warten (ngấm thuốc): thợ rảnh tay, có thể gối đầu ca khác -> nền xám dịu + nét đứt + ⏳.
-               (06H) Câu cô đọng tiếng Đức KÈM thời lượng thật -> lễ tân đọc ngay "thợ rảnh bao lâu". *@
-            <div class="flex items-center justify-center gap-1 overflow-hidden border-y border-dashed border-slate-300 bg-slate-100/90 px-1 text-slate-600"
-                 style="height:@(TimelineLayout.Px(waitingH))px">
-                <span class="text-[11px] leading-none">⏳</span>
-                <span class="truncate text-[10px] italic tracking-wide">Einwirkzeit (@waitMin Min) – frei</span>
+            @* Pha 2 — Einwirkzeit (Ủ, thợ rảnh): viền nét đứt tách rõ khỏi 2 pha active. *@
+            <div class="flex min-h-[22px] items-center justify-between gap-1 overflow-hidden rounded-lg border border-dashed border-slate-300 bg-slate-100/70 px-1.5 py-0.5 text-slate-600"
+                 style="flex-grow:@TimelineLayout.Px(waitMin);flex-basis:0">
+                <span class="flex min-w-0 items-center gap-1 truncate text-[10px] font-semibold">
+                    <span class="leading-none">⏳</span>Einwirkzeit (@waitMinLabel Min)
+                </span>
+                <span class="shrink-0 font-mono text-[9px] font-bold text-slate-500">@Appt.ServiceEnd.ToString("HH:mm")–@Appt.WaitingEnd.ToString("HH:mm")</span>
             </div>
-            @* Pha Styling (bận tay trở lại): cùng nền tím active *@
-            <div class="overflow-hidden bg-purple-50/60 px-1.5 pb-1 text-purple-950 sm:px-2.5"
-                 style="height:@(TimelineLayout.Px(stylingH))px">
-                <span class="text-[10px] uppercase tracking-[0.15em]">Styling</span>
+            @* Pha 3 — Föhnen & Styling (active) *@
+            <div class="flex min-h-[22px] items-center justify-between gap-1 overflow-hidden rounded-lg border border-fuchsia-100 bg-fuchsia-50/70 px-1.5 py-0.5 text-fuchsia-950"
+                 style="flex-grow:@TimelineLayout.Px(stylingMin);flex-basis:0">
+                <span class="flex min-w-0 items-center gap-1 truncate text-[10px] font-semibold">
+                    <span class="leading-none">💇</span>Föhnen &amp; Styling
+                </span>
+                <span class="shrink-0 font-mono text-[9px] font-bold text-fuchsia-700">@Appt.WaitingEnd.ToString("HH:mm")–@Appt.EndTime.ToString("HH:mm")</span>
             </div>
         </div>
     }
     else
     {
-        <div class="h-full w-full overflow-hidden p-1.5 sm:p-2.5">
-            @Content()
+        @* (Điểm 3) Ca thường (Schnitt/Trockenhaarschnitt…) IsMultiPhase=false HOẶC không có pha Ủ:
+           1 KHỐI ĐƠN duy nhất = Header (đã kèm tên dịch vụ). Không vẽ pha, không emoji. *@
+        <div class="flex h-full w-full flex-col overflow-hidden py-1.5 pl-2.5 pr-2">
+            @Header()
         </div>
     }
 </button>
@@ -95,6 +136,11 @@
 
     [Parameter] public EventCallback OnClick { get; set; }
 
+    // (Fix 2) Ca dưới 30' -> thẻ quá thấp cho layout đứng 3 dòng -> bật COMPACT (1 dòng ngang).
+    // Ngưỡng bám lưới 30' của engine (1 block); ca lồng amber vẫn ưu tiên skin riêng nhưng nội dung
+    // cũng gọn theo compact khi ngắn.
+    private bool IsCompact => (Appt.EndTime - Appt.StartTime).TotalMinutes < 30;
+
     // Chỉ ca Confirmed mới cho kéo Reschedule (mirror guard backend AssignStaff/Reschedule).
     private bool IsDraggable => Appt.Status == "Confirmed";
 
@@ -104,30 +150,28 @@
     // Ca kéo được cần touch-action:none để Safari iPad không tự cuộn khi rê ngón.
     private string BlockStyle => IsDraggable ? PositionStyle + ";touch-action:none" : PositionStyle;
 
-    // Tiêu đề khối (giờ + khách đã ẩn danh sẵn từ backend + dịch vụ) — cắt chữ nghiêm ngặt, không vỡ khung.
-    // (06C) Giờ dùng font-mono (số đều), tên khách đậm slate-800 to hơn ở laptop (sm:), phụ đề slate-500.
-    @* (06H) Mốc giờ chừa lề phải (pr-6) để không chui dưới cụm góc source-icon/chip số-phận.
-       Dòng tên = avatar tròn viết-tắt (ẩn danh, suy từ MaskedCustomerName) + tên đậm. TUYỆT ĐỐI không
-       đính đuôi SĐT lên card lưới (GDPR màn công cộng) — SĐT chỉ hiện trong popup nội bộ. *@
-    private RenderFragment Content() =>@<text>
-        <div class="truncate pr-6 font-mono text-[11px] leading-none text-slate-500">
+    // HEADER dùng chung cho ca đơn & ca đa pha: mốc giờ TỔNG (font-mono đậm) + avatar viết-tắt (không nền
+    // tròn, màu theo tên) + tên khách. Giờ chừa pr đủ để không chui dưới cụm badge góc. KHÔNG chứa emoji.
+    // TUYỆT ĐỐI không đính SĐT lên card lưới (GDPR màn công cộng) — SĐT chỉ hiện trong popup nội bộ.
+    private RenderFragment Header() =>@<text>
+        <div class="truncate pr-12 font-mono text-[13px] font-black leading-none text-slate-800">
             @Appt.StartTime.ToString("HH:mm")–@Appt.EndTime.ToString("HH:mm")
         </div>
         <div class="mt-0.5 flex items-center gap-1">
-            <span class="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[8px] font-bold text-slate-600 sm:h-5 sm:w-5 sm:text-[9px]">
+            <span class="shrink-0 text-xs font-black leading-none @SchedulerVisuals.AvatarColor(Appt.MaskedCustomerName)">
                 @SchedulerVisuals.Initials(Appt.MaskedCustomerName)
             </span>
-            <span class="truncate text-xs font-bold leading-tight text-slate-800 sm:text-sm">@Appt.MaskedCustomerName</span>
+            <span class="truncate text-xs font-bold leading-tight text-slate-900">@Appt.MaskedCustomerName</span>
         </div>
-        <div class="truncate text-[10px] leading-tight text-slate-500">@Appt.ServiceName</div>
+        @* (Spec §3) Mô tả tổng dịch vụ — BẮT BUỘC ở CẢ ca đơn LẪN ca đa pha, ngay dưới tên khách. *@
+        <p class="mb-1 mt-0.5 truncate text-[10px] font-normal leading-tight text-slate-500">@Appt.ServiceName</p>
     </text>;
 
-    // (06E) Da thẻ HOÀN CHỈNH tính một lần: ca lồng -> skin amber nét-đứt tự-chứa (KHÔNG kèm accent/surface
-    // để hai lớp bg/border không đá nhau theo thứ tự @source purge); ca thường -> accent loại DV + surface
-    // trạng-thái/thời-gian. shadow đi kèm từng nhánh (lồng nổi md, thường sm). z-index ca lồng do lưới
-    // bơm inline (z-index:20) đè lên z-10 tĩnh, nên không cần lặp lại ở đây.
+    // Da thẻ tính một lần: ca lồng -> skin amber nét-đứt tự-chứa (KHÔNG kèm accent/surface để 2 lớp bg/border
+    // không đá nhau theo thứ tự @source purge); ca thường -> shadow-xs + nền/viền theo trạng-thái + trục thời
+    // gian (SurfaceClass). Accent loại-DV KHÔNG nằm ở đây mà là thanh <div> absolute bên trong.
     private string CardSkin()
         => IsNested
             ? "shadow-md bg-amber-50/90 border-2 border-dashed border-amber-400 text-amber-950"
-            : $"shadow-sm {SchedulerVisuals.ServiceAccent(Appt)} {SchedulerVisuals.SurfaceClass(Appt, CurrentTime)}";
+            : $"shadow-xs {SchedulerVisuals.SurfaceClass(Appt, CurrentTime)}";
 }

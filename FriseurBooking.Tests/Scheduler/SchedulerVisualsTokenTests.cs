@@ -6,7 +6,7 @@ namespace FriseurBooking.Tests.Scheduler;
 
 /// <summary>
 /// (Ticket 06A — Design Tokens) Khóa hành vi các hàm map class Tailwind của Color Restraint System:
-///  • <see cref="SchedulerVisuals.ServiceAccent"/>: loại dịch vụ -> accent-border trái đúng màu (blue/purple/teal).
+///  • <see cref="SchedulerVisuals.ServiceAccent"/>: loại dịch vụ -> màu nền Accent Bar (blue/fuchsia/teal).
 ///  • <see cref="SchedulerVisuals.SurfaceClass"/>: Status trước, trục thời gian sau (NoShow/Done chìm, live=ring, lố giờ=đỏ).
 ///  • <see cref="SchedulerVisuals.StatusChip"/>: chỉ Done/NoShow có chip; còn lại null.
 /// </summary>
@@ -35,20 +35,20 @@ public class SchedulerVisualsTokenTests
     // ---------- ServiceAccent: 3 nhánh loại dịch vụ ----------
     [Fact]
     public void ServiceAccent_Cutting_Blue()
-        => SchedulerVisuals.ServiceAccent(Dto(cutting: true)).Should().Be("border-l-4 border-l-blue-600");
+        => SchedulerVisuals.ServiceAccent(Dto(cutting: true)).Should().Be("bg-blue-600");
 
     [Fact]
-    public void ServiceAccent_Chemical_Purple()
-        => SchedulerVisuals.ServiceAccent(Dto(chemical: true)).Should().Be("border-l-4 border-l-purple-600");
+    public void ServiceAccent_Chemical_Fuchsia()
+        => SchedulerVisuals.ServiceAccent(Dto(chemical: true)).Should().Be("bg-fuchsia-600");
 
     [Fact]
     public void ServiceAccent_Other_Teal()
-        => SchedulerVisuals.ServiceAccent(Dto()).Should().Be("border-l-4 border-l-teal-500");
+        => SchedulerVisuals.ServiceAccent(Dto()).Should().Be("bg-teal-500");
 
     [Fact]
     public void ServiceAccent_CuttingUuTienTruocChemical()
         => SchedulerVisuals.ServiceAccent(Dto(cutting: true, chemical: true))
-            .Should().Be("border-l-4 border-l-blue-600");
+            .Should().Be("bg-blue-600");
 
     // ---------- SurfaceClass: Status ưu tiên trước trục thời gian ----------
     [Fact]
@@ -67,19 +67,19 @@ public class SchedulerVisualsTokenTests
             .Should().Be("bg-rose-50/40 border-2 border-rose-500");
 
     [Fact]
-    public void SurfaceClass_ConfirmedDangDienRa_RingXanh()
+    public void SurfaceClass_ConfirmedDangDienRa_NenXanhVienMem()
         => SchedulerVisuals.SurfaceClass(Dto("Confirmed"), T(10, 15)) // Start <= now <= End
-            .Should().Be("bg-white border border-slate-300/90 ring-2 ring-blue-500");
+            .Should().Be("bg-blue-50/50 border border-blue-300");
 
     [Fact]
     public void SurfaceClass_ConfirmedSapToi_TrangMacDinh()
         => SchedulerVisuals.SurfaceClass(Dto("Confirmed"), T(9, 0))   // now < StartTime
-            .Should().Be("bg-white border border-slate-300/90");
+            .Should().Be("bg-white border border-slate-200/80");
 
     [Fact]
     public void SurfaceClass_Cancelled_TrangMacDinh_KhongVienDoDuLoGio()
         => SchedulerVisuals.SurfaceClass(Dto("Cancelled"), T(11, 30)) // lố giờ nhưng không phải Confirmed
-            .Should().Be("bg-white border border-slate-300/90");
+            .Should().Be("bg-white border border-slate-200/80");
 
     // ---------- StatusChip: chỉ Done/NoShow ----------
     [Fact]
@@ -126,6 +126,38 @@ public class SchedulerVisualsTokenTests
         s.Icon.Should().Be("📞");
         s.Title.Should().Be("Direkt");
     }
+
+    // ---------- (spec) AvatarColor: màu chữ theo tên, ổn định & thuộc palette ----------
+    [Fact]
+    public void AvatarColor_OnDinh_CungTenCungMau()
+        => SchedulerVisuals.AvatarColor("Alex M.")
+            .Should().Be(SchedulerVisuals.AvatarColor("Alex M."));
+
+    [Theory]
+    [InlineData("Alex M.")]
+    [InlineData("Gast")]
+    [InlineData("Zoë K.")]
+    public void AvatarColor_ThuocPaletteSpec(string name)
+        => new[] { "text-blue-600", "text-fuchsia-600", "text-emerald-600", "text-amber-600", "text-rose-600" }
+            .Should().Contain(SchedulerVisuals.AvatarColor(name));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void AvatarColor_Rong_SlateTrungTinh(string? name)
+        => SchedulerVisuals.AvatarColor(name).Should().Be("text-slate-500");
+
+    // ---------- (spec) SourceLabel: nhãn nguồn tiếng Đức cho pill ----------
+    [Theory]
+    [InlineData("Online", "Online")]
+    [InlineData("App", "App")]
+    [InlineData("Phone", "Telefon")]
+    [InlineData("WalkIn", "Walk-in")]
+    [InlineData("Internal", "Intern")]
+    [InlineData("", "Direkt")]
+    public void SourceLabel_MapDung(string source, string expected)
+        => SchedulerVisuals.SourceLabel(source).Should().Be(expected);
 
     // ---------- (06H) Initials: viết tắt từ tên ĐÃ ẩn danh (GDPR) ----------
     [Theory]

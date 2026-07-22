@@ -13,16 +13,49 @@ namespace FriseurBooking.LandingPage.Components.Scheduler;
 public static class SchedulerVisuals
 {
     /// <summary>
-    /// (Ticket 06) Accent-border TRÁI 4px phân loại dịch vụ — độc lập với trạng thái thẻ:
-    /// Cắt/Tạo kiểu = blue-600, Hóa chất (nhuộm/tẩy) = purple-600, Dưỡng/Gội/Sấy = teal-500
-    /// (dùng teal tránh trùng emerald/Done).
+    /// (Ticket 06 → spec iPad Native) MÀU NỀN cho vạch Accent Bar dọc bo tròn ở lề trái — phân loại
+    /// dịch vụ, độc lập trạng thái thẻ: Cắt/Tạo kiểu = blue-600, Hóa chất (nhuộm/tẩy) = fuchsia-600,
+    /// Dưỡng/Gội/Sấy = teal-500 (teal tránh trùng emerald/Done). Trả CHỈ class bg để razor bơm vào
+    /// thanh &lt;span&gt; absolute (không còn dùng border-l).
     /// </summary>
     public static string ServiceAccent(AppointmentTimelineDto a)
     {
-        if (a.IsCutting) return "border-l-4 border-l-blue-600";
-        if (a.IsChemical) return "border-l-4 border-l-purple-600";
-        return "border-l-4 border-l-teal-500";
+        if (a.IsCutting) return "bg-blue-600";
+        if (a.IsChemical) return "bg-fuchsia-600";
+        return "bg-teal-500";
     }
+
+    /// <summary>
+    /// (Spec Customer Info) Màu CHỮ cho avatar viết-tắt (KHÔNG nền tròn) — suy TỪ tên đã ẩn danh qua
+    /// hash ổn định để mỗi khách một tông cố định giữa các lần render. Palette bám spec
+    /// (blue/fuchsia/emerald/amber/rose-600); rỗng -> slate-500 trung tính.
+    /// </summary>
+    public static string AvatarColor(string? maskedName)
+    {
+        if (string.IsNullOrWhiteSpace(maskedName)) return "text-slate-500";
+        var h = 0;
+        foreach (var c in maskedName) h = (h * 31 + c) & 0x7fffffff;   // hash ổn định, không dựa random
+        return AvatarInk[h % AvatarInk.Length];
+    }
+
+    private static readonly string[] AvatarInk =
+    {
+        "text-blue-600", "text-fuchsia-600", "text-emerald-600", "text-amber-600", "text-rose-600",
+    };
+
+    /// <summary>
+    /// (Spec Source Badge) Nhãn nguồn đặt tiếng Đức cho pill xám ở góc phải card lưới. Pill dùng CHUNG
+    /// một tông slate (không màu theo nguồn) -> chỉ cần chuỗi nhãn ở đây.
+    /// </summary>
+    public static string SourceLabel(string source) => source switch
+    {
+        "Online" => "Online",
+        "App" => "App",
+        "Phone" => "Telefon",
+        "WalkIn" => "Walk-in",
+        "Internal" => "Intern",
+        _ => "Direkt"
+    };
 
     /// <summary>
     /// (Ticket 06) Nền + viền thẻ ca theo TRẠNG THÁI trước, TRỤC THỜI GIAN sau. Thay hẳn mô hình cũ
@@ -30,7 +63,8 @@ public static class SchedulerVisuals
     ///  1. NoShow  -> hồng chìm (đã bùng).
     ///  2. Done    -> xám chìm (đã xong).
     ///  3. Confirmed &amp; đã quá EndTime -> viền đỏ (lố giờ / cần chú ý).
-    ///  4. Confirmed &amp; đang trong khung giờ -> nền trắng + ring xanh nhẹ (đang diễn ra — nhận biết chính qua now-line).
+    ///  4. Confirmed &amp; đang trong khung giờ -> nền xanh RẤT nhạt + viền xanh mềm (đang diễn ra) — thay
+    ///     ring-2 chói cũ để dịu mắt & không chọi Accent Bar lề trái (nhận biết chính vẫn qua now-line).
     ///  5. Còn lại (sắp tới / Cancelled v1) -> nền trắng mặc định.
     /// </summary>
     public static string SurfaceClass(AppointmentTimelineDto a, DateTimeOffset now) => a.Status switch
@@ -40,8 +74,8 @@ public static class SchedulerVisuals
         _ when now > a.EndTime && a.Status == "Confirmed"
             => "bg-rose-50/40 border-2 border-rose-500",
         _ when now >= a.StartTime && now <= a.EndTime && a.Status == "Confirmed"
-            => "bg-white border border-slate-300/90 ring-2 ring-blue-500",
-        _ => "bg-white border border-slate-300/90"
+            => "bg-blue-50/50 border border-blue-300",
+        _ => "bg-white border border-slate-200/80"
     };
 
     /// <summary>
