@@ -1,4 +1,5 @@
 @page "/scheduler"
+@layout FriseurBooking.LandingPage.Components.Layout.SchedulerLayout
 @namespace FriseurBooking.LandingPage.Components.Pages
 @using FriseurBooking.Application.Interfaces
 @using FriseurBooking.LandingPage.Components.Scheduler
@@ -18,20 +19,30 @@
 @* MÀN ĐIỀU PHỐI TRỰC TIẾP (lễ tân/anh Hưng). Read-only: lưới thời gian + sảnh chờ + popup xem chi tiết.
    Kế thừa render mode InteractiveServer từ <Routes> (không khai lại ở page để khỏi trùng với ancestor).
    HubConnection lắng nghe SchedulerHub -> có ca mới thì tự nạp lại đúng ngày đang xem. *@
-<div class="min-h-screen bg-slate-100 px-4 py-4 text-slate-800 antialiased md:px-6">
+@* (07B) Bg + cuộn do SchedulerLayout lo (shell h-screen + <main> overflow). Page chỉ giữ padding nội dung.
+   Bỏ min-h-screen/bg để không tạo vùng cuộn thứ hai đè lên vùng cuộn của layout. *@
+<div class="px-4 pb-4 md:px-6">
 
-    @* ============ BOARD TOOLBAR (07A): điều hướng ngày + đồng hồ + kết nối + đếm tải ============ *@
-    <SchedulerToolbar SelectedDate="State.SelectedDate"
-                      CurrentTime="_currentTime"
-                      IsLoading="State.IsLoading"
-                      Connection="_connection"
-                      TermineCount="State.Appointments.Count"
-                      WartenCount="State.InboxItems.Count"
-                      OnPrevDay="() => Coordinator.ShiftDayAsync(-1, _pageToken)"
-                      OnNextDay="() => Coordinator.ShiftDayAsync(1, _pageToken)"
-                      OnToday="() => Coordinator.GoToTodayAsync(_pageToken)"
-                      OnRefresh="() => Coordinator.RefreshAsync(_pageToken)"
-                      OnDatePicked="OnDatePicked" />
+    @* ============ BOARD TOOLBAR (07A): điều hướng ngày + đồng hồ + kết nối + đếm tải ============
+       (07B) Bọc lớp "sticky top-0" + nền slate + pt-4 -> Toolbar dính chặt đỉnh vùng cuộn <main>,
+       chừa 16px thở phía trên và che content cuộn bên dưới bằng nền trang (khỏi lộ mép khối). *@
+    <div class="sticky top-0 z-40 bg-slate-100 pt-4">
+        <SchedulerToolbar SelectedDate="State.SelectedDate"
+                          CurrentTime="_currentTime"
+                          IsLoading="State.IsLoading"
+                          Connection="_connection"
+                          TermineCount="State.Appointments.Count"
+                          WartenCount="State.WartelisteCount"
+                          OnPrevDay="() => Coordinator.ShiftDayAsync(-1, _pageToken)"
+                          OnNextDay="() => Coordinator.ShiftDayAsync(1, _pageToken)"
+                          OnToday="() => Coordinator.GoToTodayAsync(_pageToken)"
+                          OnRefresh="() => Coordinator.RefreshAsync(_pageToken)"
+                          OnDatePicked="OnDatePicked" />
+
+        @* (07C) Bộ lọc client-side (Mitarbeiter / Status / Quelle) — nằm trong vùng sticky cùng Toolbar
+           nên cuộn lưới vẫn thấy; tự inject SchedulerState và lọc reactive lưới + Sảnh chờ. *@
+        <SchedulerFilter />
+    </div>
 
     @* ============ BÁO LỖI (nếu có) ============ *@
     @if (!string.IsNullOrEmpty(State.ErrorMessage))
@@ -53,8 +64,9 @@
                            OnAppointmentSelected="Coordinator.ShowDetail" />
         </div>
 
-        @* Sảnh chờ (sidebar cố định bề ngang trên màn rộng, xuống dưới khi hẹp) *@
-        <div class="w-full shrink-0 lg:w-72">
+        @* Sảnh chờ (sidebar cố định bề ngang trên màn rộng, xuống dưới khi hẹp).
+           (07B) Chuẩn hóa khung 2 vùng: Grid flex-1 + Warteliste w-80 (nới từ w-72 cho card thở hơn). *@
+        <div class="w-full shrink-0 lg:w-80">
             <DispatchInbox Items="State.InboxItems" OnItemSelected="Coordinator.ShowDetail" />
         </div>
     </div>

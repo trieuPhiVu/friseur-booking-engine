@@ -1,0 +1,98 @@
+@namespace FriseurBooking.LandingPage.Components.Layout
+@inherits LayoutComponentBase
+@using FriseurBooking.LandingPage.States
+@inject SchedulerState State
+
+@* (Ticket 07B) LAYOUT RIÊNG cho Live-Scheduler — SẠCH bóng NavMenu marketing.
+   Kiến trúc 2 tầng kiểu Jira:
+     • Tầng trên = GLOBAL NAV (brand salon + tab module + ô tìm kiếm) — CỐ ĐỊNH, không cuộn.
+     • Tầng dưới = <main> là VÙNG CUỘN DUY NHẤT. Shell "h-screen overflow-hidden" KHÓA CỨNG cuộn
+       của body -> Board Toolbar (07A) trong page chỉ cần "sticky top-0" là dính chặt đỉnh vùng cuộn
+       một cách mượt mà (không cần biết chiều cao Global Nav, không dội body-scroll).
+   Search P1: ghi thẳng SchedulerState.SetSearch -> lưới + Sảnh chờ tự lọc reactive (client-side). *@
+<div class="flex h-screen flex-col overflow-hidden bg-slate-100 text-slate-800 antialiased">
+
+    @* ============ TẦNG TRÊN: GLOBAL NAV (cố định, không cuộn) ============ *@
+    <header class="z-50 flex shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 py-2 shadow-sm md:gap-4 md:px-6">
+
+        @* ---------- 1. BRAND / SALON (single-tenant hardcode; chừa chỗ branch-switcher) ---------- *@
+        <a href="/scheduler" class="flex shrink-0 items-center gap-2 focus-visible:outline-none">
+            <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-800 text-sm font-black text-white">H</span>
+            <span class="hidden text-sm font-bold tracking-tight text-slate-800 sm:inline">Hung Style</span>
+        </a>
+
+        @* Gạch dọc phân tách brand | tab *@
+        <span class="hidden h-6 w-px bg-slate-200 sm:block"></span>
+
+        @* ---------- 2. TAB MODULE (Tagesplan active; còn lại "Demnächst") ---------- *@
+        <nav class="flex min-w-0 items-center gap-1">
+            @* Tagesplan — module đang mở (active). *@
+            <a href="/scheduler"
+               class="rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+               aria-current="page">
+                Tagesplan
+            </a>
+
+            @* Placeholder — chưa có trang. Disabled + badge "Demnächst" (ẩn nhãn trên màn hẹp, chỉ badge). *@
+            @foreach (var tab in _comingSoon)
+            {
+                <span class="hidden cursor-not-allowed items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-400 md:inline-flex"
+                      title="@tab – Demnächst verfügbar">
+                    @tab
+                    <span class="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Demnächst</span>
+                </span>
+            }
+        </nav>
+
+        @* ---------- 3. GLOBAL SEARCH (đẩy sát phải; P1 = lọc trong ngày đang xem) ---------- *@
+        <div class="relative ml-auto w-40 shrink-0 sm:w-56 md:w-72">
+            @* Icon kính lúp *@
+            <svg class="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                 fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                      d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+            </svg>
+
+            <input type="search" value="@State.SearchQuery" @oninput="OnSearchInput"
+                   placeholder="Kunde, Service, Ref…" aria-label="Termine im Tag suchen"
+                   class="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-8 text-sm text-slate-700 placeholder:text-slate-400
+                          focus-visible:border-slate-300 focus-visible:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" />
+
+            @* Nút xóa (chỉ hiện khi có từ khóa) *@
+            @if (State.HasSearch)
+            {
+                <button type="button" @onclick="ClearSearch" aria-label="Suche zurücksetzen"
+                        class="absolute right-1.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-200 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                    <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2.4" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            }
+        </div>
+    </header>
+
+    @* ============ TẦNG DƯỚI: VÙNG CUỘN DUY NHẤT ============ *@
+    <main class="min-h-0 flex-1 overflow-y-auto">
+        @Body
+    </main>
+</div>
+
+@* Khung thông báo lỗi mặc định của Blazor (blazor.web.js bám #blazor-error-ui). Giữ ở layout scheduler
+   vì trang này KHÔNG còn qua MainLayout nữa -> lỗi runtime vẫn có chỗ hiện. *@
+<div id="blazor-error-ui" class="hidden fixed bottom-0 left-0 right-0 z-[9999] bg-amber-50 border-t border-amber-200 p-4 text-sm text-amber-800 flex justify-between items-center shadow-2xl">
+    <div>
+        An unhandled error has occurred.
+        <a href="" class="reload font-bold underline hover:text-amber-900 ml-1">Reload</a>
+    </div>
+    <a class="dismiss cursor-pointer text-base px-2 hover:bg-amber-100 rounded-lg">🗙</a>
+</div>
+
+@code {
+    // Tab module chưa có trang -> hiện disabled + badge "Demnächst". Mở dần khi các module này ra đời.
+    private static readonly string[] _comingSoon = ["Kunden", "Services", "Statistik"];
+
+    // Gõ vào ô tìm kiếm -> ghi thẳng kho trạng thái; lưới + Sảnh chờ tự lọc reactive qua OnStateChanged.
+    private void OnSearchInput(ChangeEventArgs e) => State.SetSearch(e.Value?.ToString() ?? "");
+
+    private void ClearSearch() => State.SetSearch("");
+}

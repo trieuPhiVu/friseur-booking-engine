@@ -34,6 +34,108 @@ public class SchedulerState
     public AppointmentTimelineDto? SelectedAppointment { get; set; }
 
     // ==========================================================
+    // Ô TÌM KIẾM (Ticket 07B) — lọc client-side các ca TRONG NGÀY ĐANG XEM.
+    // Ô Search nằm ở Global Nav (SchedulerLayout) nhưng ghi thẳng vào kho này -> lưới + Sảnh chờ
+    // cùng phản ứng qua OnStateChanged, không cần luồng riêng. Full-text cross-day để ticket sau.
+    // ==========================================================
+
+    private string _searchQuery = "";
+
+    /// <summary>Từ khóa lọc hiện hành (rỗng = không lọc). Set qua <see cref="SetSearch"/> để bắn re-render.</summary>
+    public string SearchQuery => _searchQuery;
+
+    /// <summary>Có đang áp bộ lọc tìm kiếm không (bỏ qua chuỗi toàn khoảng trắng).</summary>
+    public bool HasSearch => !string.IsNullOrWhiteSpace(_searchQuery);
+
+    /// <summary>Đặt từ khóa lọc; dedup để gõ trùng giá trị không kích hoạt re-render thừa.</summary>
+    public void SetSearch(string? query)
+    {
+        var next = query ?? "";
+        if (_searchQuery == next) return;
+        _searchQuery = next;
+        NotifyStateChanged();
+    }
+
+    /// <summary>
+    /// Khớp 1 ca với từ khóa (case-insensitive contains) trên các trường lễ tân hay tra:
+    /// tên khách (đầy đủ + ẩn danh), SĐT, mã tra cứu, dịch vụ, tên thợ. Không có từ khóa -> khớp hết.
+    /// </summary>
+    private bool MatchesSearch(AppointmentTimelineDto a)
+    {
+        if (!HasSearch) return true;
+        var q = _searchQuery.Trim();
+        return Contains(a.CustomerName, q)
+            || Contains(a.MaskedCustomerName, q)
+            || Contains(a.CustomerPhone, q)
+            || Contains(a.BookingRef, q)
+            || Contains(a.ServiceName, q)
+            || Contains(a.StaffName, q);
+    }
+
+    private static bool Contains(string? value, string term) =>
+        value?.Contains(term, StringComparison.OrdinalIgnoreCase) == true;
+
+    // ==========================================================
+    // BỘ LỌC BOARD TOOLBAR (Ticket 07C) — lọc client-side, KHÔNG đụng query DB.
+    //  • Mitarbeiter: ẩn/hiện nguyên CỘT thợ (theo Id).
+    //  • Status: ẩn ca theo trạng thái (VD giấu Done/NoShow cho gọn — ăn khớp Ticket 05).
+    //  • Quelle: ẩn ca theo nguồn đặt (Online/Phone/WalkIn/Internal).
+    // Mô hình "tập ẩn": rỗng = hiện tất (mặc định không lọc). Cùng cơ chế reactive như Search
+    // (mutate + NotifyStateChanged) -> lưới + Sảnh chờ tự vẽ lại. WartelisteCount vẫn KHÔNG bị lọc.
+    // ==========================================================
+
+    private readonly HashSet<Guid> _hiddenStaff = [];
+    private readonly HashSet<string> _hiddenStatuses = [];
+    private readonly HashSet<string> _hiddenSources = [];
+
+    /// <summary>Cột thợ này có đang hiện không (mặc định hiện; nằm trong tập ẩn -> khuất).</summary>
+    public bool IsStaffVisible(Guid staffId) => !_hiddenStaff.Contains(staffId);
+
+    /// <summary>Trạng thái này có đang hiện không (mặc định hiện).</summary>
+    public bool IsStatusVisible(string status) => !_hiddenStatuses.Contains(status);
+
+    /// <summary>Nguồn đặt này có đang hiện không (mặc định hiện).</summary>
+    public bool IsSourceVisible(string source) => !_hiddenSources.Contains(source);
+
+    /// <summary>Bật/tắt hiển thị 1 cột thợ. Bắn re-render khi tập ẩn đổi.</summary>
+    public void ToggleStaff(Guid staffId) => Toggle(_hiddenStaff, staffId);
+
+    /// <summary>Bật/tắt hiển thị 1 trạng thái.</summary>
+    public void ToggleStatus(string status) => Toggle(_hiddenStatuses, status);
+
+    /// <summary>Bật/tắt hiển thị 1 nguồn đặt.</summary>
+    public void ToggleSource(string source) => Toggle(_hiddenSources, source);
+
+    private void Toggle<T>(HashSet<T> hidden, T value)
+    {
+        // Đang ẩn -> hiện lại; đang hiện -> ẩn đi. Cả 2 nhánh đều đổi tập nên luôn re-render.
+        if (!hidden.Remove(value)) hidden.Add(value);
+        NotifyStateChanged();
+    }
+
+    /// <summary>Có ít nhất 1 bộ lọc đang bật (khác Search) -> Toolbar hiện nút "zurücksetzen".</summary>
+    public bool HasActiveFilters => _hiddenStaff.Count + _hiddenStatuses.Count + _hiddenSources.Count > 0;
+
+    /// <summary>Số cột/trạng thái/nguồn đang bị ẩn theo từng nhóm -> badge đếm trên nút dropdown.</summary>
+    public int HiddenStaffCount => _hiddenStaff.Count;
+    public int HiddenStatusCount => _hiddenStatuses.Count;
+    public int HiddenSourceCount => _hiddenSources.Count;
+
+    /// <summary>Xóa TẤT CẢ bộ lọc (không đụng Search). Chỉ re-render nếu thật sự có gì đang lọc.</summary>
+    public void ClearFilters()
+    {
+        if (!HasActiveFilters) return;
+        _hiddenStaff.Clear();
+        _hiddenStatuses.Clear();
+        _hiddenSources.Clear();
+        NotifyStateChanged();
+    }
+
+    /// <summary>Khớp 1 ca với bộ lọc Status + Quelle (Mitarbeiter lọc ở tầng cột, không ở đây).</summary>
+    private bool MatchesFilters(AppointmentTimelineDto a) =>
+        !_hiddenStatuses.Contains(a.Status) && !_hiddenSources.Contains(a.BookingSource);
+
+    // ==========================================================
     // DỮ LIỆU DẪN XUẤT (derived) — tách cột thợ khỏi hòm thư điều phối
     // ==========================================================
 
@@ -41,24 +143,33 @@ public class SchedulerState
     /// Các cột dọc của lưới = DANH BẠ THỢ THẬT (AllStaff), KHÔNG còn suy ra từ ca hẹn.
     /// Mỗi thợ ghép danh sách ca của riêng mình từ Appointments (rỗng thì cột vẫn hiện, không ca nào).
     /// Nhờ vậy ngày chưa có ca / ca nằm hết ở Sảnh chờ vẫn không làm lưới trắng bóc.
+    /// (07B) Áp bộ lọc tìm kiếm: cột thợ vẫn hiện nguyên nhưng chỉ giữ ca khớp từ khóa.
+    /// (07C) Bộ lọc Mitarbeiter ẩn nguyên cột; Status/Quelle lọc ca bên trong cột.
     /// </summary>
     public IReadOnlyList<StaffColumn> StaffColumns =>
         AllStaff
-            .Where(s => s.Id != WartelisteStaffId)
+            .Where(s => s.Id != WartelisteStaffId && IsStaffVisible(s.Id))
             .Select(s => new StaffColumn(
                 s.Id,
                 s.Name,
                 s.Title,
-                Appointments.Where(a => a.StaffId == s.Id).ToList()))
+                Appointments.Where(a => a.StaffId == s.Id && MatchesSearch(a) && MatchesFilters(a)).ToList()))
             .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
-    /// <summary>Hòm thư điều phối: ca chưa gán thợ (Warteliste) đang chờ lễ tân xếp chỗ.</summary>
+    /// <summary>Hòm thư điều phối: ca chưa gán thợ (Warteliste) đang chờ lễ tân xếp chỗ
+    /// (đã lọc theo Search 07B + Status/Quelle 07C; bộ lọc Mitarbeiter không áp vì Sảnh chờ không thuộc cột thợ).</summary>
     public IReadOnlyList<AppointmentTimelineDto> InboxItems =>
         Appointments
-            .Where(a => a.StaffId == WartelisteStaffId)
+            .Where(a => a.StaffId == WartelisteStaffId && MatchesSearch(a) && MatchesFilters(a))
             .OrderBy(a => a.StartTime)
             .ToList();
+
+    /// <summary>
+    /// Số ca đang chờ xếp (Warteliste) của CẢ NGÀY — KHÔNG áp bộ lọc tìm kiếm. Đếm tải trên Toolbar
+    /// phải phản ánh khối lượng thực của ngày, không tụt/nhảy theo từ khóa đang gõ.
+    /// </summary>
+    public int WartelisteCount => Appointments.Count(a => a.StaffId == WartelisteStaffId);
 
     // ==========================================================
     // BÓNG MA KÉO-THẢ (Ticket 02b) — TÁCH HẲN khỏi Appointments (chân lý DB).

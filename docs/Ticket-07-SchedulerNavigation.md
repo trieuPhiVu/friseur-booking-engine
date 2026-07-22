@@ -33,9 +33,9 @@
 ## 🗺️ Lộ trình (roadmap) & thứ tự thực hiện
 
 ```
-P0  ─ 07A  Board Toolbar nền tảng (tách + Jira + đồng hồ + kết nối + đếm tải)
-P1  ─ 07B  Layout riêng + Global Nav (brand + tab + search)
-    └ 07C  Filter (Mitarbeiter / Status / Quelle) trên toolbar
+P0  ─ 07A  Board Toolbar nền tảng (tách + Jira + đồng hồ + kết nối + đếm tải)  ✅
+P1  ─ 07B  Layout riêng + Global Nav (brand + tab + search)                    ✅
+    └ 07C  Filter (Mitarbeiter / Status / Quelle) trên toolbar                 ✅
 P2  ─ 07D  "Neuer Termin" — tạo ca nhanh cho lễ tân (WalkIn/Internal)
     └ 07E  View tuần (Woche)  ← có thể TÁCH ticket riêng
 🔒  ─ (chặn)  User-menu + phân quyền route  ← phụ thuộc ticket Auth
@@ -76,16 +76,25 @@ Làm tuần tự; **07A giao được độc lập** và mang giá trị ngay. 0
 
 ## 🎫 Lộ trình P1
 
-### 07B — Layout riêng + Global Nav
+### 07B — Layout riêng + Global Nav ✅ XONG
 **Mục tiêu:** tách scheduler khỏi NavMenu marketing; dựng tầng điều hướng module.
-- ➕ `Components/Layout/SchedulerLayout.razor` — layout gọn (không marketing nav); `SchedulerPage` khai `@layout SchedulerLayout`.
-- ➕ Global Nav (tầng trên toolbar): **brand/salon** (single-tenant hardcode giờ; chừa chỗ branch-switcher), **tab module** `Tagesplan` (active) · Kunden · Services · Statistik (placeholder `disabled`/tooltip "sắp có" — chưa có trang), **global search** (tìm khách/`BookingRef`).
-- Search P1 tối thiểu: lọc trong ngày đang xem (client-side trên state) — full-text cross-day để ticket sau.
 
-### 07C — Filter trên Board Toolbar
-**Mục tiêu:** lễ tân lọc nhanh cột/ca.
-- Dropdown **Mitarbeiter** (ẩn/hiện cột thợ), **Status** (ẩn Done/NoShow — ăn khớp [[ticket5-status-lifecycle]]), **Quelle** (Online/Phone/WalkIn/Internal). Lọc **client-side** trên `state.StaffColumns`/`InboxItems`, không đụng query.
-- Nhãn/màu filter qua `SchedulerVisuals` (tái dùng `SourceLabel`/`StatusBadge`).
+**Đã làm:**
+- ✅ `Components/Layout/SchedulerLayout.razor` — layout RIÊNG, 2 tầng kiểu Jira: **Global Nav** (cố định, không cuộn) + `<main>` là vùng cuộn DUY NHẤT. Shell `h-screen overflow-hidden` khóa body-scroll → Board Toolbar (07A) chỉ cần `sticky top-0` là dính chặt đỉnh vùng cuộn (không dội body). `SchedulerPage` khai `@layout SchedulerLayout`; bỏ `min-h-screen/bg` ở page để không tạo vùng cuộn thứ hai.
+- ✅ **Global Nav:** brand/salon "Hung Style" (single-tenant hardcode; chừa chỗ branch-switcher), tab module `Tagesplan` (active) · Kunden · Services · Statistik (`disabled` + badge "Demnächst" — chưa có trang), **global search** ghi thẳng `SchedulerState.SetSearch`.
+- ✅ **Search client-side (trong ngày đang xem):** `SchedulerState.SetSearch` + `MatchesSearch` (tên khách/ẩn-danh, SĐT, `BookingRef`, dịch vụ, tên thợ, case-insensitive) → `StaffColumns`/`InboxItems` tự lọc; `WartelisteCount` KHÔNG bị lọc (đếm tải cả ngày). Full-text cross-day để ticket sau.
+- ✅ **Khung 2 vùng chuẩn hóa:** Grid `flex-1` + Warteliste phải (nới `w-72` → `w-80`); Toolbar 07A `sticky top-0`. KHÔNG dựng cột trái (chốt: giữ 2 vùng).
+- ✅ **Test:** `SchedulerStateSearchTests` (7 ca) — lọc theo từ khóa trên cột + Sảnh chờ, dedup re-render, đếm tải không lọc.
+
+### 07C — Filter trên Board Toolbar ✅ XONG
+**Mục tiêu:** lễ tân lọc nhanh cột/ca — thuần client-side, không đụng query DB.
+
+**Đã làm:**
+- ✅ `Components/Scheduler/SchedulerFilter.razor` — 3 dropdown kiểu Jira: **Mitarbeiter** (ẩn/hiện nguyên CỘT thợ theo `Id`), **Status** (`Confirmed`/`Done`/`NoShow` — giấu Done/NoShow cho gọn, ăn khớp [[ticket5-status-lifecycle]]), **Quelle** (`Online`/`Phone`/`WalkIn`/`Internal`). Component tự `@inject SchedulerState` + mutate thẳng (mirror ô Search); đóng/mở bằng `_open` (không JS) + 1 backdrop trong suốt bắt click-ra-ngoài.
+- ✅ **State lọc trong `SchedulerState`:** 3 tập ẩn (`_hiddenStaff`/`_hiddenStatuses`/`_hiddenSources`) — rỗng = hiện tất. `ToggleStaff/Status/Source`, `ClearFilters`, `HasActiveFilters`, `Hidden*Count`. `StaffColumns` áp Mitarbeiter (ẩn cột) + `MatchesFilters` (Status/Quelle trong cột); `InboxItems` áp Status/Quelle (Sảnh chờ không thuộc cột thợ). `WartelisteCount` vẫn KHÔNG bị lọc.
+- ✅ **Nhãn/màu tái dùng `SchedulerVisuals`:** `StatusBadge` (pill trạng thái) + `SourceLabel` (nhãn nguồn Đức). Class Tailwind literal đầy đủ (purge-safe).
+- ✅ Đặt trong vùng `sticky top-0` cùng Toolbar → cuộn lưới vẫn thấy filter.
+- ✅ **Test:** `SchedulerStateFilterTests` (9 ca) — ẩn cột Mitarbeiter, giấu Status/Quelle trên cột lẫn Sảnh chờ, `WartelisteCount` không lọc, `ClearFilters` gỡ sạch, dedup re-render.
 
 ---
 

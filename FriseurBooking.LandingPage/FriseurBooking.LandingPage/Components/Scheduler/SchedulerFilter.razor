@@ -1,0 +1,171 @@
+@namespace FriseurBooking.LandingPage.Components.Scheduler
+@using FriseurBooking.Domain.Entities.DTOs
+@using FriseurBooking.LandingPage.States
+@inject SchedulerState State
+
+@* (Ticket 07C) BỘ LỌC trên Board Toolbar — 3 dropdown kiểu Jira: Mitarbeiter / Status / Quelle.
+   Lọc THUẦN client-side qua SchedulerState (không đụng query DB). Component tự inject kho trạng thái
+   và mutate thẳng (mirror ô Search ở SchedulerLayout) -> lưới + Sảnh chờ tự vẽ lại reactive.
+   Đóng/mở dropdown quản bằng _open (không cần JS); 1 backdrop trong suốt bắt click-ra-ngoài để đóng. *@
+<div class="relative mb-4 flex flex-wrap items-center gap-2">
+
+    @* Nhãn cụm lọc (icon phễu) — ẩn chữ trên màn hẹp, giữ icon. *@
+    <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" />
+        </svg>
+        <span class="hidden sm:inline">Filter</span>
+    </span>
+
+    @* ---------- 1. MITARBEITER (ẩn/hiện cột thợ) ---------- *@
+    @{ var staff = State.AllStaff.Where(s => s.Id != SchedulerState.WartelisteStaffId).ToList(); }
+    <div class="relative">
+        <button type="button" @onclick="() => Toggle(Menu.Staff)" class="@TriggerClass(Menu.Staff)">
+            Mitarbeiter
+            @if (State.HiddenStaffCount > 0)
+            {
+                <span class="@CountBadgeClass">@State.HiddenStaffCount</span>
+            }
+            <span class="@ChevronClass">▾</span>
+        </button>
+        @if (_open == Menu.Staff)
+        {
+            <div class="@PanelClass">
+                @foreach (var s in staff)
+                {
+                    <button type="button" @onclick="() => State.ToggleStaff(s.Id)" class="@RowClass">
+                        <span class="@BoxClass(State.IsStaffVisible(s.Id))">@(State.IsStaffVisible(s.Id) ? "✓" : "")</span>
+                        <span class="truncate">@s.Name</span>
+                    </button>
+                }
+                @if (staff.Count == 0)
+                {
+                    <p class="px-2 py-1.5 text-xs text-slate-400">Keine Mitarbeiter.</p>
+                }
+            </div>
+        }
+    </div>
+
+    @* ---------- 2. STATUS (ẩn Done/NoShow… — ăn khớp Ticket 05) ---------- *@
+    <div class="relative">
+        <button type="button" @onclick="() => Toggle(Menu.Status)" class="@TriggerClass(Menu.Status)">
+            Status
+            @if (State.HiddenStatusCount > 0)
+            {
+                <span class="@CountBadgeClass">@State.HiddenStatusCount</span>
+            }
+            <span class="@ChevronClass">▾</span>
+        </button>
+        @if (_open == Menu.Status)
+        {
+            <div class="@PanelClass">
+                @foreach (var status in Statuses)
+                {
+                    var badge = SchedulerVisuals.StatusBadge(status);
+                    <button type="button" @onclick="() => State.ToggleStatus(status)" class="@RowClass">
+                        <span class="@BoxClass(State.IsStatusVisible(status))">@(State.IsStatusVisible(status) ? "✓" : "")</span>
+                        <span class="rounded px-1.5 py-0.5 text-[11px] font-medium @badge.Class">@badge.Label</span>
+                    </button>
+                }
+            </div>
+        }
+    </div>
+
+    @* ---------- 3. QUELLE (nguồn đặt) ---------- *@
+    <div class="relative">
+        <button type="button" @onclick="() => Toggle(Menu.Source)" class="@TriggerClass(Menu.Source)">
+            Quelle
+            @if (State.HiddenSourceCount > 0)
+            {
+                <span class="@CountBadgeClass">@State.HiddenSourceCount</span>
+            }
+            <span class="@ChevronClass">▾</span>
+        </button>
+        @if (_open == Menu.Source)
+        {
+            <div class="@PanelClass">
+                @foreach (var source in Sources)
+                {
+                    <button type="button" @onclick="() => State.ToggleSource(source)" class="@RowClass">
+                        <span class="@BoxClass(State.IsSourceVisible(source))">@(State.IsSourceVisible(source) ? "✓" : "")</span>
+                        <span class="truncate">@SchedulerVisuals.SourceLabel(source)</span>
+                    </button>
+                }
+            </div>
+        }
+    </div>
+
+    @* ---------- NÚT XÓA LỌC (chỉ hiện khi có bộ lọc đang bật) ---------- *@
+    @if (State.HasActiveFilters)
+    {
+        <button type="button" @onclick="ClearAll"
+                class="ml-auto inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-500
+                       transition-colors hover:bg-slate-200 hover:text-slate-700
+                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+            </svg>
+            Filter zurücksetzen
+        </button>
+    }
+</div>
+
+@* Backdrop trong suốt: click ra ngoài -> đóng dropdown đang mở. z-30 dưới panel (z-40) nhưng trên nội dung. *@
+@if (_open != Menu.None)
+{
+    <div class="fixed inset-0 z-30" @onclick="Close"></div>
+}
+
+@code {
+    // Dropdown nào đang mở (mỗi lần chỉ 1) — quản client-side, không cần JS.
+    private enum Menu { None, Staff, Status, Source }
+    private Menu _open = Menu.None;
+
+    // Bấm lại chính nút đang mở -> đóng; bấm nút khác -> chuyển sang.
+    private void Toggle(Menu menu) => _open = _open == menu ? Menu.None : menu;
+    private void Close() => _open = Menu.None;
+
+    // Xóa lọc thì đóng luôn dropdown cho gọn.
+    private void ClearAll()
+    {
+        State.ClearFilters();
+        _open = Menu.None;
+    }
+
+    // Trạng thái LỌC ĐƯỢC: Cancelled đã bị loại từ tầng dưới nên không đưa vào đây (mirror comment Appointments).
+    private static readonly string[] Statuses = ["Confirmed", "Done", "NoShow"];
+
+    // Nguồn đặt lọc được — 4 kênh nghiệp vụ (nhãn Đức suy qua SchedulerVisuals.SourceLabel).
+    private static readonly string[] Sources = ["Online", "Phone", "WalkIn", "Internal"];
+
+    // ---------- Lớp Tailwind literal (dùng chung; không nội suy runtime) ----------
+
+    // Nút mở dropdown: bám tông slate/white của Toolbar; đang mở -> viền/nền đậm hơn.
+    private string TriggerClass(Menu menu) =>
+        "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors " +
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 " +
+        (_open == menu
+            ? "border-slate-300 bg-slate-100 text-slate-800"
+            : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50");
+
+    private const string ChevronClass = "text-[10px] leading-none text-slate-400";
+
+    // Badge đếm số mục đang ẩn của nhóm.
+    private const string CountBadgeClass =
+        "inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-slate-700 px-1 text-[10px] font-bold text-white";
+
+    // Panel thả xuống: nổi trên header lưới sticky (z-40) + shadow.
+    private const string PanelClass =
+        "absolute left-0 top-full z-40 mt-1 min-w-48 max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg";
+
+    // Mỗi dòng checkbox.
+    private const string RowClass =
+        "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-medium text-slate-700 " +
+        "transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500";
+
+    // Ô tick: bật = xanh đặc + dấu ✓; tắt = viền rỗng.
+    private static string BoxClass(bool on) =>
+        "flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] font-black leading-none " +
+        (on ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300 bg-white text-transparent");
+}
