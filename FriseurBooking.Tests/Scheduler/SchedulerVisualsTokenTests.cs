@@ -169,4 +169,32 @@ public class SchedulerVisualsTokenTests
     [InlineData(null, "?")]
     public void Initials_SuyDungTuMaskedName(string? masked, string expected)
         => SchedulerVisuals.Initials(masked).Should().Be(expected);
+
+    // ---------- (07A) ConnectionBadge: trạng thái SignalR -> nhãn Đức + màu chấm/chữ ----------
+    [Fact]
+    public void ConnectionBadge_Live_XanhLuc()
+    {
+        var b = SchedulerVisuals.ConnectionBadge(SignalRConnectionState.Live);
+        b.Label.Should().Be("Live");
+        b.DotClass.Should().Be("bg-emerald-500");
+        b.TextClass.Should().Be("text-slate-500");
+    }
+
+    [Fact]
+    public void ConnectionBadge_Reconnecting_HoPhachNhayPulse()
+    {
+        var b = SchedulerVisuals.ConnectionBadge(SignalRConnectionState.Reconnecting);
+        b.Label.Should().Be("Verbinde…");
+        b.DotClass.Should().Be("bg-amber-500 animate-pulse");
+        b.TextClass.Should().Be("text-amber-700");
+    }
+
+    [Fact]
+    public void ConnectionBadge_Disconnected_Do()
+    {
+        var b = SchedulerVisuals.ConnectionBadge(SignalRConnectionState.Disconnected);
+        b.Label.Should().Be("Getrennt");
+        b.DotClass.Should().Be("bg-rose-500");
+        b.TextClass.Should().Be("text-rose-700");
+    }
 }

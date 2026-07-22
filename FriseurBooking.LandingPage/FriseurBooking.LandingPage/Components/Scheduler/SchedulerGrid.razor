@@ -1,13 +1,11 @@
 @namespace FriseurBooking.LandingPage.Components.Scheduler
-@using FriseurBooking.Application.Interfaces
 @using FriseurBooking.Domain.Entities.DTOs
 @using FriseurBooking.LandingPage.States
-@implements IDisposable
-@inject IDateTimeProvider Clock
 
 @* LƯỚI ĐỀ-CÁC (Flex-fill Adaptive): trục Y = thời gian (20 block/30'), trục X = cột thợ.
    Ít thợ -> cột tự giãn chia đều lấp đầy màn; đông thợ -> cột co về sàn 180px + cuộn ngang.
-   Timer nội bộ đập mỗi 30s -> cập nhật CurrentTime -> khối lịch tự đổi màu live/nháy overdue. *@
+   (07A) CurrentTime do SchedulerPage bơm xuống (1 timer 30s DUY NHẤT toàn trang) -> khối lịch tự đổi
+   màu live/nháy overdue, now-line dời theo — lưới KHÔNG còn timer riêng. *@
 <div class="w-full overflow-x-auto rounded-[6px] border border-slate-200/80 bg-slate-100">
     <div class="min-w-full">
 
@@ -92,7 +90,7 @@
                             @foreach (var positioned in TimelineLayout.PackLanesWithPhases(col.Items))
                             {
                                 <SchedulerBlock Appt="positioned.Dto"
-                                                CurrentTime="_currentTime"
+                                                CurrentTime="CurrentTime"
                                                 IsNested="positioned.IsNested"
                                                 PositionStyle="@BlockPositionStyle(positioned)"
                                                 OnClick="() => OnAppointmentSelected.InvokeAsync(positioned.Dto)" />
@@ -143,33 +141,14 @@
     // KHÔNG dùng margin: card thở khỏi ranh giới cột sẫm -> nổi khối rõ, thay khe 2px cũ (BlockGapPx/2).
     private const int CardInsetPx = 6;
 
-    private DateTimeOffset _currentTime;
+    // (07A) Mốc "bây giờ" giờ Berlin do SchedulerPage bơm xuống (1 timer 30s DUY NHẤT toàn trang) ->
+    // khỏi mỗi component một timer lệch pha. Card đọc để nhảy màu live/overdue; now-line dời theo.
+    [Parameter] public DateTimeOffset CurrentTime { get; set; }
+
     private double? _nowLineTop;
-    private Timer? _timer;
 
-    protected override void OnInitialized()
-    {
-        RefreshClock();
-        // Đập mỗi 30s: đủ mượt để card nhảy màu live/overdue mà không dội server
-        _timer = new Timer(_ => InvokeAsync(() =>
-        {
-            RefreshClock();
-            StateHasChanged();
-        }), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
-    }
-
-    // Vạch "bây giờ" phụ thuộc cả ngày đang xem -> tính lại mỗi khi param đổi
-    protected override void OnParametersSet() => RecomputeNowLine();
-
-    private void RefreshClock()
-    {
-        var berlinNow = Clock.GetBerlinNow();
-        // Dựng DateTimeOffset mang offset Berlin -> so instant chuẩn với mốc ca (cũng offset Berlin)
-        _currentTime = new DateTimeOffset(berlinNow, Clock.BerlinTimeZone.GetUtcOffset(berlinNow));
-        RecomputeNowLine();
-    }
-
-    private void RecomputeNowLine() => _nowLineTop = TimelineLayout.NowLineTopPx(ViewingDate, _currentTime);
+    // Now-line phụ thuộc CẢ ngày đang xem LẪN mốc hiện tại -> tính lại mỗi khi param đổi (gồm mỗi nhịp timer).
+    protected override void OnParametersSet() => _nowLineTop = TimelineLayout.NowLineTopPx(ViewingDate, CurrentTime);
 
     // (04A) thụt lề ca lồng -> chừa "khung" host bao quanh, đọc rõ mượn pha Ủ.
     // (06H) Nâng 6->12: base card giờ đã thụt 6px, nên ca lồng phải sâu hơn để amber vẫn nổi "khung" trong host.
@@ -199,6 +178,4 @@
                $"left:calc({TimelineLayout.Px(leftPct)}% + {CardInsetPx}px);" +
                $"width:calc({TimelineLayout.Px(widthPct)}% - {CardInsetPx * 2}px);";
     }
-
-    public void Dispose() => _timer?.Dispose();
 }

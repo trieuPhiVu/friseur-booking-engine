@@ -138,6 +138,18 @@ public static class SchedulerVisuals
     public static string StatusDim(string status) => status is "Done" or "NoShow" ? "opacity-60" : "";
 
     /// <summary>
+    /// (Ticket 07A) Badge trạng thái kênh SignalR trên Board Toolbar — chấm màu + nhãn Đức để lễ tân
+    /// biết lưới còn nhận cập nhật tức thời hay đã rớt (phải bấm ⟳ tự làm mới): Live (xanh),
+    /// Verbinde… (hổ phách, đang nối lại), Getrennt (đỏ, mất kết nối). Trả (nhãn, class chấm, class chữ).
+    /// </summary>
+    public static (string Label, string DotClass, string TextClass) ConnectionBadge(SignalRConnectionState state) => state switch
+    {
+        SignalRConnectionState.Live => ("Live", "bg-emerald-500", "text-slate-500"),
+        SignalRConnectionState.Reconnecting => ("Verbinde…", "bg-amber-500 animate-pulse", "text-amber-700"),
+        _ => ("Getrennt", "bg-rose-500", "text-rose-700"),
+    };
+
+    /// <summary>
     /// (Ticket 03D) Lý do bóng ma ĐỎ -> nhãn NGẮN tiếng Đức bơm thẳng lên lưới, khớp NGHĨA với
     /// <c>ErrorInfo.Description</c> mà Server trả khi snap-back (<see cref="AppointmentErrors.FromReason"/>)
     /// -> tooltip trên lưới == toast báo lỗi, lễ tân đọc một mạch cùng lý do dù chặn ở client hay server.
@@ -159,4 +171,15 @@ public static class SchedulerVisuals
         ValidationReason.FarFutureBigGap => "Zu früh platziert",         // Nhảy vào giữa khoảng trống xa
         _ => ""                                                          // Valid -> không nhãn
     };
+}
+
+/// <summary>
+/// (Ticket 07A) Trạng thái kênh SignalR của Live-Scheduler, do <c>SchedulerPage</c> suy từ vòng đời
+/// <c>HubConnection</c> (Reconnecting/Reconnected/Closed + kết quả StartAsync) và bơm xuống Board Toolbar.
+/// </summary>
+public enum SignalRConnectionState
+{
+    Live,           // Kết nối tốt, lưới nhận cập nhật tức thời
+    Reconnecting,   // Đang nối lại (mạng chớp) — tạm mất realtime
+    Disconnected    // Mất hẳn kết nối — lễ tân phải bấm ⟳ tự làm mới
 }

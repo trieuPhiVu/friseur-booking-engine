@@ -47,8 +47,16 @@ Làm tuần tự; **07A giao được độc lập** và mang giá trị ngay. 0
 
 ## 🎫 Lộ trình P0
 
-### 07A — Board Toolbar nền tảng
+### 07A — Board Toolbar nền tảng ✅ XONG
 **Mục tiêu:** biến mớ nút inline thành một thanh công cụ Jira gọn, và lấp 3 gap sờ thấy ngay (giờ thật, kết nối, tải).
+
+**Đã làm:**
+- ✅ Tách toolbar inline → `Components/Scheduler/SchedulerToolbar.razor` (thuần trình bày: nhận state + bắn `EventCallback`, không giữ timer/logic ngày). Khung Jira `rounded-2xl border-slate-200 bg-white shadow-sm`.
+- ✅ **1 timer 30s DUY NHẤT** dời từ `SchedulerGrid` lên `SchedulerPage`: `_currentTime` (offset Berlin) bơm xuống CẢ Toolbar (đồng hồ `HH:mm` font-mono) LẪN Grid (màu live + now-line). `SchedulerGrid` bỏ `@implements IDisposable`/`@inject Clock`/timer riêng → nhận `[Parameter] CurrentTime`.
+- ✅ **Badge kết nối SignalR:** đăng ký `Reconnecting/Reconnected/Closed` + set theo kết quả `StartAsync` (trước bị nuốt) → enum `SignalRConnectionState` + `SchedulerVisuals.ConnectionBadge` (🟢 Live / 🟡 Verbinde… / 🔴 Getrennt). Timer dispose trong `DisposeAsync`.
+- ✅ **Đếm tải:** "X Termine · Y warten" từ `State.Appointments.Count`/`State.InboxItems.Count`.
+- ✅ **Shell trang sang slate:** `bg-[#FDFBF7]/#2D362E/#C97A63` (palette ấm cũ Ticket 06 chưa đụng) → `bg-slate-100`/`text-slate-800`; banner lỗi → rose. Nhãn ngày Đức đầy đủ ("Dienstag, 22. Juli 2026") ép culture `de-DE`.
+- ✅ **Test:** +3 ca `ConnectionBadge` trong `SchedulerVisualsTokenTests` (41 ca token). Full suite **241 test xanh**; `dotnet build` LandingPage xanh.
 
 **Phạm vi & file**
 - ➕ `Components/Scheduler/SchedulerToolbar.razor` — component mới, nhận `[Parameter]`: `SelectedDate`, `CurrentTime`, `ConnectionState`, `TermineCount`, `WartenCount` + `EventCallback` cho lùi/tiến/chọn-ngày/hôm-nay/refresh. Bám khung Jira (`bg-white shadow-sm border-b border-slate-200 z-40`, đồng bộ 06K).

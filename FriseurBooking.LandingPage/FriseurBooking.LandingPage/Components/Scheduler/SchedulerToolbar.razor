@@ -1,0 +1,116 @@
+@namespace FriseurBooking.LandingPage.Components.Scheduler
+@using System.Globalization
+
+@* (Ticket 07A) BOARD TOOLBAR kiểu Jira: khung trắng phẳng + gạch mảnh + shadow nhẹ (đồng bộ header
+   cột thợ 06K). TRÁI = ngữ cảnh (tiêu đề + ngày Đức + đồng hồ Berlin live + trạng thái kết nối + đếm
+   tải). PHẢI = điều hướng ngày (‹ / date / › / Heute / ⟳).
+   Component THUẦN trình bày: nhận state qua [Parameter] + bắn EventCallback ra ngoài — KHÔNG tự giữ
+   timer hay logic ngày. SchedulerPage bơm CurrentTime (1 timer 30s DUY NHẤT toàn trang); Coordinator
+   xử lý đổi/nạp ngày. *@
+<header
+    class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm">
+
+    @* ---------- TRÁI: ngữ cảnh ---------- *@
+    <div class="flex min-w-0 items-center gap-3">
+        <div class="min-w-0">
+            <h1 class="text-base font-bold leading-tight text-slate-800">Live-Dispatch</h1>
+            <p class="truncate text-xs font-medium text-slate-500">@DateLabel</p>
+        </div>
+
+        @* Đồng hồ Berlin live (font-mono, nhảy theo timer 30s của page) — ẩn trên màn siêu hẹp. *@
+        <span
+            class="hidden items-center rounded-lg bg-slate-100 px-2 py-1 font-mono text-sm font-bold tabular-nums text-slate-700 sm:inline-flex">
+            @CurrentTime.ToString("HH:mm")
+        </span>
+
+        @* Trạng thái kết nối SignalR (chấm màu + nhãn Đức). *@
+        @{
+            var conn = SchedulerVisuals.ConnectionBadge(Connection);
+        }
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2 py-1 text-[11px] font-semibold @conn.TextClass"
+              title="Echtzeit-Verbindung">
+            <span class="h-1.5 w-1.5 rounded-full @conn.DotClass"></span>
+            @conn.Label
+        </span>
+
+        @* Đếm tải ngày — ẩn trên màn hẹp để nhường chỗ điều hướng. *@
+        <span class="hidden text-xs font-medium text-slate-500 md:inline">
+            <span class="font-bold tabular-nums text-slate-700">@TermineCount</span> Termine ·
+            <span class="font-bold tabular-nums text-slate-700">@WartenCount</span> warten
+        </span>
+    </div>
+
+    @* ---------- PHẢI: điều hướng ngày ---------- *@
+    <div class="flex items-center gap-1.5">
+        @* Lùi 1 ngày *@
+        <button type="button" @onclick="OnPrevDay" disabled="@IsLoading" aria-label="Vorheriger Tag" class="@NavBtnClass">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
+            </svg>
+        </button>
+
+        @* Chọn ngày trực tiếp *@
+        <input type="date" value="@SelectedDate.ToString("yyyy-MM-dd")" @onchange="OnDatePicked" disabled="@IsLoading"
+               class="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm tabular-nums text-slate-700
+                      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-50" />
+
+        @* Tiến 1 ngày *@
+        <button type="button" @onclick="OnNextDay" disabled="@IsLoading" aria-label="Nächster Tag" class="@NavBtnClass">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+            </svg>
+        </button>
+
+        @* Về hôm nay *@
+        <button type="button" @onclick="OnToday" disabled="@IsLoading"
+                class="ml-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-semibold text-slate-700
+                       transition-colors hover:border-slate-300 hover:bg-slate-100
+                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-50">
+            Heute
+        </button>
+
+        @* Làm mới thủ công *@
+        <button type="button" @onclick="OnRefresh" disabled="@IsLoading" aria-label="Aktualisieren" class="@NavBtnClass">
+            <svg class="h-4 w-4 @(IsLoading ? "animate-spin" : "")" fill="none" viewBox="0 0 24 24" stroke-width="2"
+                 stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M16.023 9.348h4.992V4.356M4.031 20.049v-4.992h4.992M3.75 9.348a8.25 8.25 0 0 1 14.176-2.98M20.25 14.652a8.25 8.25 0 0 1-14.176 2.98" />
+            </svg>
+        </button>
+    </div>
+</header>
+
+@code {
+    // Ngày đang xem (để render nhãn Đức + value cho input date)
+    [Parameter, EditorRequired] public DateOnly SelectedDate { get; set; }
+
+    // Mốc "bây giờ" giờ Berlin — SchedulerPage bơm xuống mỗi 30s cho đồng hồ HH:mm
+    [Parameter] public DateTimeOffset CurrentTime { get; set; }
+
+    // Cờ đang tải -> khóa nút + quay icon refresh (mirror State.IsLoading)
+    [Parameter] public bool IsLoading { get; set; }
+
+    // Trạng thái kênh SignalR -> badge chấm màu
+    [Parameter] public SignalRConnectionState Connection { get; set; }
+
+    // Đếm tải ngày: tổng ca & số ca đang chờ xếp (Warteliste)
+    [Parameter] public int TermineCount { get; set; }
+    [Parameter] public int WartenCount { get; set; }
+
+    // Điều hướng ngày — bắn ra ngoài để SchedulerPage nối vào Coordinator
+    [Parameter] public EventCallback OnPrevDay { get; set; }
+    [Parameter] public EventCallback OnNextDay { get; set; }
+    [Parameter] public EventCallback OnToday { get; set; }
+    [Parameter] public EventCallback OnRefresh { get; set; }
+    [Parameter] public EventCallback<ChangeEventArgs> OnDatePicked { get; set; }
+
+    // Nhãn ngày tiếng Đức đầy đủ: "Dienstag, 22. Juli 2026" (ép culture de-DE để không phụ thuộc culture host).
+    private static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
+    private string DateLabel => SelectedDate.ToString("dddd, dd. MMMM yyyy", De);
+
+    // Class dùng chung cho các nút icon điều hướng (slate/Jira, focus-visible cho bàn phím).
+    private const string NavBtnClass =
+        "rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 transition-colors " +
+        "hover:border-slate-300 hover:bg-slate-50 " +
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-50";
+}
