@@ -131,6 +131,18 @@ Các file UI liên quan và vướng mắc phát hiện được:
 - ✅ **Compact Mode (ca < 30', vd 11:30–11:50):** thêm `IsCompact => (EndTime−StartTime) < 30 phút`; render nhánh ưu tiên cao nhất — 1 dòng ngang canh giữa `flex items-center gap-1.5 truncate pr-10 text-[11px]` (giờ mono + viết-tắt màu theo `AvatarColor` + tên khách truncate). Ca ≥ 30' giữ layout 3 dòng / multi-phase.
 - ✅ **Test:** `SchedulerVisualsTokenTests` cập nhật cho `AvatarColor`/`SourceLabel`/`ServiceAccent` (fuchsia) — 38 test xanh.
 
+### 06J — `SchedulerInboxCard` (Sảnh chờ) bám cùng ngôn ngữ với `SchedulerBlock` ✅ XONG
+> Thẻ Warteliste vẫn kẹt design cũ (`rounded-[4px]`, badge nguồn/status nhiều màu sky/violet/amber, không accent, không avatar, không giá, hover-lift `duration-200`) trong khi lưới đã sang hệ slate/white 06C–06I → Sảnh chờ & Lưới đọc như 2 app khác nhau. Pass này đồng bộ **bằng cách gọi lại đúng helper `SchedulerVisuals`** (đổi 1 chỗ, 2 nơi khớp) — không thêm token mới.
+- ✅ **Vỏ thẻ:** `rounded-[4px] → rounded-2xl` + `overflow-hidden`; nền `CardSkin()` = literal nhánh mặc định `SurfaceClass` (`shadow-xs bg-white border border-slate-200/80`) + `StatusDim` làm chìm Done/NoShow. Sảnh chờ là ca CHƯA gán/CHƯA tới giờ nên KHÔNG tô live/lố-giờ theo trục thời gian (không nhận `CurrentTime`).
+- ✅ **Accent Bar loại-DV:** thêm dải pill dọc `absolute left-1 top-1.5 bottom-1.5 w-[4px] rounded-full` qua `ServiceAccent` (đồng nhất khối lưới); nội dung bọc trong `div py-1.5 pl-3 pr-2` chừa vạch.
+- ✅ **Header:** mốc giờ `font-mono tabular-nums text-[13px] font-black` + `(X Min)` tổng phút; **avatar viết-tắt** màu-theo-tên (`AvatarColor`/`Initials`) + tên đã ẩn danh; dòng dịch vụ `text-[10px] text-slate-500` + **giá** `font-mono` phải (trước đây thiếu).
+- ✅ **Cụm góc (loại trừ qua if/else, mirror khối lưới):** Done/NoShow → `StatusChip`; Confirmed → pill nguồn slate `SourceGridIcon` (🌐/📞) + `SourceLabel` (thay `SourceBadge` nhiều màu cũ).
+- ✅ **Motion:** `duration-200` hover-lift → `duration-75` + `active:scale-[0.98] active:shadow-sm` + `hover:shadow-md`; `focus:ring` → `focus-visible:ring` (chỉ hiện cho bàn phím, không chọi touch).
+- ✅ **Drag:** `data-draggable` → **chỉ ca Confirmed** (mirror guard backend `AssignStaff` & `SchedulerBlock`); `touch-action:none` chỉ gắn khi kéo được.
+- ✅ **Giữ nguyên phần riêng của Sảnh chờ:** tối ưu change-detection per-thẻ (`OnParametersSet`/`ShouldRender`, nay precompute thêm `_statusChip`/`_srcIcon`/`_srcLabel`/`_totalMin`), badge cảnh báo **No-Show** (đổi sang chip `rounded-md` mới).
+- ⚠️ **Đổi hành vi có chủ đích:** bỏ badge "Bestätigt" hiện mọi thẻ → Confirmed dùng pill nguồn (giống lưới: nằm ở Sảnh chờ ≈ đã xác nhận); Done/NoShow vẫn có chip số-phận riêng.
+- ✅ `dotnet build` LandingPage xanh (Tailwind tự biên dịch lại). `SourceBadge`/`StatusBadge` cũ vẫn còn dùng ở `AppointmentDetailPopup` → không thành code chết.
+
 ---
 
 ## 5. Quyết định đã chốt (Decisions)

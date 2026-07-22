@@ -25,21 +25,24 @@
        left-1 + top/bottom-1.5 tách khỏi mép, rounded-full bo 2 đầu, z-20 nổi trên nền/band. *@
     @if (!IsNested)
     {
-        <div class="absolute left-1 top-1.5 bottom-1.5 z-20 w-[4px] rounded-full @SchedulerVisuals.ServiceAccent(Appt)"></div>
+        <div
+            class="absolute left-1 top-1.5 bottom-1.5 z-20 w-[4px] rounded-full @SchedulerVisuals.ServiceAccent(Appt)"></div>
     }
 
     @* Cụm badge góc trên-phải — loại trừ nhau qua if/else nên KHÔNG bao giờ chồng lên nhau. *@
     @if (IsNested)
     {
         @* Ca MƯỢN pha Ủ của khách khác -> nhãn "Eingeschoben" amber để lễ tân đọc ngay. *@
-        <span class="absolute right-1 top-1 z-30 rounded-md bg-amber-100 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-amber-800 shadow-sm">
+        <span
+            class="absolute right-1 top-1 z-30 rounded-md bg-amber-100 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-amber-800 shadow-sm">
             Eingeschoben
         </span>
     }
     else if (SchedulerVisuals.StatusChip(Appt.Status) is { } chip)
     {
         @* Chip số-phận: chỉ ca Done/NoShow (Confirmed/Cancelled -> null). *@
-        <span class="absolute right-1 top-1 z-30 rounded-md px-1.5 py-0.5 text-[9px] font-semibold shadow-sm @chip.Class">
+        <span
+            class="absolute right-1 top-1 z-30 rounded-md px-1.5 py-0.5 text-[9px] font-semibold shadow-sm @chip.Class">
             @chip.Label
         </span>
     }
@@ -47,8 +50,9 @@
     {
         @* (Lỗi 4) Ca Confirmed -> pill nguồn: ICON + CHỮ (🌐 Online / 📞 Telefon…), không còn mỗi chữ trơ. *@
         var src = SchedulerVisuals.SourceGridIcon(Appt.BookingSource);
-        <span class="absolute right-1 top-1 z-30 inline-flex items-center gap-1 rounded-full bg-slate-100/90 px-2 py-0.5 text-[10px] font-medium text-slate-600 shadow-sm"
-              title="@src.Title">
+        <span
+            class="absolute right-1 top-1 z-30 inline-flex items-center gap-1 rounded-full bg-slate-100/90 px-2 py-0.5 text-[10px] font-medium text-slate-600 shadow-sm"
+            title="@src.Title">
             <span class="leading-none">@src.Icon</span>
             <span>@SchedulerVisuals.SourceLabel(Appt.BookingSource)</span>
         </span>
@@ -58,10 +62,11 @@
     {
         @* (Fix 2) Ca SIÊU NGẮN (< 30') — thẻ quá thấp cho layout 3 dòng -> COMPACT: dồn giờ + viết-tắt +
            tên khách trên MỘT dòng ngang, canh giữa theo chiều cao thẻ. pr-10 chừa cụm badge góc phải. *@
-        <div class="flex h-full w-full items-center overflow-hidden py-0.5 pl-2.5 pr-1">
+        <div class="flex h-full w-full items-center overflow-hidden py-0.5 pl-3 pr-1">
             <div class="flex items-center gap-1.5 truncate pr-10 text-[11px]">
                 <span class="shrink-0 font-mono font-black text-slate-800">@Appt.StartTime.ToString("HH:mm")</span>
-                <span class="shrink-0 font-black leading-none @SchedulerVisuals.AvatarColor(Appt.MaskedCustomerName)">@SchedulerVisuals.Initials(Appt.MaskedCustomerName)</span>
+                <span
+                    class="shrink-0 font-black leading-none @SchedulerVisuals.AvatarColor(Appt.MaskedCustomerName)">@SchedulerVisuals.Initials(Appt.MaskedCustomerName)</span>
                 <span class="truncate font-bold text-slate-900">@Appt.MaskedCustomerName</span>
             </div>
         </div>
@@ -78,37 +83,43 @@
         var waitMinLabel = (int)Math.Round((Appt.WaitingEnd - Appt.ServiceEnd).TotalMinutes);
 
         @* HEADER ĐỘC LẬP trên cùng: mốc giờ tổng + info khách. TUYỆT ĐỐI không có emoji ở đây. *@
-        <div class="shrink-0 pb-1 pl-2.5 pr-12 pt-1.5">
+        <div class="shrink-0 pb-1 pl-3 pr-12 pt-1.5">
             @Header()
         </div>
 
         @* (Điểm 1) Cụm 3 pha THỤT LÙI vào trong thẻ: container có padding + gap-0.5 (2px) tách khỏi mép & khỏi
            nhau nhưng SÁT ruler giờ hết mức; mỗi pha rounded-lg + border riêng -> card con (đổi từ "band liền").
            (Điểm 2) Mỗi pha neo Top-Left (items-start): tên+emoji trái, mốc giờ pha phải. *@
-        <div class="flex min-h-0 flex-1 flex-col gap-0.5 px-1.5 pb-1.5">
+        <div class="flex min-h-0 flex-1 flex-col gap-0.5 pl-3 pr-1.5 pb-1.5">
             @* Pha 1 — Tönung (active) *@
-            <div class="flex min-h-[22px] items-center justify-between gap-1 overflow-hidden rounded-lg border border-fuchsia-100 bg-fuchsia-50/70 px-1.5 py-0.5 text-fuchsia-950"
-                 style="flex-grow:@TimelineLayout.Px(serviceMin);flex-basis:0">
+            <div
+                class="flex min-h-[22px] items-center justify-between gap-1 overflow-hidden rounded-lg border border-fuchsia-100 bg-fuchsia-50/70 px-1.5 py-0.5 text-fuchsia-950"
+                style="flex-grow:@TimelineLayout.Px(serviceMin);flex-basis:0">
                 <span class="flex min-w-0 items-center gap-1 truncate text-[10px] font-semibold">
                     <span class="leading-none">🎨</span>Tönung
                 </span>
-                <span class="shrink-0 font-mono text-[9px] font-bold">@Appt.StartTime.ToString("HH:mm")–@Appt.ServiceEnd.ToString("HH:mm")</span>
+                <span
+                    class="shrink-0 font-mono text-[9px] font-bold">@Appt.StartTime.ToString("HH:mm")–@Appt.ServiceEnd.ToString("HH:mm")</span>
             </div>
             @* Pha 2 — Einwirkzeit (Ủ, thợ rảnh): viền nét đứt tách rõ khỏi 2 pha active. *@
-            <div class="flex min-h-[22px] items-center justify-between gap-1 overflow-hidden rounded-lg border border-dashed border-slate-300 bg-slate-100/70 px-1.5 py-0.5 text-slate-600"
-                 style="flex-grow:@TimelineLayout.Px(waitMin);flex-basis:0">
+            <div
+                class="flex min-h-[22px] items-center justify-between gap-1 overflow-hidden rounded-lg border border-dashed border-slate-300 bg-slate-100/70 px-1.5 py-0.5 text-slate-600"
+                style="flex-grow:@TimelineLayout.Px(waitMin);flex-basis:0">
                 <span class="flex min-w-0 items-center gap-1 truncate text-[10px] font-semibold">
                     <span class="leading-none">⏳</span>Einwirkzeit (@waitMinLabel Min)
                 </span>
-                <span class="shrink-0 font-mono text-[9px] font-bold text-slate-500">@Appt.ServiceEnd.ToString("HH:mm")–@Appt.WaitingEnd.ToString("HH:mm")</span>
+                <span
+                    class="shrink-0 font-mono text-[9px] font-bold text-slate-500">@Appt.ServiceEnd.ToString("HH:mm")–@Appt.WaitingEnd.ToString("HH:mm")</span>
             </div>
             @* Pha 3 — Föhnen & Styling (active) *@
-            <div class="flex min-h-[22px] items-center justify-between gap-1 overflow-hidden rounded-lg border border-fuchsia-100 bg-fuchsia-50/70 px-1.5 py-0.5 text-fuchsia-950"
-                 style="flex-grow:@TimelineLayout.Px(stylingMin);flex-basis:0">
+            <div
+                class="flex min-h-[22px] items-center justify-between gap-1 overflow-hidden rounded-lg border border-fuchsia-100 bg-fuchsia-50/70 px-1.5 py-0.5 text-fuchsia-950"
+                style="flex-grow:@TimelineLayout.Px(stylingMin);flex-basis:0">
                 <span class="flex min-w-0 items-center gap-1 truncate text-[10px] font-semibold">
                     <span class="leading-none">💇</span>Föhnen &amp; Styling
                 </span>
-                <span class="shrink-0 font-mono text-[9px] font-bold text-fuchsia-700">@Appt.WaitingEnd.ToString("HH:mm")–@Appt.EndTime.ToString("HH:mm")</span>
+                <span
+                    class="shrink-0 font-mono text-[9px] font-bold text-fuchsia-700">@Appt.WaitingEnd.ToString("HH:mm")–@Appt.EndTime.ToString("HH:mm")</span>
             </div>
         </div>
     }
@@ -116,7 +127,7 @@
     {
         @* (Điểm 3) Ca thường (Schnitt/Trockenhaarschnitt…) IsMultiPhase=false HOẶC không có pha Ủ:
            1 KHỐI ĐƠN duy nhất = Header (đã kèm tên dịch vụ). Không vẽ pha, không emoji. *@
-        <div class="flex h-full w-full flex-col overflow-hidden py-1.5 pl-2.5 pr-2">
+        <div class="flex h-full w-full flex-col overflow-hidden py-1.5 pl-3 pr-2">
             @Header()
         </div>
     }
@@ -153,19 +164,37 @@
     // HEADER dùng chung cho ca đơn & ca đa pha: mốc giờ TỔNG (font-mono đậm) + avatar viết-tắt (không nền
     // tròn, màu theo tên) + tên khách. Giờ chừa pr đủ để không chui dưới cụm badge góc. KHÔNG chứa emoji.
     // TUYỆT ĐỐI không đính SĐT lên card lưới (GDPR màn công cộng) — SĐT chỉ hiện trong popup nội bộ.
-    private RenderFragment Header() =>@<text>
-        <div class="truncate pr-12 font-mono text-[13px] font-black leading-none text-slate-800">
-            @Appt.StartTime.ToString("HH:mm")–@Appt.EndTime.ToString("HH:mm")
-        </div>
-        <div class="mt-0.5 flex items-center gap-1">
-            <span class="shrink-0 text-xs font-black leading-none @SchedulerVisuals.AvatarColor(Appt.MaskedCustomerName)">
-                @SchedulerVisuals.Initials(Appt.MaskedCustomerName)
-            </span>
-            <span class="truncate text-xs font-bold leading-tight text-slate-900">@Appt.MaskedCustomerName</span>
-        </div>
-        @* (Spec §3) Mô tả tổng dịch vụ — BẮT BUỘC ở CẢ ca đơn LẪN ca đa pha, ngay dưới tên khách. *@
-        <p class="mb-1 mt-0.5 truncate text-[10px] font-normal leading-tight text-slate-500">@Appt.ServiceName</p>
-    </text>;
+    private RenderFragment Header() => @<text>
+                                            @{
+                                                var totalMin = (int)Math.Round((Appt.EndTime - Appt.StartTime).TotalMinutes);
+                                            }
+                                            <div
+                                                class="truncate pr-12 font-mono tabular-nums text-[13px] font-black leading-none text-slate-800">
+                                                @Appt.StartTime.ToString("HH:mm")–@Appt.EndTime.ToString("HH:mm")
+                                                <span
+                                                    class="font-mono tabular-nums text-[10px] font-normal text-slate-400">(@(totalMin) Min)</span>
+                                            </div>
+                                            <div class="mt-0.5 flex items-center gap-1">
+                                               <span
+                                                   class="shrink-0 text-xs font-black leading-none @SchedulerVisuals.AvatarColor(Appt.MaskedCustomerName)">
+                                                   @SchedulerVisuals.Initials(Appt.MaskedCustomerName)
+                                               </span>
+                                                <span
+                                                    class="truncate text-xs font-bold leading-tight text-slate-900">@Appt.MaskedCustomerName</span>
+                                            </div>
+                                            @* 3. Dịch vụ (Trái) + Giá tiền (Phải) — Ép chung 1 dòng bằng Flexbox *@
+                                            <div class="mb-1 mt-0.5 flex items-center justify-between gap-1.5 pr-1">
+                                                <p class="min-w-0 truncate text-[10px] font-normal leading-tight text-slate-500">@Appt.ServiceName</p>
+
+                                                @if (!string.IsNullOrWhiteSpace(Appt.PriceAtBooking))
+                                                {
+                                                    <span
+                                                        class="shrink-0 font-mono text-[10px] font-bold leading-none text-slate-600">
+                                                        @Appt.PriceAtBooking
+                                                    </span>
+                                                }
+                                            </div>
+                                        </text>;
 
     // Da thẻ tính một lần: ca lồng -> skin amber nét-đứt tự-chứa (KHÔNG kèm accent/surface để 2 lớp bg/border
     // không đá nhau theo thứ tự @source purge); ca thường -> shadow-xs + nền/viền theo trạng-thái + trục thời
@@ -174,4 +203,5 @@
         => IsNested
             ? "shadow-md bg-amber-50/90 border-2 border-dashed border-amber-400 text-amber-950"
             : $"shadow-xs {SchedulerVisuals.SurfaceClass(Appt, CurrentTime)}";
+
 }

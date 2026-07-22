@@ -4,37 +4,82 @@
 @* Một thẻ ca trong hòm thư Warteliste. Tách riêng thành component con để Blazor xử lý
    change-detection theo từng thẻ: khi SignalR đẩy lại cả danh sách, chỉ những thẻ có
    dữ liệu THỰC SỰ đổi mới vẽ lại, các thẻ còn lại giữ nguyên -> đỡ tốn render khi sảnh chờ đông ca. *@
-@* data-appointment-id + data-draggable: dragDropEngine.js (02a) bắt kéo qua event delegation.
-   touch-action:none: chặn Safari iPad tự cuộn/zoom khi rê ngón — chỗ dễ vỡ nhất trên iPad. *@
+@* (Ticket 06) Refactor bám Bộ Quy Chuẩn Thiết Kế của SchedulerBlock để Sảnh chờ & Lưới đọc như MỘT
+   ngôn ngữ: rounded-2xl + Accent Bar loại-DV (dải pill dọc thụt-vào lề trái) + Header (mốc giờ mono kèm
+   tổng phút, avatar viết-tắt màu-theo-tên, tên đã ẩn danh) + dòng dịch vụ/giá + cụm góc nguồn/số-phận.
+   Toàn bộ màu/nhãn DÙNG CHUNG helper SchedulerVisuals với lưới -> đổi 1 chỗ, 2 nơi khớp. *@
+@* data-appointment-id + data-draggable (CHỈ ca Confirmed — mirror guard backend AssignStaff & SchedulerBlock):
+   dragDropEngine.js (02a) bắt kéo qua event delegation. touch-action:none: chặn Safari iPad tự cuộn/zoom
+   khi rê ngón — chỗ dễ vỡ nhất trên iPad. Ca Done/NoShow không kéo được -> chỉ click mở popup. *@
 <button type="button"
         @onclick="() => OnSelected.InvokeAsync(Item)"
         data-appointment-id="@Item.AppointmentId"
-        data-draggable
-        style="touch-action:none"
-        class="w-full rounded-[4px] border border-slate-200 bg-white px-2.5 py-2 text-left shadow-sm
-               transition-all duration-200 hover:-translate-y-[0.5px] hover:border-slate-300 hover:shadow-md
-               focus:outline-none focus:ring-2 focus:ring-blue-500 @SchedulerVisuals.StatusDim(Item.Status)">
+        data-draggable="@DraggableAttr"
+        style="@BlockStyle"
+        class="relative flex w-full flex-col overflow-hidden rounded-2xl text-left outline-none
+               transition-all duration-75 hover:shadow-md active:scale-[0.98] active:shadow-sm
+               focus-visible:ring-2 focus-visible:ring-blue-500 @CardSkin()">
 
-    <div class="flex items-center justify-between gap-2">
-        <span class="font-mono text-[11px] font-medium text-slate-500">
-            @Item.StartTime.ToString("HH:mm")–@Item.EndTime.ToString("HH:mm")
-        </span>
-        <span class="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium @_source.Class">
-            @_source.Label
-        </span>
-    </div>
+    @* Accent Bar loại-DV — 1 dải pill dọc THỤT-VÀO lề trái (đồng nhất SchedulerBlock): Cắt=blue,
+       Hóa chất=fuchsia, Dưỡng=teal. left-1 + top/bottom-1.5 tách mép, rounded-full bo 2 đầu, z-20 nổi. *@
+    <div class="absolute left-1 top-1.5 bottom-1.5 z-20 w-[4px] rounded-full @SchedulerVisuals.ServiceAccent(Item)"></div>
 
-    <div class="mt-1 truncate text-sm font-semibold text-slate-800">@Item.MaskedCustomerName</div>
-    <div class="truncate text-[11px] text-slate-500">@Item.ServiceName</div>
+    <div class="flex w-full flex-col py-1.5 pl-3 pr-2">
 
-    <div class="mt-1.5 flex items-center gap-1.5">
-        <span class="rounded-full px-1.5 py-0.5 text-[10px] font-medium @_status.Class">@_status.Label</span>
-        @* Cảnh báo khách hay bùng lịch -> để lễ tân cân nhắc khi xếp chỗ *@
+        @* Hàng 1 — mốc giờ TỔNG (mono đậm + tổng phút mờ) TRÁI, cụm góc PHẢI:
+           Done/NoShow -> chip số-phận; Confirmed -> pill nguồn (icon + nhãn Đức). *@
+        <div class="flex items-center justify-between gap-2">
+            <span class="truncate font-mono tabular-nums text-[13px] font-black leading-none text-slate-800">
+                @Item.StartTime.ToString("HH:mm")–@Item.EndTime.ToString("HH:mm")
+                <span class="font-mono tabular-nums text-[10px] font-normal text-slate-400">(@_totalMin Min)</span>
+            </span>
+
+            @if (_statusChip is { } chip)
+            {
+                <span class="shrink-0 rounded-md px-1.5 py-0.5 text-[9px] font-semibold shadow-sm @chip.Class">
+                    @chip.Label
+                </span>
+            }
+            else
+            {
+                <span
+                    class="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100/90 px-2 py-0.5 text-[10px] font-medium text-slate-600 shadow-sm"
+                    title="@_srcIcon.Title">
+                    <span class="leading-none">@_srcIcon.Icon</span>
+                    <span>@_srcLabel</span>
+                </span>
+            }
+        </div>
+
+        @* Hàng 2 — avatar viết-tắt (KHÔNG nền tròn, màu suy từ tên) + tên đã ẩn danh (GDPR). *@
+        <div class="mt-1 flex items-center gap-1">
+            <span
+                class="shrink-0 text-xs font-black leading-none @SchedulerVisuals.AvatarColor(Item.MaskedCustomerName)">
+                @SchedulerVisuals.Initials(Item.MaskedCustomerName)
+            </span>
+            <span class="truncate text-xs font-bold leading-tight text-slate-900">@Item.MaskedCustomerName</span>
+        </div>
+
+        @* Hàng 3 — dịch vụ (trái) + giá (phải) ép chung 1 dòng bằng Flexbox. *@
+        <div class="mt-0.5 flex items-center justify-between gap-1.5">
+            <p class="min-w-0 truncate text-[10px] font-normal leading-tight text-slate-500">@Item.ServiceName</p>
+            @if (!string.IsNullOrWhiteSpace(Item.PriceAtBooking))
+            {
+                <span class="shrink-0 font-mono text-[10px] font-bold leading-none text-slate-600">
+                    @Item.PriceAtBooking
+                </span>
+            }
+        </div>
+
+        @* Cảnh báo khách hay bùng lịch -> để lễ tân cân nhắc khi xếp chỗ (riêng của Sảnh chờ). *@
         @if (Item.NoShowCount > 0)
         {
-            <span class="rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-medium text-rose-700">
-                @Item.NoShowCount× No-Show
-            </span>
+            <div class="mt-1">
+                <span
+                    class="inline-flex rounded-md bg-rose-100 px-1.5 py-0.5 text-[9px] font-semibold text-rose-700 shadow-sm">
+                    @Item.NoShowCount× No-Show
+                </span>
+            </div>
         }
     </div>
 </button>
@@ -50,8 +95,26 @@
     private AppointmentTimelineDto? _rendered;
     private bool _dirty = true;
 
-    private (string Label, string Class) _status;
-    private (string Label, string Class) _source;
+    // Giá trị dẫn xuất tính sẵn 1 lần lúc dữ liệu đổi -> markup khỏi tính lại mỗi lần cha cascade render.
+    private (string Label, string Class)? _statusChip;   // null với Confirmed/Cancelled -> rơi xuống pill nguồn
+    private (string Icon, string Title) _srcIcon;
+    private string _srcLabel = "";
+    private int _totalMin;
+
+    // Chỉ ca Confirmed mới cho kéo gán thợ (mirror guard backend AssignStaff & SchedulerBlock).
+    private bool IsDraggable => Item.Status == "Confirmed";
+
+    // null -> Blazor bỏ hẳn attribute (ca không kéo được); "" -> render data-draggable rỗng để JS bắt.
+    private string? DraggableAttr => IsDraggable ? "" : null;
+
+    // Chỉ ca kéo được mới cần touch-action:none; ca không kéo bỏ style cho gọn.
+    private string? BlockStyle => IsDraggable ? "touch-action:none" : null;
+
+    // Da thẻ: nền trắng + viền slate mờ + shadow-xs (khớp nhánh mặc định SurfaceClass của lưới). Sảnh chờ
+    // là ca CHƯA gán/CHƯA tới giờ nên không tô live/lố-giờ theo trục thời gian; chỉ StatusDim làm chìm ca
+    // đã Done/NoShow để lễ tân phân biệt với ca đang chờ xếp.
+    private string CardSkin()
+        => $"shadow-xs bg-white border border-slate-200/80 {SchedulerVisuals.StatusDim(Item.Status)}";
 
     /// <summary>
     /// OnParametersSet chỉ chạy khi cha THỰC SỰ truyền tham số xuống (nạp lại list, đẩy SignalR).
@@ -64,8 +127,10 @@
         if (!_dirty) return;
 
         _rendered = Item;
-        _status = SchedulerVisuals.StatusBadge(Item.Status);
-        _source = SchedulerVisuals.SourceBadge(Item.BookingSource);
+        _statusChip = SchedulerVisuals.StatusChip(Item.Status);
+        _srcIcon = SchedulerVisuals.SourceGridIcon(Item.BookingSource);
+        _srcLabel = SchedulerVisuals.SourceLabel(Item.BookingSource);
+        _totalMin = (int)Math.Round((Item.EndTime - Item.StartTime).TotalMinutes);
     }
 
     /// <summary>
