@@ -1,0 +1,122 @@
+@namespace FriseurBooking.LandingPage.Components.Scheduler
+@using FriseurBooking.Domain.Constants
+@using FriseurBooking.Domain.Entities.DTOs
+
+@* BẢNG TỔNG QUAN TRONG NGÀY (Tages-Übersicht): footer ghim ở ĐÁY cột phải khi ở State A (Warteliste).
+   Lấp đầy khoảng trống dưới danh sách chờ bằng 3 card "day at a glance" kiểu Jira/Linear:
+     • Termine Gesamt — tổng ca + phân loại mỏng (Bestätigt / Eingeschoben / Erledigt).
+     • Auslastung     — thanh progress % lấp đầy pool thợ (thời gian THỢ BẬN: Service + Styling, KHÔNG tính pha Ủ).
+     • Buchungsquelle — tỷ lệ Online vs Telefon/Walk-in.
+   Đọc TOÀN BỘ ca trong ngày (đã lọc Cancelled ở tầng dưới), KHÔNG chỉ Warteliste. Tính sẵn ở OnParametersSet
+   + ShouldRender theo tham chiếu list -> đồng hồ 30s / kéo-thả cascade StateHasChanged KHÔNG bắt tính lại. *@
+<div class="shrink-0 space-y-3 border-t border-slate-200 bg-slate-50/50 p-4">
+
+    <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-400">Tages-Übersicht</h3>
+
+    @* ---- Card 1: Termine Gesamt — số lớn + 3 chấm phân loại mỏng ---- *@
+    <div class="rounded-lg border border-slate-200/80 bg-white p-3">
+        <div class="flex items-baseline justify-between">
+            <span class="text-[11px] font-medium text-slate-500">Termine gesamt</span>
+            <span class="font-mono text-lg font-black leading-none tabular-nums text-slate-800">@_total</span>
+        </div>
+        <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-medium text-slate-600">
+            <span class="flex items-center gap-1">
+                <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>@_confirmed Bestätigt
+            </span>
+            <span class="flex items-center gap-1">
+                <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>@_eingeschoben Eingeschoben
+            </span>
+            <span class="flex items-center gap-1">
+                <span class="h-1.5 w-1.5 rounded-full bg-slate-400"></span>@_erledigt Erledigt
+            </span>
+        </div>
+    </div>
+
+    @* ---- Card 2: Auslastung — thanh mỏng emerald trên nền slate ---- *@
+    <div class="rounded-lg border border-slate-200/80 bg-white p-3">
+        <div class="flex items-baseline justify-between">
+            <span class="text-[11px] font-medium text-slate-500">Auslastung</span>
+            <span class="font-mono text-xs font-bold tabular-nums text-slate-700">@_auslastungPct&#37;</span>
+        </div>
+        <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+            <div class="h-full rounded-full bg-emerald-500 transition-all duration-300"
+                 style="width:@(_auslastungPct)%"></div>
+        </div>
+    </div>
+
+    @* ---- Card 3: Buchungsquelle — thanh 2 đoạn Online (sky) vs Direkt (slate) + nhãn % ---- *@
+    <div class="rounded-lg border border-slate-200/80 bg-white p-3">
+        <span class="text-[11px] font-medium text-slate-500">Buchungsquelle</span>
+        <div class="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+            <div class="h-full bg-sky-500 transition-all duration-300" style="width:@(_onlinePct)%"></div>
+            <div class="h-full bg-slate-400 transition-all duration-300" style="width:@(_direktPct)%"></div>
+        </div>
+        <div class="mt-2 flex items-center justify-between text-[10px] font-medium text-slate-600">
+            <span class="flex items-center gap-1">
+                <span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>Online @_onlinePct&#37;
+            </span>
+            <span class="flex items-center gap-1">
+                <span class="h-1.5 w-1.5 rounded-full bg-slate-400"></span>Telefon/Walk-in @_direktPct&#37;
+            </span>
+        </div>
+    </div>
+</div>
+
+@code {
+    // Toàn bộ ca trong ngày đang xem (State.Appointments). Cancelled đã lọc ở tầng dưới.
+    [Parameter, EditorRequired] public IReadOnlyList<AppointmentTimelineDto> Appointments { get; set; } = [];
+
+    // Pool thợ tối đa của ngày, tính theo PHÚT: số thợ × số block × 30' -> mẫu số cho Auslastung.
+    // Bám SalonConfigConstants (nguồn chân lý dùng chung Engine) để đổi quy mô tiệm là card tự khớp.
+    private const double CapacityMinutes =
+        SalonConfigConstants.TotalStaffOnShift * SalonConfigConstants.TotalBlocksInDay * 30;
+
+    // Tham chiếu list đã tính gần nhất -> chặn tính lại khi cha cascade render mà dữ liệu ngày không đổi.
+    private IReadOnlyList<AppointmentTimelineDto>? _rendered;
+    private bool _dirty = true;
+
+    // Giá trị dẫn xuất — chốt sẵn 1 lần lúc list đổi để markup khỏi tính mỗi lần re-render.
+    private int _total;
+    private int _confirmed;    // Status == Confirmed && !IsWalkIn (đặt trước, chưa xong)
+    private int _eingeschoben; // IsWalkIn == true (khách vãng lai / ca chèn)
+    private int _erledigt;     // Status == Done
+    private int _auslastungPct;
+    private int _onlinePct;
+    private int _direktPct;
+
+    /// <summary>
+    /// Chỉ tính lại khi cha truyền list KHÁC tham chiếu (nạp lại / SignalR đẩy ca mới). State.Appointments
+    /// sinh list mới mỗi lần Load nên tham chiếu đổi đúng lúc dữ liệu đổi; đồng hồ 30s giữ nguyên list -> bỏ qua.
+    /// </summary>
+    protected override void OnParametersSet()
+    {
+        _dirty = !ReferenceEquals(Appointments, _rendered);
+        if (!_dirty) return;
+        _rendered = Appointments;
+
+        // 3 chỉ số ĐỘC LẬP (không trùng lặp) theo bản chất ca -> tổng nhỏ đọc hợp lý cạnh số tổng to:
+        _total = Appointments.Count;
+        _confirmed = Appointments.Count(a => a.Status == "Confirmed" && !a.IsWalkIn); // đặt trước, chưa xong
+        _eingeschoben = Appointments.Count(a => a.IsWalkIn);                          // khách vãng lai / ca chèn
+        _erledigt = Appointments.Count(a => a.Status == "Done");                      // đã xong
+
+        // Auslastung: tổng thời gian THỢ BẬN (Service + Styling; pha Ủ thợ rảnh nên KHÔNG tính) của ca còn
+        // chiếm chỗ (Confirmed đang chờ + Done đã làm). NoShow đã trả chỗ -> loại khỏi tử số.
+        double busyMinutes = 0;
+        foreach (var a in Appointments)
+        {
+            if (a.Status is not ("Confirmed" or "Done")) continue;
+            busyMinutes += (a.ServiceEnd - a.StartTime).TotalMinutes   // pha làm chủ động
+                         + (a.EndTime - a.WaitingEnd).TotalMinutes;    // pha tạo kiểu (0 nếu ca 1-pha)
+        }
+        _auslastungPct = (int)Math.Round(Math.Clamp(busyMinutes / CapacityMinutes * 100, 0, 100));
+
+        // Buchungsquelle: Online (gồm App tự phục vụ) vs Direkt (Telefon/Walk-in/Intern) trên TỔNG ca.
+        var online = Appointments.Count(a => a.BookingSource is "Online" or "App");
+        _onlinePct = _total == 0 ? 0 : (int)Math.Round((double)online / _total * 100);
+        _direktPct = _total == 0 ? 0 : 100 - _onlinePct;
+    }
+
+    // Cờ chốt ở OnParametersSet -> re-render footer chỉ khi dữ liệu ngày thực sự đổi.
+    protected override bool ShouldRender() => _dirty;
+}

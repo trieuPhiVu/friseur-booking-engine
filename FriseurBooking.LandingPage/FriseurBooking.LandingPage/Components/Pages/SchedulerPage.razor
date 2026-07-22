@@ -37,6 +37,7 @@
                           OnNextDay="() => Coordinator.ShiftDayAsync(1, _pageToken)"
                           OnToday="() => Coordinator.GoToTodayAsync(_pageToken)"
                           OnRefresh="() => Coordinator.RefreshAsync(_pageToken)"
+                          OnNewAppointment="() => _showCreateModal = true"
                           OnDatePicked="OnDatePicked" />
 
         @* (07C) Bộ lọc client-side (Mitarbeiter / Status / Quelle) — nằm trong vùng sticky cùng Toolbar
@@ -52,11 +53,18 @@
         </div>
     }
 
-    @* ============ THÂN: lưới thời gian + sảnh chờ ============ *@
-    <div class="flex flex-col gap-4 lg:flex-row lg:items-start">
+    @* ============ THÂN: lưới thời gian + sảnh chờ ============
+       (fix) LUÔN 2 cột ngang. Trước dùng "flex-col lg:flex-row" -> dưới 1024px rơi về CỘT DỌC khiến
+       Warteliste tụt xuống DƯỚI lưới (tưởng như biến mất) và Grid nuốt trọn bề ngang. Nay ép flex-row
+       cố định: Grid = flex-1 + min-w-0 (BẮT BUỘC — thiếu min-w-0 thì cột thợ đẩy Grid phình ngang, đè
+       bẹp cột phải), overflow-hidden ở khung bọc để cuộn ngang nằm gọn trong Grid. Warteliste = w-80
+       (320px) + shrink-0 -> ghim cố định bên phải, không co. items-start: 2 vùng canh mép trên. *@
+    @* items-stretch (mặc định) -> Cột Phải trải HẾT chiều cao khối, cho cảm giác Inspector Panel dính mép. *@
+    <div class="flex w-full flex-row gap-4 overflow-hidden">
 
-        @* Lưới thời gian (chiếm phần lớn bề ngang) *@
-        <div class="min-w-0 flex-1">
+        @* Lưới thời gian — flex-1 nuốt phần còn lại; min-w-0 + overflow-auto để cuộn ngang cột thợ
+           nằm trong Grid, không phá khung. *@
+        <div class="min-w-0 flex-1 overflow-auto">
             <SchedulerGrid StaffColumns="State.StaffColumns"
                            ViewingDate="State.SelectedDate"
                            CurrentTime="_currentTime"
@@ -64,22 +72,34 @@
                            OnAppointmentSelected="Coordinator.ShowDetail" />
         </div>
 
-        @* Sảnh chờ (sidebar cố định bề ngang trên màn rộng, xuống dưới khi hẹp).
-           (07B) Chuẩn hóa khung 2 vùng: Grid flex-1 + Warteliste w-80 (nới từ w-72 cho card thở hơn). *@
-        <div class="w-full shrink-0 lg:w-80">
-            <DispatchInbox Items="State.InboxItems" OnItemSelected="Coordinator.ShowDetail" />
-        </div>
+        @* Cột Phải = Inspector Panel ĐỘNG 2-in-1, tự lấp 100% chiều cao cột. Cả 2 nhánh TỰ là <aside>
+           (w-80 shrink-0 + vách trái + nền trắng) cùng khung -> đổi State không làm cột giật.
+             • State A (mặc định): DispatchInbox — Warteliste đầy đủ.
+             • State B (đã chọn 1 ca ở Grid HOẶC Sảnh chờ): AppointmentInspector — chi tiết + hành động.
+           Coordinator.ShowDetail TOGGLE: click lại đúng ca đang mở -> quay về State A. *@
+        @if (State.SelectedAppointment is { } selected)
+        {
+            <AppointmentInspector Appointment="selected" OnClose="Coordinator.CloseDetail" />
+        }
+        else
+        {
+            <DispatchInbox Items="State.InboxItems"
+                           DayAppointments="State.Appointments"
+                           OnItemSelected="Coordinator.ShowDetail" />
+        }
     </div>
 </div>
 
-@* ============ POPUP CHI TIẾT (chỉ dựng khi có ca được chọn) ============ *@
-@if (State.SelectedAppointment is { } selected)
-{
-    <AppointmentDetailPopup Appointment="selected" OnClose="Coordinator.CloseDetail" />
-}
+@* ============ (07D) POPUP TẠO CA — MOCKUP UI, chưa nối backend ============ *@
+<CreateAppointmentModal IsOpen="_showCreateModal"
+                        Staff="State.AllStaff"
+                        OnClose="() => _showCreateModal = false" />
 
 @code {
     private HubConnection? _hub;
+
+    // (07D) Cờ bật/tắt popup "Neuer Termin" (mockup UI). Toolbar bật, modal tự hạ khi đóng.
+    private bool _showCreateModal;
 
     // Kéo-thả (02a): module JS + tham chiếu .NET cho JS gọi ngược [JSInvokable] trên coordinator.
     private IJSObjectReference? _dragModule;
