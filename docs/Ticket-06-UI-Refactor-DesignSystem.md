@@ -143,6 +143,14 @@ Các file UI liên quan và vướng mắc phát hiện được:
 - ⚠️ **Đổi hành vi có chủ đích:** bỏ badge "Bestätigt" hiện mọi thẻ → Confirmed dùng pill nguồn (giống lưới: nằm ở Sảnh chờ ≈ đã xác nhận); Done/NoShow vẫn có chip số-phận riêng.
 - ✅ `dotnet build` LandingPage xanh (Tailwind tự biên dịch lại). `SourceBadge`/`StatusBadge` cũ vẫn còn dùng ở `AppointmentDetailPopup` → không thành code chết.
 
+### 06K — Staff Header: giữ khung Jira, thêm avatar (hybrid) ✅ XONG
+> Header cột thợ chỉ có tên + chức danh (chữ hoa tracking-wider) → thiếu điểm neo thị giác, lệch tông với card (đã có avatar viết-tắt từ 06H). Pass này thêm avatar cho header **mà không phá** định danh "thanh công cụ Jira" đã chốt (06B / spec §2).
+> **Quyết định (user chốt):** GIỮ khung Jira (không đổi sang "Apple flat" `backdrop-blur`) — nên **KHÔNG đụng `DesignSystemSpec.md`** (dòng header spec vẫn đúng). Chỉ đổi ruột cột.
+- ✅ **Khung Jira giữ nguyên:** `sticky top-0 z-40 border-b-2 border-slate-300 bg-white shadow-sm` (không translucent/blur).
+- ✅ **Ruột cột → layout avatar:** `flex items-center gap-2` — trái là avatar viết-tắt `font-mono text-sm font-black` màu-theo-tên qua `AvatarColor(col.Name)`/`Initials(col.Name)` (DÙNG CHUNG helper với card khách → 2 vùng khớp tông); phải là cụm dọc tên thợ (`text-xs font-bold text-slate-800`) + tên ghế/chức danh (`text-[10px] font-normal text-slate-400`, bỏ uppercase tracking-wider cũ). Padding `px-2 → px-3`.
+- ✅ **GDPR:** `Initials`/`AvatarColor` vốn cho tên khách đã-ẩn-danh, nay nhận thẳng `col.Name` — tên thợ là dữ liệu công khai (không như tên khách) nên không vướng; màu avatar thuần trang trí.
+- ✅ `dotnet build` LandingPage xanh (Tailwind tự biên dịch lại).
+
 ---
 
 ## 5. Quyết định đã chốt (Decisions)

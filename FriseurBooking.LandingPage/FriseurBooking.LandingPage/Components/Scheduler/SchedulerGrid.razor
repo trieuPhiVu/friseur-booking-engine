@@ -12,14 +12,28 @@
     <div class="min-w-full">
 
         @* ---------- HÀNG TIÊU ĐỀ CỘT THỢ (sticky, z-40 = ghim trên mọi khối khi cuộn) ----------
-           (06C-fix) Nền TRẮNG đục + shadow + gạch chân đậm 2px -> header nổi như thanh công cụ Jira. *@
+           (06C-fix) Nền TRẮNG đục + shadow + gạch chân đậm 2px -> header nổi như thanh công cụ Jira.
+           (06K) GIỮ khung Jira; chỉ đổi RUỘT cột sang layout avatar: avatar viết-tắt (màu-theo-tên,
+           KHÔNG nền tròn — dùng CHUNG AvatarColor/Initials với card khách để 2 vùng khớp tông) + cụm
+           tên thợ / tên ghế (Stuhl). Initials/AvatarColor nhận thẳng col.Name (tên thợ công khai, không
+           vướng GDPR như tên khách) -> màu avatar thuần trang trí, không mang nghĩa. *@
         <div class="flex w-full sticky top-0 z-40 border-b-2 border-slate-300 bg-white shadow-sm">
             <div class="w-14 shrink-0"></div>
             @foreach (var col in StaffColumns)
             {
-                <div class="flex-1 min-w-[180px] border-l border-slate-300/80 px-2 py-2">
-                    <div class="truncate text-sm font-semibold text-slate-800">@col.Name</div>
-                    <div class="truncate text-[10px] uppercase tracking-wider text-slate-500">@col.Title</div>
+                <div class="flex-1 min-w-[180px] border-l border-slate-300/80 px-3 py-2">
+                    <div class="flex items-center gap-2">
+                        @* 1. Avatar chữ viết-tắt màu đậm (EY, MK, BN...) *@
+                        <span
+                            class="shrink-0 font-mono text-sm font-black leading-none @SchedulerVisuals.AvatarColor(col.Name)">
+                            @SchedulerVisuals.Initials(col.Name)
+                        </span>
+                        @* 2. Tên thợ + tên ghế (Stuhl) *@
+                        <div class="flex min-w-0 flex-col">
+                            <span class="truncate text-xs font-bold leading-tight text-slate-800">@col.Name</span>
+                            <span class="truncate text-[10px] font-normal leading-tight text-slate-400">@col.Title</span>
+                        </div>
+                    </div>
                 </div>
             }
         </div>
