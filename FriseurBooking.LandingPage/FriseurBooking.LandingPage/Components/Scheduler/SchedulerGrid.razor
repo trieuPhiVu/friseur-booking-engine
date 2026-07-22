@@ -91,8 +91,8 @@
                             {
                                 @* (04A) Ghost LỒNG vào pha Ủ -> thụt lề sâu hơn + viền nét đứt, khớp thị giác khối lồng thật.
                                    (06B) z-30 = bóng ma nổi trên khối/ca lồng khi kéo; valid=teal, invalid=rose (đồng bộ Conflict). *@
-                                <div class="absolute z-30 flex items-center justify-center overflow-hidden rounded-[4px] border-2 px-1 text-center pointer-events-none transition-colors
-                                            @(g.IsNested ? "inset-x-3 border-dashed" : "inset-x-1")
+                                <div class="absolute z-30 flex items-center justify-center overflow-hidden rounded-lg border-2 px-1 text-center pointer-events-none transition-colors
+                                            @(g.IsNested ? "inset-x-3 border-dashed" : "inset-x-1.5")
                                             @(g.IsValid ? "border-teal-500 bg-teal-500/10"
                                                         : "border-rose-500 bg-rose-50/40")"
                                      style="top:@(TimelineLayout.Px(TimelineLayout.TopPx(g.StartTime)))px;
@@ -125,7 +125,9 @@
     // Bóng ma kéo-thả (02b) do SchedulerState bơm xuống (state.DragPreview). null = không kéo.
     [Parameter] public AppointmentPreview? Preview { get; set; }
 
-    private const int BlockGapPx = 4; // khe hở tinh tế giữa các lane cùng cụm
+    // (06H) Thụt lề card khỏi vách cột — hiệu ứng "mx-1.5" nhưng làm qua TOÁN VỊ TRÍ (card absolute),
+    // KHÔNG dùng margin: card thở khỏi ranh giới cột sẫm -> nổi khối rõ, thay khe 2px cũ (BlockGapPx/2).
+    private const int CardInsetPx = 6;
 
     private DateTimeOffset _currentTime;
     private double? _nowLineTop;
@@ -155,7 +157,9 @@
 
     private void RecomputeNowLine() => _nowLineTop = TimelineLayout.NowLineTopPx(ViewingDate, _currentTime);
 
-    private const int NestInsetPx = 6; // (04A) thụt lề ca lồng -> chừa "khung" host bao quanh, đọc rõ mượn pha Ủ
+    // (04A) thụt lề ca lồng -> chừa "khung" host bao quanh, đọc rõ mượn pha Ủ.
+    // (06H) Nâng 6->12: base card giờ đã thụt 6px, nên ca lồng phải sâu hơn để amber vẫn nổi "khung" trong host.
+    private const int NestInsetPx = 12;
 
     // Toạ độ 1 khối: trục Y (top/height) theo thời gian; trục X (left/width) KHÓA CỨNG bằng % -> co giãn khít theo cột.
     private string BlockPositionStyle(PositionedAppointment p)
@@ -178,8 +182,8 @@
 
         return $"top:{TimelineLayout.Px(top)}px;" +
                $"height:{TimelineLayout.Px(height)}px;" +
-               $"left:calc({TimelineLayout.Px(leftPct)}% + {BlockGapPx / 2}px);" +
-               $"width:calc({TimelineLayout.Px(widthPct)}% - {BlockGapPx}px);";
+               $"left:calc({TimelineLayout.Px(leftPct)}% + {CardInsetPx}px);" +
+               $"width:calc({TimelineLayout.Px(widthPct)}% - {CardInsetPx * 2}px);";
     }
 
     public void Dispose() => _timer?.Dispose();

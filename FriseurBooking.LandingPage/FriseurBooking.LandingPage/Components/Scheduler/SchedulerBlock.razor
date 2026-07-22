@@ -8,24 +8,42 @@
    không gắn data-draggable -> chỉ click mở popup (backend cũng chặn đổi lịch ca không-Confirmed). *@
 @* (06C) Da thẻ tách 2 TRỤC ĐỘC LẬP: accent-border trái = loại dịch vụ (ServiceAccent),
    nền/viền = trạng thái + trục thời gian (SurfaceClass: white mặc định, ring xanh khi đang diễn ra,
-   đỏ khi lố giờ, xám/hồng chìm khi Done/NoShow). Bỏ hẳn mô hình "nhuộm đen cả thẻ khi live" cũ. *@
+   đỏ khi lố giờ, xám/hồng chìm khi Done/NoShow). Bỏ hẳn mô hình "nhuộm đen cả thẻ khi live" cũ.
+   (06E) Ca lồng (IsNested) NUỐT trọn skin sang amber nét-đứt — KHÔNG chồng SurfaceClass/accent lên
+   để tránh 2 lớp bg/border đá nhau theo thứ tự purge (xem CardSkin). *@
 <button type="button"
         @onclick="OnClick"
         data-appointment-id="@Appt.AppointmentId"
         data-draggable="@DraggableAttr"
         style="@BlockStyle"
-        class="absolute z-10 min-h-[44px] rounded-[4px] overflow-hidden text-left shadow-sm cursor-pointer
+        class="absolute z-10 min-h-[44px] rounded-lg overflow-hidden text-left cursor-pointer
                transition-all duration-75 active:scale-[0.98]
                hover:z-20 hover:shadow-md focus:outline-none focus:z-20 focus:ring-2 focus:ring-blue-500
-               @SchedulerVisuals.ServiceAccent(Appt) @SchedulerVisuals.SurfaceClass(Appt, CurrentTime) @GetNestedClass()">
+               @CardSkin()">
 
-    @* (04A) Ca lồng vào pha Ủ của khách khác -> nhãn góc "Eingeschoben" (chèn vào) để lễ tân đọc ngay
+    @* (04A/06E) Ca lồng vào pha Ủ của khách khác -> nhãn góc "Eingeschoben" (chèn vào) amber để lễ tân đọc ngay
        đây là ca MƯỢN giờ ngấm thuốc, phân biệt với split-đỏ trùng thợ. *@
     @if (IsNested)
     {
-        <span class="absolute right-0.5 top-0.5 z-10 rounded bg-[#C97A63] px-1 text-[8px] font-semibold uppercase tracking-wide text-white shadow-sm">
+        <span class="absolute right-0.5 top-0.5 z-10 rounded bg-amber-500 px-1 text-[8px] font-semibold uppercase tracking-wide text-white shadow-sm">
             Eingeschoben
         </span>
+    }
+    @* (06D) Chip số-phận góc phải: chỉ ca Done/NoShow (Confirmed/Cancelled -> StatusChip null).
+       Không đụng ca lồng vì ca lồng luôn Confirmed -> hai nhãn góc không bao giờ chồng nhau. *@
+    else if (SchedulerVisuals.StatusChip(Appt.Status) is { } chip)
+    {
+        <span class="absolute right-0.5 top-0.5 z-10 rounded px-1 py-0.5 text-[9px] font-semibold shadow-sm @chip.Class">
+            @chip.Label
+        </span>
+    }
+    @* (06H) Cụm góc phải cho ca Confirmed: icon nguồn cô đọng (🌐 Online / 📞 Direct).
+       Chung một góc với chip số-phận & nhãn Eingeschoben (loại trừ nhau qua if/else) -> không bao giờ chồng. *@
+    else
+    {
+        var src = SchedulerVisuals.SourceGridIcon(Appt.BookingSource);
+        <span class="absolute right-0.5 top-0.5 z-10 rounded bg-white/70 px-1 py-0.5 text-[10px] leading-none shadow-sm"
+              title="@src.Title">@src.Icon</span>
     }
 
     @if (Appt.IsMultiPhase)
@@ -33,6 +51,7 @@
         var serviceH = TimelineLayout.SpanPx(Appt.StartTime, Appt.ServiceEnd);
         var waitingH = TimelineLayout.SpanPx(Appt.ServiceEnd, Appt.WaitingEnd);
         var stylingH = TimelineLayout.SpanPx(Appt.WaitingEnd, Appt.EndTime);
+        var waitMin = (int)Math.Round((Appt.WaitingEnd - Appt.ServiceEnd).TotalMinutes);
 
         <div class="flex h-full w-full flex-col">
             @* Pha Service (bận tay): nền tím siêu nhạt = đang làm chủ động *@
@@ -40,11 +59,12 @@
                  style="height:@(TimelineLayout.Px(serviceH))px">
                 @Content()
             </div>
-            @* Pha Warten (ngấm thuốc): thợ rảnh tay, có thể gối đầu ca khác -> nền xám dịu + nét đứt + ⏳ *@
-            <div class="flex items-center justify-center gap-1 border border-dashed border-slate-300 bg-slate-100/90 text-slate-600"
+            @* Pha Warten (ngấm thuốc): thợ rảnh tay, có thể gối đầu ca khác -> nền xám dịu + nét đứt + ⏳.
+               (06H) Câu cô đọng tiếng Đức KÈM thời lượng thật -> lễ tân đọc ngay "thợ rảnh bao lâu". *@
+            <div class="flex items-center justify-center gap-1 overflow-hidden border-y border-dashed border-slate-300 bg-slate-100/90 px-1 text-slate-600"
                  style="height:@(TimelineLayout.Px(waitingH))px">
                 <span class="text-[11px] leading-none">⏳</span>
-                <span class="text-[10px] italic tracking-wide">Warten</span>
+                <span class="truncate text-[10px] italic tracking-wide">Einwirkzeit (@waitMin Min) – frei</span>
             </div>
             @* Pha Styling (bận tay trở lại): cùng nền tím active *@
             <div class="overflow-hidden bg-purple-50/60 px-1.5 pb-1 text-purple-950 sm:px-2.5"
@@ -86,16 +106,28 @@
 
     // Tiêu đề khối (giờ + khách đã ẩn danh sẵn từ backend + dịch vụ) — cắt chữ nghiêm ngặt, không vỡ khung.
     // (06C) Giờ dùng font-mono (số đều), tên khách đậm slate-800 to hơn ở laptop (sm:), phụ đề slate-500.
+    @* (06H) Mốc giờ chừa lề phải (pr-6) để không chui dưới cụm góc source-icon/chip số-phận.
+       Dòng tên = avatar tròn viết-tắt (ẩn danh, suy từ MaskedCustomerName) + tên đậm. TUYỆT ĐỐI không
+       đính đuôi SĐT lên card lưới (GDPR màn công cộng) — SĐT chỉ hiện trong popup nội bộ. *@
     private RenderFragment Content() =>@<text>
-        <div class="truncate font-mono text-[11px] leading-none text-slate-500">
+        <div class="truncate pr-6 font-mono text-[11px] leading-none text-slate-500">
             @Appt.StartTime.ToString("HH:mm")–@Appt.EndTime.ToString("HH:mm")
         </div>
-        <div class="mt-0.5 truncate text-xs font-bold leading-tight text-slate-800 sm:text-sm">@Appt.MaskedCustomerName</div>
+        <div class="mt-0.5 flex items-center gap-1">
+            <span class="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[8px] font-bold text-slate-600 sm:h-5 sm:w-5 sm:text-[9px]">
+                @SchedulerVisuals.Initials(Appt.MaskedCustomerName)
+            </span>
+            <span class="truncate text-xs font-bold leading-tight text-slate-800 sm:text-sm">@Appt.MaskedCustomerName</span>
+        </div>
         <div class="truncate text-[10px] leading-tight text-slate-500">@Appt.ServiceName</div>
     </text>;
 
-    // (04A) Ca lồng: viền nét đứt đất-nung + bóng đổ -> tách bạch thị giác với khối thường,
-    // báo hiệu "chèn vào pha Ủ". Ghi đè màu viền tĩnh của GetOverdueClass (đứng SAU trong chuỗi class).
-    private string GetNestedClass()
-        => IsNested ? "border-dashed border-[#C97A63] shadow-md" : "";
+    // (06E) Da thẻ HOÀN CHỈNH tính một lần: ca lồng -> skin amber nét-đứt tự-chứa (KHÔNG kèm accent/surface
+    // để hai lớp bg/border không đá nhau theo thứ tự @source purge); ca thường -> accent loại DV + surface
+    // trạng-thái/thời-gian. shadow đi kèm từng nhánh (lồng nổi md, thường sm). z-index ca lồng do lưới
+    // bơm inline (z-index:20) đè lên z-10 tĩnh, nên không cần lặp lại ở đây.
+    private string CardSkin()
+        => IsNested
+            ? "shadow-md bg-amber-50/90 border-2 border-dashed border-amber-400 text-amber-950"
+            : $"shadow-sm {SchedulerVisuals.ServiceAccent(Appt)} {SchedulerVisuals.SurfaceClass(Appt, CurrentTime)}";
 }

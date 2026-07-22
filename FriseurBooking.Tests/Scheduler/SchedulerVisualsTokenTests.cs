@@ -105,4 +105,36 @@ public class SchedulerVisualsTokenTests
     [InlineData("Cancelled")]
     public void StatusChip_KhongPhaiDoneHoacNoShow_Null(string status)
         => SchedulerVisuals.StatusChip(status).Should().BeNull();
+
+    // ---------- (06H) SourceGridIcon: Online = 🌐, còn lại = 📞 (Direct) ----------
+    [Fact]
+    public void SourceGridIcon_Online_GlobeIcon()
+    {
+        var s = SchedulerVisuals.SourceGridIcon("Online");
+        s.Icon.Should().Be("🌐");
+        s.Title.Should().Be("Online-Buchung");
+    }
+
+    [Theory]
+    [InlineData("Phone")]
+    [InlineData("WalkIn")]
+    [InlineData("Internal")]
+    [InlineData("")]
+    public void SourceGridIcon_KhongPhaiOnline_PhoneDirect(string source)
+    {
+        var s = SchedulerVisuals.SourceGridIcon(source);
+        s.Icon.Should().Be("📞");
+        s.Title.Should().Be("Direkt");
+    }
+
+    // ---------- (06H) Initials: viết tắt từ tên ĐÃ ẩn danh (GDPR) ----------
+    [Theory]
+    [InlineData("Alex M.", "AM")]
+    [InlineData("Gast", "G")]
+    [InlineData("alex m.", "AM")]   // luôn hoa
+    [InlineData("", "?")]
+    [InlineData("  ", "?")]
+    [InlineData(null, "?")]
+    public void Initials_SuyDungTuMaskedName(string? masked, string expected)
+        => SchedulerVisuals.Initials(masked).Should().Be(expected);
 }

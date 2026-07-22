@@ -5,14 +5,14 @@
    Chứa các ca chưa gán thợ (staffid = Guid.Empty) đang chờ lễ tân xếp chỗ.
    Read-only: click 1 item -> bắn OnItemSelected để trang cha mở popup chi tiết.
    flex-col + max-h + list cuộn nội bộ -> sảnh chờ đông ca cũng không kéo vỡ layout lưới bên cạnh. *@
-<aside class="flex h-full max-h-[calc(100vh-8rem)] flex-col rounded-[6px] border border-[#E4DDD0] bg-[#FDFBF7]">
+<aside class="flex h-full max-h-[calc(100vh-8rem)] flex-col rounded-[6px] border border-slate-200 bg-slate-50">
 
     @* ---------- TIÊU ĐỀ ---------- *@
-    <div class="flex shrink-0 items-center justify-between border-b border-[#E4DDD0] px-3 py-2">
-        <div class="text-sm font-semibold text-[#2D362E]">Warteliste</div>
+    <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-3 py-2">
+        <div class="text-sm font-semibold text-slate-800">Warteliste</div>
         @* aria-live: khi SignalR đẩy ca mới vào sảnh chờ, con số đổi -> trình đọc màn hình đọc lên *@
         <span aria-live="polite"
-              class="rounded-full bg-[#2D362E]/5 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#2D362E]/60">
+              class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-slate-500">
             @Items.Count
         </span>
     </div>
@@ -20,7 +20,7 @@
     @* ---------- DANH SÁCH (vùng cuộn duy nhất) ---------- *@
     @if (Items.Count == 0)
     {
-        <div class="px-3 py-8 text-center text-xs text-[#2D362E]/40">
+        <div class="px-3 py-8 text-center text-xs text-slate-400">
             Keine wartenden Termine.
         </div>
     }

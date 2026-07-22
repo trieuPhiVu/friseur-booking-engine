@@ -77,7 +77,7 @@ Các file UI liên quan và vướng mắc phát hiện được:
 
 ---
 
-## 4. Sub-tasks (scope chốt: **06A → 06F thuần-UI**; 06G tách ticket riêng)
+## 4. Sub-tasks (scope chốt: **06A → 06F thuần-UI**, rồi **06H polish density** ở cuối; 06G tách ticket riêng)
 
 ### 06A — Design tokens tập trung (`SchedulerVisuals` + `app.tailwind.css`)
 - Thêm `--font-mono`.
@@ -107,6 +107,17 @@ Các file UI liên quan và vướng mắc phát hiện được:
 
 ### 06F — `AppointmentDetailPopup` sang palette slate
 - Overlay `bg-slate-900/40`; thẻ `bg-white border-slate-200`; header `bg-slate-50`; link SĐT `text-blue-600`; badge dùng token 06A. Giữ `z-50`, dvh, safe-area.
+
+### 06H — Card Density & Content (pass polish CUỐI, làm SAU 06D–06F) ✅ XONG
+> Gom các ý "card cô đọng / chắc nịch" để làm một lần cho đồng bộ, tránh sửa góc phải & inset nhiều lượt.
+> **Quyết định thẩm mỹ (user chốt):** (a) CÓ avatar tròn viết tắt trên mọi card; (b) source hiện = icon nhỏ góc phải trên card Confirmed; (c) nhãn pha dùng **tiếng Đức** (đồng bộ Warten/Styling/Eingeschoben cũ) — KHÔNG dùng bản Việt trong dự thảo.
+- ✅ **Thụt lề card khỏi vách cột:** qua **toán vị trí** trong `BlockPositionStyle` — base `CardInsetPx=6` (thay khe 2px của `BlockGapPx/2` cũ); ca lồng nâng `NestInsetPx 6→12` để amber vẫn nổi "khung" trong host. Bóng ma preview đồng bộ: base `inset-x-1.5`, lồng `inset-x-3`.
+- ✅ **Bo góc + bóng:** nâng `rounded-[4px]`→`rounded-lg` (card + ghost preview); `shadow-sm hover:shadow-md` giữ từ 06C.
+- ✅ **Cụm góc trên phải (loại trừ nhau qua if/else):** ca lồng → `Eingeschoben`; Done/NoShow → chip số-phận (06D); còn lại (Confirmed) → **icon nguồn** `SourceGridIcon` (`🌐 Online` / `📞 Direkt`). Mốc giờ chừa `pr-6` để không chui dưới góc.
+- ✅ **Dòng tên khách:** avatar tròn viết tắt (`SchedulerVisuals.Initials` suy TỪ `MaskedCustomerName`, VD "Alex M."→"AM") + tên `font-bold text-slate-800`.
+  - ✅ **GDPR:** card lưới chỉ dùng `MaskedCustomerName`, KHÔNG có SĐT (SĐT chỉ trong popup nội bộ 06F).
+- ✅ **Warten cô đọng:** `bg-slate-100/90 border-y border-dashed border-slate-300 px-1` + `⏳ Einwirkzeit (@waitMin Min) – frei` (thời lượng thật tính từ WaitingEnd−ServiceEnd).
+- ✅ **Test:** thêm ca cho `SourceGridIcon` (Online↔Direkt) + `Initials` (mask→viết tắt) trong `SchedulerVisualsTokenTests`. 225 test xanh.
 
 ### ~~06G — Header cột thợ kiểu Slack (avatar + dot + capacity bar)~~ → **TÁCH TICKET RIÊNG**
 - Cần dữ liệu mới (avatar URL, sức chứa) mà `StaffColumn` chưa có → đụng repo/DTO, ra ngoài phạm vi "thuần-UI" của Ticket 06. Ghi nhận làm sau.

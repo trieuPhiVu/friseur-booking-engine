@@ -65,6 +65,30 @@ public static class SchedulerVisuals
         _ => (status, "bg-slate-100 text-slate-600")
     };
 
+    /// <summary>
+    /// (Ticket 06H) Icon nguồn CÔ ĐỌNG cho cụm góc phải card lưới: Online = 🌐, còn lại
+    /// (Phone/WalkIn/Internal = đặt trực tiếp tại tiệm) = 📞. Trả kèm Title tiếng Đức làm tooltip/aria.
+    /// Chỉ vẽ cho card Confirmed — card Done/NoShow nhường góc cho chip số phận (<see cref="StatusChip"/>).
+    /// </summary>
+    public static (string Icon, string Title) SourceGridIcon(string source) => source switch
+    {
+        "Online" => ("🌐", "Online-Buchung"),
+        _ => ("📞", "Direkt")
+    };
+
+    /// <summary>
+    /// (Ticket 06H) Chữ viết tắt cho avatar tròn trên card lưới, suy TỪ tên ĐÃ ẩn danh
+    /// (<c>MaskedCustomerName</c>) — KHÔNG chạm tên đầy đủ, giữ GDPR trên màn công cộng.
+    /// "Alex M." -> "AM"; "Gast" -> "G"; rỗng -> "?".
+    /// </summary>
+    public static string Initials(string? maskedName)
+    {
+        if (string.IsNullOrWhiteSpace(maskedName)) return "?";
+        var parts = maskedName.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var first = char.ToUpperInvariant(parts[0][0]);
+        return parts.Length == 1 ? first.ToString() : $"{first}{char.ToUpperInvariant(parts[^1][0])}";
+    }
+
     /// <summary>Nguồn đặt -> (nhãn, class badge màu) cho badge nhỏ trên khối.</summary>
     public static (string Label, string Class) SourceBadge(string source) => source switch
     {
