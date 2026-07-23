@@ -1,0 +1,165 @@
+@namespace FriseurBooking.LandingPage.Components.Scheduler
+@using FriseurBooking.Domain.Entities.DTOs
+
+@* INSPECTOR CHI TIẾT (State B) của Cột Phải — thay cho popup cũ: Grid lẫn Sảnh chờ cùng mở panel này.
+   CÙNG khung <aside> w-80 với DispatchInbox (State A) -> đổi A⇄B mà hình học cột KHÔNG nhảy.
+   3 tầng full-height: Header ghim (tên khách + X) · Body cuộn dọc duy nhất · Footer ghim (hành động).
+   Đây là màn NỘI BỘ nên hiện TÊN ĐẦY ĐỦ + SĐT (khác khối trên lưới vốn ẩn danh theo GDPR).
+   (shell Ticket 05) Footer nút Fertig/Stornieren/No-Show đang MOCK (disabled) — nối backend ở Ticket 05. *@
+<aside class="flex h-full w-80 shrink-0 flex-col border-l border-slate-200 bg-white">
+
+    @* ---------- HEADER (ghim, không cuộn): tiêu đề + tên khách + cụm badge + nút X ---------- *@
+    <div class="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 p-4">
+        <div class="min-w-0">
+            <h2 class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Termin-Details</h2>
+            <p class="mt-0.5 truncate text-base font-semibold text-slate-900">@Appointment.CustomerName</p>
+            <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                <span class="rounded-full px-1.5 py-0.5 text-[10px] font-medium @_status.Class">@_status.Label</span>
+                <span class="rounded-full px-1.5 py-0.5 text-[10px] font-medium @_source.Class">@_source.Label</span>
+                @if (Appointment.NoShowCount > 0)
+                {
+                    <span class="rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-medium text-rose-700">
+                        @Appointment.NoShowCount× No-Show
+                    </span>
+                }
+            </div>
+        </div>
+        @* p-2 -> vùng chạm ~40px hợp cảm ứng iPad; active: phản hồi tap-down. *@
+        <button type="button" @onclick="() => OnClose.InvokeAsync()" aria-label="Schließen"
+                class="shrink-0 rounded-[4px] p-2 text-slate-400 transition-all hover:bg-slate-100 hover:text-slate-700
+                       active:scale-95 active:bg-slate-200 active:text-slate-800
+                       focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+            </svg>
+        </button>
+    </div>
+
+    @* ---------- BODY (vùng cuộn dọc DUY NHẤT). select-text: cho bôi-chép SĐT/mã tra cứu. ---------- *@
+    <div class="min-h-0 flex-1 select-text space-y-3 overflow-y-auto p-4">
+
+        @* Thẻ dịch vụ: tên DV + giá + khung giờ. Accent bar loại-DV bám design system chung với lưới. *@
+        <div class="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+            <div class="absolute left-1 top-2 bottom-2 w-[4px] rounded-full @SchedulerVisuals.ServiceAccent(Appointment)"></div>
+            <div class="pl-3">
+                <div class="flex items-start justify-between gap-2">
+                    <p class="min-w-0 text-sm font-semibold text-slate-800">@Appointment.ServiceName</p>
+                    @if (!string.IsNullOrWhiteSpace(Appointment.PriceAtBooking))
+                    {
+                        <span class="shrink-0 font-mono text-sm font-bold text-slate-700">@Appointment.PriceAtBooking €</span>
+                    }
+                </div>
+                <p class="mt-1 font-mono text-sm tabular-nums text-slate-500">
+                    @Appointment.StartTime.ToString("HH:mm")–@Appointment.EndTime.ToString("HH:mm")
+                    <span class="text-slate-400">· @Appointment.TotalDurationMinutes Min.</span>
+                </p>
+            </div>
+        </div>
+
+        @* Tiến trình làm tóc (Service Breakdown) — chỉ ca 3 pha. Phút suy từ 4 mốc thời gian của DTO. *@
+        @if (Appointment.IsMultiPhase)
+        {
+            <div class="rounded-xl border border-slate-200 p-3">
+                <p class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Ablauf</p>
+                <div class="space-y-1.5">
+                    @PhaseRow("Service", _serviceMin, "bg-slate-400")
+                    @PhaseRow("Warten", _waitMin, "bg-amber-400")
+                    @PhaseRow("Styling", _stylingMin, "bg-emerald-400")
+                </div>
+            </div>
+        }
+
+        @* Dòng nhãn–giá trị: thợ / SĐT / mã tra cứu. *@
+        <dl class="divide-y divide-slate-100 rounded-xl border border-slate-200 px-3">
+            @Row("Mitarbeiter", @<text>
+                @(string.IsNullOrWhiteSpace(Appointment.StaffName) ? "Warteliste" : Appointment.StaffName)
+                @if (!string.IsNullOrWhiteSpace(Appointment.StaffTitle))
+                {
+                    <span class="text-slate-400">· @Appointment.StaffTitle</span>
+                }
+            </text>)
+
+            @Row("Telefon", @<text>
+                @* Touch-First: iPad không có hover -> gạch chân LUÔN hiện (tín hiệu bấm gọi) thay vì hover:underline;
+                   active: phản hồi tap-down khi chạm để gọi. *@
+                <a href="tel:@Appointment.CustomerPhone"
+                   class="font-medium text-blue-600 underline underline-offset-2 transition-colors active:text-blue-800">
+                    @Appointment.CustomerPhone
+                </a>
+            </text>)
+
+            @Row("Referenz", @<text>
+                <span class="font-mono text-[13px] tracking-wide">@Appointment.BookingRef</span>
+            </text>)
+        </dl>
+
+        @* Ô ghi chú của ca (Notiz) — MOCK: DTO chưa mang trường note. Chờ ticket sau nối dữ liệu thật. *@
+        <div class="rounded-xl border border-dashed border-slate-200 p-3">
+            <p class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Notiz</p>
+            <p class="text-sm italic text-slate-400">Keine Notiz vorhanden.</p>
+        </div>
+    </div>
+
+    @* ---------- FOOTER (ghim) — CHỈ ca Confirmed. Ticket 05 Q1/Q4: trạng thái cuối một chiều, hết nút. ----------
+       (shell) disabled + cursor-not-allowed: mockup UI, bấm chưa chạy. Nối handler ChangeStatusAsync ở Ticket 05C. *@
+    @if (Appointment.Status == "Confirmed")
+    {
+        <div class="shrink-0 space-y-2 border-t border-slate-100 p-4">
+            <button type="button" disabled title="Ticket 05: chưa nối backend"
+                    class="w-full cursor-not-allowed rounded-lg bg-emerald-600/60 py-2.5 text-sm font-semibold text-white">
+                ✓ Fertig
+            </button>
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" disabled title="Ticket 05: chưa nối backend"
+                        class="cursor-not-allowed rounded-lg border border-slate-200 py-2 text-sm text-slate-400">
+                    ✕ Stornieren
+                </button>
+                <button type="button" disabled title="Ticket 05: chưa nối backend"
+                        class="cursor-not-allowed rounded-lg border border-amber-200 py-2 text-sm text-amber-400">
+                    ⚠ No-Show
+                </button>
+            </div>
+        </div>
+    }
+</aside>
+
+@code {
+    // Ca đang mở (trang cha chỉ render Inspector này khi SelectedAppointment != null -> luôn non-null)
+    [Parameter, EditorRequired] public AppointmentTimelineDto Appointment { get; set; } = null!;
+
+    // Đóng Inspector -> trang cha gọi Coordinator.CloseDetail (về State A / Warteliste)
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    // Badge + số phút từng pha: chốt 1 lần khi ca đổi -> markup khỏi tính lại mỗi cascade render.
+    private (string Label, string Class) _status;
+    private (string Label, string Class) _source;
+    private int _serviceMin;
+    private int _waitMin;
+    private int _stylingMin;
+
+    protected override void OnParametersSet()
+    {
+        _status = SchedulerVisuals.StatusBadge(Appointment.Status);
+        _source = SchedulerVisuals.SourceBadge(Appointment.BookingSource);
+        _serviceMin = Minutes(Appointment.StartTime, Appointment.ServiceEnd);
+        _waitMin = Minutes(Appointment.ServiceEnd, Appointment.WaitingEnd);
+        _stylingMin = Minutes(Appointment.WaitingEnd, Appointment.EndTime);
+    }
+
+    private static int Minutes(DateTimeOffset from, DateTimeOffset to) => (int)Math.Round((to - from).TotalMinutes);
+
+    // Dòng nhãn–giá trị dùng lại trong <dl> (thuần layout, không state -> RenderFragment cục bộ).
+    private RenderFragment Row(string label, RenderFragment value) =>@<div class="flex justify-between gap-4 py-2.5 text-sm">
+        <dt class="shrink-0 text-slate-500">@label</dt>
+        <dd class="min-w-0 text-right text-slate-800">@value</dd>
+    </div>;
+
+    // Một dòng của Service Breakdown: chấm màu pha + nhãn + số phút (mono). Bỏ pha 0 phút cho gọn.
+    private RenderFragment PhaseRow(string label, int minutes, string dotClass) => minutes <= 0
+        ? @<text></text>
+        : @<div class="flex items-center gap-2 text-sm">
+            <span class="h-2 w-2 shrink-0 rounded-full @dotClass"></span>
+            <span class="flex-1 text-slate-600">@label</span>
+            <span class="font-mono tabular-nums text-slate-500">@minutes Min.</span>
+        </div>;
+}

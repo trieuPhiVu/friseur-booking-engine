@@ -16,7 +16,7 @@
         data-appointment-id="@Item.AppointmentId"
         data-draggable="@DraggableAttr"
         style="@BlockStyle"
-        class="relative flex w-full flex-col overflow-hidden rounded-2xl text-left outline-none
+        class="relative flex w-full cursor-pointer select-none flex-col overflow-hidden rounded-2xl text-left outline-none
                transition-all duration-75 hover:shadow-md active:scale-[0.98] active:shadow-sm
                focus-visible:ring-2 focus-visible:ring-blue-500 @CardSkin()">
 
@@ -42,11 +42,12 @@
             }
             else
             {
+                @* Pill nguồn MỎNG kiểu Jira/Linear — ĐỒNG BỘ 100% với SchedulerBlock trên lưới: BỎ emoji,
+                   chỉ nhãn viết-hoa nhỏ trên nền slate dịu; tooltip title giữ mô tả đầy đủ. *@
                 <span
-                    class="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100/90 px-2 py-0.5 text-[10px] font-medium text-slate-600 shadow-sm"
+                    class="shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase leading-none tracking-wide text-slate-500"
                     title="@_srcIcon.Title">
-                    <span class="leading-none">@_srcIcon.Icon</span>
-                    <span>@_srcLabel</span>
+                    @_srcLabel
                 </span>
             }
         </div>

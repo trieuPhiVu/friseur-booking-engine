@@ -17,7 +17,7 @@
         data-appointment-id="@Appt.AppointmentId"
         data-draggable="@DraggableAttr"
         style="@BlockStyle"
-        class="absolute z-10 flex min-h-[44px] flex-col overflow-hidden rounded-2xl text-left cursor-pointer outline-none
+        class="absolute z-10 flex min-h-[44px] cursor-pointer select-none flex-col overflow-hidden rounded-2xl text-left outline-none
                transition-all duration-75 hover:z-20 hover:shadow-md active:scale-[0.98] active:shadow-sm
                @CardSkin()">
 
@@ -48,13 +48,12 @@
     }
     else
     {
-        @* (Lỗi 4) Ca Confirmed -> pill nguồn: ICON + CHỮ (🌐 Online / 📞 Telefon…), không còn mỗi chữ trơ. *@
-        var src = SchedulerVisuals.SourceGridIcon(Appt.BookingSource);
+        @* Ca Confirmed -> pill nguồn MỎNG kiểu Jira/Linear: BỎ emoji, chỉ nhãn viết-hoa nhỏ trên nền slate
+           dịu (Color Restraint). Tooltip title giữ mô tả đầy đủ để lễ tân rê chuột vẫn rõ nguồn. *@
         <span
-            class="absolute right-1 top-1 z-30 inline-flex items-center gap-1 rounded-full bg-slate-100/90 px-2 py-0.5 text-[10px] font-medium text-slate-600 shadow-sm"
-            title="@src.Title">
-            <span class="leading-none">@src.Icon</span>
-            <span>@SchedulerVisuals.SourceLabel(Appt.BookingSource)</span>
+            class="absolute right-1 top-1 z-30 rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase leading-none tracking-wide text-slate-500"
+            title="@SchedulerVisuals.SourceGridIcon(Appt.BookingSource).Title">
+            @SchedulerVisuals.SourceLabel(Appt.BookingSource)
         </span>
     }
 
@@ -67,7 +66,7 @@
                 <span class="shrink-0 font-mono font-black text-slate-800">@Appt.StartTime.ToString("HH:mm")</span>
                 <span
                     class="shrink-0 font-black leading-none @SchedulerVisuals.AvatarColor(Appt.MaskedCustomerName)">@SchedulerVisuals.Initials(Appt.MaskedCustomerName)</span>
-                <span class="truncate font-bold text-slate-900">@Appt.MaskedCustomerName</span>
+                <span class="truncate font-semibold text-slate-900">@Appt.MaskedCustomerName</span>
             </div>
         </div>
     }
@@ -180,7 +179,7 @@
                                                    @SchedulerVisuals.Initials(Appt.MaskedCustomerName)
                                                </span>
                                                 <span
-                                                    class="truncate text-xs font-bold leading-tight text-slate-900">@Appt.MaskedCustomerName</span>
+                                                    class="truncate text-xs font-semibold leading-tight text-slate-900">@Appt.MaskedCustomerName</span>
                                             </div>
                                             @* 3. Dịch vụ (Trái) + Giá tiền (Phải) — Ép chung 1 dòng bằng Flexbox *@
                                             <div class="mb-1 mt-0.5 flex items-center justify-between gap-1.5 pr-1">

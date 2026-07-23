@@ -13,50 +13,57 @@
 
     <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-400">Tages-Übersicht</h3>
 
-    @* ---- Card 1: Termine Gesamt — số lớn + 3 chấm phân loại mỏng ---- *@
-    <div class="rounded-lg border border-slate-200/80 bg-white p-3">
+    @* ---- Card 1: Termine Gesamt — số lớn + 3 nhãn icon phân loại mỏng ---- *@
+    @* Touch-First (iPad): active:scale + active:bg + duration-75 -> ngón chạm là nhún nhẹ phản hồi ngay;
+       select-none chống bôi đen chữ khi tap; cursor-pointer cho cả trackpad iPad. *@
+    <div class="@CardClass">
         <div class="flex items-baseline justify-between">
             <span class="text-[11px] font-medium text-slate-500">Termine gesamt</span>
             <span class="font-mono text-lg font-black leading-none tabular-nums text-slate-800">@_total</span>
         </div>
         <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-medium text-slate-600">
             <span class="flex items-center gap-1">
-                <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>@_confirmed Bestätigt
+                @* Check — Bestätigt (đặt trước) *@
+                <svg class="h-3.5 w-3.5 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>@_confirmed Bestätigt
             </span>
             <span class="flex items-center gap-1">
-                <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>@_eingeschoben Eingeschoben
+                @* Zap — Eingeschoben (khách vãng lai / ca chèn) *@
+                <svg class="h-3.5 w-3.5 shrink-0 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" /></svg>@_eingeschoben Eingeschoben
             </span>
             <span class="flex items-center gap-1">
-                <span class="h-1.5 w-1.5 rounded-full bg-slate-400"></span>@_erledigt Erledigt
+                @* CheckCheck — Erledigt (đã xong) *@
+                <svg class="h-3.5 w-3.5 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 7 17l-5-5" /><path d="m22 10-7.5 7.5L13 16" /></svg>@_erledigt Erledigt
             </span>
         </div>
     </div>
 
-    @* ---- Card 2: Auslastung — thanh mỏng emerald trên nền slate ---- *@
-    <div class="rounded-lg border border-slate-200/80 bg-white p-3">
+    @* ---- Card 2: Auslastung — thanh mỏng emerald trên nền slate (500ms ease-out cho mượt) ---- *@
+    <div class="@CardClass">
         <div class="flex items-baseline justify-between">
             <span class="text-[11px] font-medium text-slate-500">Auslastung</span>
             <span class="font-mono text-xs font-bold tabular-nums text-slate-700">@_auslastungPct&#37;</span>
         </div>
         <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-            <div class="h-full rounded-full bg-emerald-500 transition-all duration-300"
+            <div class="h-full rounded-full bg-emerald-500 transition-all duration-500 ease-out"
                  style="width:@(_auslastungPct)%"></div>
         </div>
     </div>
 
-    @* ---- Card 3: Buchungsquelle — thanh 2 đoạn Online (sky) vs Direkt (slate) + nhãn % ---- *@
-    <div class="rounded-lg border border-slate-200/80 bg-white p-3">
+    @* ---- Card 3: Buchungsquelle — thanh 2 đoạn Online (sky) vs Direkt (slate) + nhãn icon % ---- *@
+    <div class="@CardClass">
         <span class="text-[11px] font-medium text-slate-500">Buchungsquelle</span>
         <div class="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-            <div class="h-full bg-sky-500 transition-all duration-300" style="width:@(_onlinePct)%"></div>
-            <div class="h-full bg-slate-400 transition-all duration-300" style="width:@(_direktPct)%"></div>
+            <div class="h-full bg-sky-500 transition-all duration-500 ease-out" style="width:@(_onlinePct)%"></div>
+            <div class="h-full bg-slate-400 transition-all duration-500 ease-out" style="width:@(_direktPct)%"></div>
         </div>
         <div class="mt-2 flex items-center justify-between text-[10px] font-medium text-slate-600">
             <span class="flex items-center gap-1">
-                <span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>Online @_onlinePct&#37;
+                @* Globe — Online *@
+                <svg class="h-3.5 w-3.5 shrink-0 text-sky-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="M2 12h20" /><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></svg>Online @_onlinePct&#37;
             </span>
             <span class="flex items-center gap-1">
-                <span class="h-1.5 w-1.5 rounded-full bg-slate-400"></span>Telefon/Walk-in @_direktPct&#37;
+                @* Phone — Telefon/Walk-in *@
+                <svg class="h-3.5 w-3.5 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" /></svg>Telefon/Walk-in @_direktPct&#37;
             </span>
         </div>
     </div>
@@ -65,6 +72,12 @@
 @code {
     // Toàn bộ ca trong ngày đang xem (State.Appointments). Cancelled đã lọc ở tầng dưới.
     [Parameter, EditorRequired] public IReadOnlyList<AppointmentTimelineDto> Appointments { get; set; } = [];
+
+    // Da 3 card — CHUỖI LITERAL đầy đủ (không nội suy) để Tailwind @source purge quét được các util active:.
+    // Touch-First iPad: nhún khi chạm (active:scale + đổi nền) phản hồi 75ms; select-none chống bôi đen chữ.
+    private const string CardClass =
+        "rounded-lg border border-slate-200/80 bg-white p-3 cursor-pointer select-none " +
+        "transition-all duration-75 active:scale-[0.98] active:bg-slate-100";
 
     // Pool thợ tối đa của ngày, tính theo PHÚT: số thợ × số block × 30' -> mẫu số cho Auslastung.
     // Bám SalonConfigConstants (nguồn chân lý dùng chung Engine) để đổi quy mô tiệm là card tự khớp.
