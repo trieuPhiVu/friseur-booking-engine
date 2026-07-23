@@ -14,16 +14,17 @@ namespace FriseurBooking.LandingPage.Components.Scheduler;
 public static class SchedulerVisuals
 {
     /// <summary>
-    /// (Ticket 06 → spec iPad Native) MÀU NỀN cho vạch Accent Bar dọc bo tròn ở lề trái — phân loại
-    /// dịch vụ, độc lập trạng thái thẻ: Cắt/Tạo kiểu = blue-600, Hóa chất (nhuộm/tẩy) = fuchsia-600,
-    /// Dưỡng/Gội/Sấy = teal-500 (teal tránh trùng emerald/Done). Trả CHỈ class bg để razor bơm vào
-    /// thanh &lt;span&gt; absolute (không còn dùng border-l).
+    /// (Pastel Refactor) MÀU NỀN cho vạch Accent Bar dọc bo tròn ở lề trái — phân loại dịch vụ, độc lập
+    /// trạng thái thẻ. Đổi từ tông đậm chói (-600) sang PASTEL sắc nét vừa (-400/-500) để dịu mắt mà vẫn
+    /// phân biệt rõ trên nền trắng: Cắt/Tạo kiểu = sky-400, Hóa chất (nhuộm/tẩy) = purple-400,
+    /// Dưỡng/Gội/Sấy = emerald-400 (emerald-400 tươi hơn Done xám nên không lẫn). Trả CHỈ class bg để
+    /// razor bơm vào thanh &lt;span&gt; absolute (không còn dùng border-l).
     /// </summary>
     public static string ServiceAccent(AppointmentTimelineDto a)
     {
-        if (a.IsCutting) return "bg-blue-600";
-        if (a.IsChemical) return "bg-fuchsia-600";
-        return "bg-teal-500";
+        if (a.IsCutting) return "bg-sky-400";
+        if (a.IsChemical) return "bg-purple-400";
+        return "bg-emerald-400";
     }
 
     /// <summary>
@@ -85,18 +86,18 @@ public static class SchedulerVisuals
     /// </summary>
     public static (string Label, string Class)? StatusChip(string status) => status switch
     {
-        "Done" => ("✓ Fertig", "bg-slate-200 text-slate-700"),
-        "NoShow" => ("🚫 No-Show", "bg-rose-100 text-rose-800"),
+        "Done" => ("✓ Fertig", "bg-slate-100 text-slate-800"),
+        "NoShow" => ("🚫 No-Show", "bg-rose-100/80 text-rose-800"),
         _ => null
     };
 
     /// <summary>Trạng thái -> (nhãn tiếng Đức, class badge) cho popup chi tiết (palette slate).</summary>
     public static (string Label, string Class) StatusBadge(string status) => status switch
     {
-        "Confirmed" => ("Bestätigt", "bg-emerald-100 text-emerald-800"),
-        "Done" => ("Erledigt", "bg-slate-200 text-slate-700"),
-        "NoShow" => ("Nicht erschienen", "bg-rose-100 text-rose-800"),
-        "Cancelled" => ("Storniert", "bg-slate-200 text-slate-500 line-through"),
+        "Confirmed" => ("Bestätigt", "bg-emerald-100/80 text-emerald-800"),
+        "Done" => ("Erledigt", "bg-slate-100 text-slate-800"),
+        "NoShow" => ("Nicht erschienen", "bg-rose-100/80 text-rose-800"),
+        "Cancelled" => ("Storniert", "bg-slate-100 text-slate-500 line-through"),
         _ => (status, "bg-slate-100 text-slate-600")
     };
 
@@ -127,10 +128,10 @@ public static class SchedulerVisuals
     /// <summary>Nguồn đặt -> (nhãn, class badge màu) cho badge nhỏ trên khối.</summary>
     public static (string Label, string Class) SourceBadge(string source) => source switch
     {
-        "Online" => ("Online", "bg-sky-100 text-sky-700"),
-        "Phone" => ("Telefon", "bg-violet-100 text-violet-700"),
-        "WalkIn" => ("Walk-in", "bg-amber-100 text-amber-800"),
-        "Internal" => ("Intern", "bg-slate-200 text-slate-700"),
+        "Online" => ("Online", "bg-sky-100/80 text-sky-800"),
+        "Phone" => ("Telefon", "bg-violet-100/80 text-violet-800"),
+        "WalkIn" => ("Walk-in", "bg-amber-100/80 text-amber-800"),
+        "Internal" => ("Intern", "bg-slate-100 text-slate-700"),
         _ => (source, "bg-slate-100 text-slate-600")
     };
 

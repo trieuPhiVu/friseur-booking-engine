@@ -11,7 +11,7 @@
        -> KHÔNG dùng border-left rời rạc trên từng khối (tránh "gãy màu" nửa trên/nửa dưới).
      • Trạng thái + trục thời gian = nền/viền thẻ (SurfaceClass: white mặc định, ring xanh khi đang diễn ra,
        đỏ khi lố giờ, xám/hồng chìm khi Done/NoShow).
-   Ca lồng (IsNested) NUỐT trọn skin sang amber nét-đứt -> KHÔNG có Accent Bar, KHÔNG chồng SurfaceClass. *@
+   Ca lồng (IsNested) NUỐT trọn skin sang amber viền-liền mảnh -> KHÔNG có Accent Bar, KHÔNG chồng SurfaceClass. *@
 <button type="button"
         @onclick="OnClick"
         data-appointment-id="@Appt.AppointmentId"
@@ -95,7 +95,7 @@
         <div class="flex min-h-0 flex-1 flex-col gap-0.5 pl-4 pr-1.5 pb-1.5">
             @* Pha 1 — Tönung (active) *@
             <div
-                class="flex min-h-[22px] items-center justify-between gap-1 overflow-hidden rounded-lg border border-purple-200 bg-purple-50/60 px-1.5 py-0.5 font-medium text-purple-950"
+                class="flex min-h-[22px] items-center justify-between gap-1 overflow-hidden rounded-lg border border-purple-200/80 bg-purple-50/70 px-1.5 py-0.5 font-medium text-purple-950"
                 style="flex-grow:@TimelineLayout.Px(serviceMin);flex-basis:0">
                 <span class="flex min-w-0 items-center gap-1 truncate text-[10px] font-semibold">
                     <span class="leading-none">🎨</span>Tönung
@@ -105,17 +105,17 @@
             </div>
             @* Pha 2 — Einwirkzeit (Ủ, thợ rảnh): viền nét đứt tách rõ khỏi 2 pha active. *@
             <div
-                class="flex min-h-[22px] items-center justify-between gap-1 overflow-hidden rounded-lg border border-dashed border-slate-300 bg-slate-100/90 px-1.5 py-0.5 text-slate-600"
+                class="flex min-h-[22px] items-center justify-between gap-1 overflow-hidden rounded-lg border border-dashed border-slate-200 bg-slate-50/90 px-1.5 py-0.5 text-slate-800"
                 style="flex-grow:@TimelineLayout.Px(waitMin);flex-basis:0">
                 <span class="flex min-w-0 items-center gap-1 truncate text-[10px] font-semibold">
                     <span class="leading-none">⏳</span>Einwirkzeit (@waitMinLabel Min)
                 </span>
                 <span
-                    class="shrink-0 font-mono text-[9px] font-bold text-slate-500">@Appt.ServiceEnd.ToString("HH:mm")–@Appt.WaitingEnd.ToString("HH:mm")</span>
+                    class="shrink-0 font-mono text-[9px] font-bold text-slate-600">@Appt.ServiceEnd.ToString("HH:mm")–@Appt.WaitingEnd.ToString("HH:mm")</span>
             </div>
             @* Pha 3 — Föhnen & Styling (active) *@
             <div
-                class="flex min-h-[22px] items-center justify-between gap-1 overflow-hidden rounded-lg border border-purple-200 bg-purple-50/60 px-1.5 py-0.5 font-medium text-purple-950"
+                class="flex min-h-[22px] items-center justify-between gap-1 overflow-hidden rounded-lg border border-purple-200/80 bg-purple-50/70 px-1.5 py-0.5 font-medium text-purple-950"
                 style="flex-grow:@TimelineLayout.Px(stylingMin);flex-basis:0">
                 <span class="flex min-w-0 items-center gap-1 truncate text-[10px] font-semibold">
                     <span class="leading-none">💇</span>Föhnen &amp; Styling
@@ -198,12 +198,12 @@
                                             </div>
                                         </text>;
 
-    // Da thẻ tính một lần: ca lồng -> skin amber nét-đứt tự-chứa (KHÔNG kèm accent/surface để 2 lớp bg/border
+    // Da thẻ tính một lần: ca lồng -> skin amber viền-liền mảnh tự-chứa (KHÔNG kèm accent/surface để 2 lớp bg/border
     // không đá nhau theo thứ tự @source purge); ca thường -> shadow-xs + nền/viền theo trạng-thái + trục thời
     // gian (SurfaceClass). Accent loại-DV KHÔNG nằm ở đây mà là thanh <div> absolute bên trong.
     private string CardSkin()
         => IsNested
-            ? "shadow-md bg-amber-50/90 border-2 border-dashed border-amber-400 text-amber-950"
+            ? "shadow-md bg-amber-50/80 border border-amber-300 text-amber-950"
             : $"shadow-xs {SchedulerVisuals.SurfaceClass(Appt, CurrentTime)}";
 
 }
