@@ -5,9 +5,9 @@ using FriseurBooking.LandingPage.Components.Scheduler;
 namespace FriseurBooking.Tests.Scheduler;
 
 /// <summary>
-/// Ticket 04A — xếp lane NHẬN-PHA: ca ngắn lồng gọn vào pha Ủ (Warten) của ca hóa chất
-/// KHÔNG được ép host co width. Soi 4 nhánh: lồng hợp lệ, đè pha active (split thường),
-/// không hồi quy ca đơn pha, và giới hạn 1 khách/gap ở v1.
+/// Ticket 04A + Cascade — xếp NHẬN-PHA: ca ngắn lồng gọn vào pha Ủ (Warten) KHÔNG ép host co width,
+/// và các ca trùng giờ được XẾP CHỒNG (cascade, cap 2 + badge "+N") thay cho lane-split "chia đôi cột" cũ.
+/// Soi: lồng hợp lệ, đè pha active -> cascade, không hồi quy ca đơn pha, NHIỀU khách lồng/gap, và cap+overflow.
 /// </summary>
 public class PackLanesWithPhasesTests
 {
@@ -69,9 +69,9 @@ public class PackLanesWithPhasesTests
         pb.HostId.Should().Be(a);
     }
 
-    // ---------- (2) Đè vào pha Service (trùng thợ thật) -> split lane như cũ ----------
+    // ---------- (2) Đè vào pha Service (trùng thợ thật) -> KHÔNG lồng, xếp CHỒNG (cascade) ----------
     [Fact]
-    public void CaDeVaoPhaService_KhongLong_SplitLaneThuong()
+    public void CaDeVaoPhaService_KhongLong_XepChongCascade()
     {
         var a = Guid.NewGuid();
         var b = Guid.NewGuid();
@@ -85,8 +85,11 @@ public class PackLanesWithPhasesTests
 
         Find(r, a).IsNested.Should().BeFalse();
         Find(r, b).IsNested.Should().BeFalse();
-        Find(r, a).LaneCount.Should().Be(2);   // trùng active -> chia đôi cột (giữ hành vi cảnh báo cũ)
-        Find(r, b).LaneCount.Should().Be(2);
+        // Cascade thay lane-split: KHÔNG chia đôi cột (LaneCount==1); a là thẻ đáy, b đè lên.
+        Find(r, a).CascadeIndex.Should().Be(0);
+        Find(r, b).CascadeIndex.Should().Be(1);
+        Find(r, a).LaneCount.Should().Be(1);
+        Find(r, b).LaneCount.Should().Be(1);
     }
 
     // ---------- (3) Không hồi quy hành vi cũ cho ca đơn pha ----------
@@ -102,7 +105,7 @@ public class PackLanesWithPhasesTests
     }
 
     [Fact]
-    public void HaiCaDonPhaChongNhau_VanSplitDoi_KhongLong()
+    public void HaiCaDonPhaChongNhau_XepChongCascade_KhongLong()
     {
         var a = Guid.NewGuid();
         var b = Guid.NewGuid();
@@ -110,14 +113,15 @@ public class PackLanesWithPhasesTests
 
         var r = TimelineLayout.PackLanesWithPhases(items);
 
-        Find(r, a).LaneCount.Should().Be(2);
-        Find(r, b).LaneCount.Should().Be(2);
+        Find(r, a).CascadeIndex.Should().Be(0);   // thẻ đáy
+        Find(r, b).CascadeIndex.Should().Be(1);   // thẻ đè lên
+        Find(r, a).LaneCount.Should().Be(1);       // KHÔNG còn chia đôi cột
         r.Any(p => p.IsNested).Should().BeFalse();
     }
 
-    // ---------- (4) v1: mỗi gap chỉ 1 khách lồng; ca thứ 2 rơi về backbone ----------
+    // ---------- (4) Nhiều khách lồng/gap: các ca lồng TUẦN TỰ đều được lồng (bỏ giới hạn v1) ----------
     [Fact]
-    public void HaiCaCungLotGap_ChiCaSomNhatDuocLong()
+    public void HaiCaTuanTuCungLotGap_CaHaiDeuDuocLong()
     {
         var a = Guid.NewGuid();
         var b1 = Guid.NewGuid();
@@ -126,13 +130,40 @@ public class PackLanesWithPhasesTests
         {
             Multi(9, 0, 30, 60, 30, a),   // gap [09:30,10:30]
             Single(9, 30, 30, b1),        // 09:30–10:00
-            Single(10, 0, 30, b2),        // 10:00–10:30 (cùng lọt gap)
+            Single(10, 0, 30, b2),        // 10:00–10:30 (cùng lọt gap, KHÔNG chạm b1)
         };
 
         var r = TimelineLayout.PackLanesWithPhases(items);
 
-        r.Count(p => p.IsNested).Should().Be(1);
-        Find(r, b1).IsNested.Should().BeTrue();    // ca sớm nhất được lồng
-        Find(r, b2).IsNested.Should().BeFalse();   // ca thứ 2 rơi về backbone
+        r.Count(p => p.IsNested).Should().Be(2);   // cả hai cùng lồng
+        Find(r, b1).IsNested.Should().BeTrue();
+        Find(r, b2).IsNested.Should().BeTrue();
+        Find(r, b1).HostId.Should().Be(a);
+        Find(r, b2).HostId.Should().Be(a);
+        Find(r, a).IsNested.Should().BeFalse();
+    }
+
+    // ---------- (5) Cascade cap = 2: ca thứ 3 KHÔNG render, dồn vào OverflowItems của thẻ thứ 2 ----------
+    [Fact]
+    public void BaCaTrungGio_CapHaiThe_CaThuBaVaoOverflow()
+    {
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+        var c = Guid.NewGuid();
+        var items = new[]
+        {
+            Single(9, 0, 60, a),    // [09:00,10:00]
+            Single(9, 10, 60, b),   // [09:10,10:10] — chồng a
+            Single(9, 20, 60, c),   // [09:20,10:20] — chồng b -> cùng 1 cụm 3 ca
+        };
+
+        var r = TimelineLayout.PackLanesWithPhases(items);
+
+        r.Should().HaveCount(2);                       // chỉ 2 thẻ render
+        r.Any(p => p.Dto.AppointmentId == c).Should().BeFalse();   // ca thứ 3 bị ẩn
+        Find(r, a).CascadeIndex.Should().Be(0);
+        Find(r, b).CascadeIndex.Should().Be(1);
+        Find(r, b).OverflowItems.Should().NotBeNull();
+        Find(r, b).OverflowItems!.Should().ContainSingle(x => x.AppointmentId == c);
     }
 }

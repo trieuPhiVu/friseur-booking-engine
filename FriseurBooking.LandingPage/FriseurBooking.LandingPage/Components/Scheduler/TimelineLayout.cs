@@ -128,87 +128,87 @@ public static class TimelineLayout
         }
     }
 
+    /// <summary>Trần số thẻ được XẾP CHỒNG (cascade) hiển thị trên màn trong 1 cụm trùng giờ.
+    /// = "Thẻ chính + 1 thẻ đè lên". Ca thứ 3 trở đi KHÔNG render -> gộp vào badge "+N" trên thẻ thứ 2.
+    /// Cứng ở 2 để màn nhỏ (tablet/laptop) không bị chồng nhiều lớp làm tràn lề / che lịch.</summary>
+    public const int MaxCascadeCards = 2;
+
     /// <summary>
-    /// Xếp lane cho các ca TRONG CÙNG 1 cột thợ theo từng CỤM TRÙNG GIỜ (overlap cluster):
-    ///  - Gom các ca trùng nhau (liên thông) thành 1 cụm; LaneCount = mức chồng của riêng cụm đó.
-    ///  - Ca nào đứng một mình một khung giờ -> cụm chỉ có nó -> LaneCount = 1 (chiếm trọn 100% bề ngang cột).
-    /// Nhờ vậy 2 ca chồng đầu buổi sáng chia đôi cột, nhưng ca lẻ buổi chiều vẫn full bề ngang.
+    /// Xếp CASCADE cho các ca TRONG CÙNG 1 cột thợ theo từng CỤM TRÙNG GIỜ (thay cho lane-split cũ
+    /// "chia đôi cột" gây dạt-phải + co width). Trong mỗi cụm (đã sắp theo giờ bắt đầu):
+    ///  - index 0 = thẻ chính (đáy), index 1 = thẻ đè lên (offset dọc + z cao hơn ở lớp view).
+    ///  - Từ ca thứ 3 (index >= MaxCascadeCards): KHÔNG render; số dư dồn vào <see cref="PositionedAppointment.OverflowItems"/>
+    ///    của thẻ index 1 -> badge "+N" mở popover.
+    ///  - Ca đứng một mình một khung giờ -> cụm chỉ có nó -> index 0, full bề ngang (không offset, không badge).
     /// </summary>
-    public static IReadOnlyList<PositionedAppointment> PackLanes(IEnumerable<AppointmentTimelineDto> items)
+    public static IReadOnlyList<PositionedAppointment> PackCascade(IEnumerable<AppointmentTimelineDto> items)
     {
         var ordered = items.OrderBy(a => a.StartTime).ThenBy(a => a.EndTime).ToList();
         var result = new List<PositionedAppointment>(ordered.Count);
-
-        // Đệm gom ca của cụm hiện tại (kèm lane đã gán) + mốc kết thúc muộn nhất của cụm
-        var clusterItems = new List<(AppointmentTimelineDto Dto, int Lane)>();
-        var laneEndTimes = new List<DateTimeOffset>();
-        var clusterMaxEnd = DateTimeOffset.MinValue;
-
-        // Chốt sổ cụm: biết được LaneCount cục bộ rồi mới phát cho từng ca trong cụm
-        void FlushCluster()
-        {
-            var laneCount = Math.Max(1, laneEndTimes.Count);
-            foreach (var (dto, lane) in clusterItems)
-            {
-                result.Add(new PositionedAppointment(dto, lane, laneCount));
-            }
-
-            clusterItems.Clear();
-            laneEndTimes.Clear();
-            clusterMaxEnd = DateTimeOffset.MinValue;
-        }
-
-        foreach (var appointment in ordered)
-        {
-            // Ca này không chạm cụm đang mở (bắt đầu >= mốc kết thúc muộn nhất của cụm) -> chốt cụm cũ, mở cụm mới
-            if (clusterItems.Count > 0 && appointment.StartTime >= clusterMaxEnd)
-            {
-                FlushCluster();
-            }
-
-            // Tìm lane rảnh trong cụm hiện tại; hết lane thì mở thêm lane mới
-            var lane = -1;
-            for (var i = 0; i < laneEndTimes.Count; i++)
-            {
-                if (laneEndTimes[i] <= appointment.StartTime)
-                {
-                    lane = i;
-                    laneEndTimes[i] = appointment.EndTime;
-                    break;
-                }
-            }
-
-            if (lane == -1)
-            {
-                lane = laneEndTimes.Count;
-                laneEndTimes.Add(appointment.EndTime);
-            }
-
-            clusterItems.Add((appointment, lane));
-            if (appointment.EndTime > clusterMaxEnd) clusterMaxEnd = appointment.EndTime;
-        }
-
-        FlushCluster(); // chốt nốt cụm cuối cùng
+        foreach (var cluster in ClusterByOverlap(ordered))
+            EmitCascade(result, cluster, (dto, _) => new PositionedAppointment(dto, Lane: 0, LaneCount: 1));
         return result;
     }
 
+    /// <summary>Gom danh sách ĐÃ SẮP THEO START thành các cụm liên thông trùng giờ:
+    /// ca mới chạm cụm đang mở (start &lt; mốc kết thúc muộn nhất) -> cùng cụm; ngược lại chốt cụm, mở cụm mới.</summary>
+    private static IEnumerable<List<AppointmentTimelineDto>> ClusterByOverlap(IReadOnlyList<AppointmentTimelineDto> orderedByStart)
+    {
+        var cluster = new List<AppointmentTimelineDto>();
+        var maxEnd = DateTimeOffset.MinValue;
+        foreach (var a in orderedByStart)
+        {
+            if (cluster.Count > 0 && a.StartTime >= maxEnd)
+            {
+                yield return cluster;
+                cluster = new List<AppointmentTimelineDto>();
+                maxEnd = DateTimeOffset.MinValue;
+            }
+            cluster.Add(a);
+            if (a.EndTime > maxEnd) maxEnd = a.EndTime;
+        }
+        if (cluster.Count > 0) yield return cluster;
+    }
+
+    /// <summary>Phát cascade cho 1 cụm trùng giờ (đã sắp theo start) vào <paramref name="sink"/>:
+    /// tối đa <see cref="MaxCascadeCards"/> thẻ; thẻ cuối được render ôm phần dư làm OverflowItems (badge "+N").
+    /// <paramref name="make"/> dựng khung PositionedAppointment gốc (backbone hay ca lồng); CascadeIndex/OverflowItems
+    /// do hàm này ghi đè -> logic cap/badge tập trung 1 chỗ.</summary>
+    private static void EmitCascade(
+        List<PositionedAppointment> sink,
+        IReadOnlyList<AppointmentTimelineDto> cluster,
+        Func<AppointmentTimelineDto, int, PositionedAppointment> make)
+    {
+        for (var i = 0; i < cluster.Count && i < MaxCascadeCards; i++)
+        {
+            // Thẻ cuối trong hạn cap ôm toàn bộ ca bị ẩn -> badge "+N", click mở popover.
+            IReadOnlyList<AppointmentTimelineDto>? overflow =
+                (i == MaxCascadeCards - 1 && cluster.Count > MaxCascadeCards)
+                    ? cluster.Skip(MaxCascadeCards).ToList()
+                    : null;
+
+            sink.Add(make(cluster[i], i) with { CascadeIndex = i, OverflowItems = overflow });
+        }
+    }
+
     /// <summary>
-    /// Xếp lane NHẬN-PHA (Ticket 04A): phản chiếu đúng mô hình occupancy của BookingEngine
-    /// (thợ chỉ bận ở pha Service + Styling, RẢNH suốt pha Ủ). Nhờ đó ca ngắn "lồng gọn" vào
-    /// pha Ủ của ca hóa chất KHÔNG ép host co width — chỉ nổi thụt lề đè lên băng Warten.
+    /// Xếp NHẬN-PHA (Ticket 04A) + CASCADE: phản chiếu occupancy của BookingEngine
+    /// (thợ chỉ bận ở pha Service + Styling, RẢNH suốt pha Ủ). Ca ngắn "lồng gọn" vào pha Ủ của ca hóa chất
+    /// KHÔNG ép host co width — chỉ nổi thụt lề đè lên băng Warten.
     ///
-    /// Chiến lược (tái dùng <see cref="PackLanes"/> làm xương sống):
-    ///  1. Nhận diện ca lồng: active(B) ⊆ gap(A) với A multiphase, và B KHÔNG đụng pha active
-    ///     của bất kỳ ca nào khác cùng cột (gate chống che giấu trùng thợ thật).
-    ///  2. Backbone: chạy PackLanes CŨ y nguyên cho các ca không-lồng -> giữ nguyên split-đỏ khi trùng active.
-    ///  3. Gắn ca lồng kế thừa (Lane, LaneCount) của host + cờ IsNested. v1: mỗi gap chỉ nhận
-    ///     1 khách (ca bắt đầu sớm nhất); ca thứ 2 rơi về backbone -> split thường.
+    /// Chiến lược:
+    ///  1. Nhận diện ca lồng: active(B) ⊆ gap(A) với A có pha Ủ thật, và B KHÔNG đụng pha active của ca khác
+    ///     cùng cột (gate chống che giấu trùng thợ thật).
+    ///  2. Xương sống: <see cref="PackCascade"/> cho các ca KHÔNG lồng -> cụm trùng giờ xếp CHỒNG (cap 2 + badge)
+    ///     thay vì chia đôi cột.
+    ///  3. Ca lồng: cho phép NHIỀU khách/gap (bỏ giới hạn v1). Gom theo host, các ca lồng tuần tự tự tách theo
+    ///     TRỤC DỌC (mỗi cụm 1 ca -> index 0); nếu hi hữu 2 ca lồng chạm giờ nhau thì cũng cascade + badge.
     /// </summary>
     public static IReadOnlyList<PositionedAppointment> PackLanesWithPhases(IEnumerable<AppointmentTimelineDto> items)
     {
         var all = items.ToList();
 
-        // (1) Ứng viên lồng: B nằm gọn trong pha Ủ của một host multiphase, không đụng active ca khác.
+        // (1) Ứng viên lồng: B nằm gọn trong pha Ủ của một host, không đụng active ca khác.
         var hostOf = new Dictionary<Guid, AppointmentTimelineDto>();
         foreach (var b in all)
         {
@@ -217,31 +217,32 @@ public static class TimelineLayout
                 hostOf[b.AppointmentId] = host;
         }
 
-        // v1: mỗi host chỉ giữ ca lồng SỚM NHẤT; phần dư loại khỏi hostOf -> vào backbone.
-        var nestedIds = hostOf
-            .GroupBy(kv => kv.Value.AppointmentId)
-            .Select(g => g.OrderBy(kv => FindStart(all, kv.Key)).First().Key)
-            .ToHashSet();
+        var nestedIds = hostOf.Keys.ToHashSet();
 
-        // (2) Xương sống: PackLanes cũ cho mọi ca KHÔNG lồng (giữ nguyên hành vi split trùng active).
+        // (2) Xương sống: CASCADE cho mọi ca KHÔNG lồng (thay lane-split "chia đôi cột" cũ).
         var backbone = all.Where(a => !nestedIds.Contains(a.AppointmentId));
-        var positioned = PackLanes(backbone).ToDictionary(p => p.Dto.AppointmentId);
+        var positioned = PackCascade(backbone).ToDictionary(p => p.Dto.AppointmentId);
         var result = positioned.Values.ToList();
 
-        // (3) Gắn ca lồng: kế thừa lane host + cờ IsNested/HostId. top/height vẫn tự tính từ Dto khi render.
-        foreach (var id in nestedIds)
+        // (3) Ca lồng: gom theo host, sắp theo start, xếp CHỒNG trong lòng host (kế thừa geometry host).
+        foreach (var group in hostOf.GroupBy(kv => kv.Value.AppointmentId))
         {
-            var dto = all.First(a => a.AppointmentId == id);
-            var host = hostOf[id];
-            var hostPos = positioned[host.AppointmentId];
-            result.Add(hostPos with { Dto = dto, IsNested = true, HostId = host.AppointmentId });
+            var host = group.First().Value;
+            // Host phải nằm trong backbone; nếu chính host cũng bị coi là lồng (hi hữu, chuỗi lồng) -> bỏ qua.
+            if (!positioned.TryGetValue(host.AppointmentId, out var hostPos)) continue;
+
+            var nestedDtos = group
+                .Select(kv => all.First(a => a.AppointmentId == kv.Key))
+                .OrderBy(a => a.StartTime).ThenBy(a => a.EndTime)
+                .ToList();
+
+            foreach (var cluster in ClusterByOverlap(nestedDtos))
+                EmitCascade(result, cluster, (dto, _) =>
+                    hostPos with { Dto = dto, IsNested = true, HostId = host.AppointmentId, CascadeIndex = 0, OverflowItems = null });
         }
 
         return result;
     }
-
-    private static DateTimeOffset FindStart(IReadOnlyList<AppointmentTimelineDto> all, Guid id)
-        => all.First(a => a.AppointmentId == id).StartTime;
 
     /// <summary>
     /// Tìm host mà khoảng [start,end) LỒNG GỌN vào pha Ủ (Warten) của nó:
@@ -296,10 +297,13 @@ public static class TimelineLayout
     }
 }
 
-/// <summary>Một ca đã được tính sẵn vị trí lane để render trong cột thợ.
-/// IsNested/HostId (Ticket 04A): ca "lồng" vào pha Ủ của host -> render thụt lề + z cao.</summary>
+/// <summary>Một ca đã được tính sẵn vị trí để render trong cột thợ.
+/// IsNested/HostId (Ticket 04A): ca "lồng" vào pha Ủ của host -> render thụt lề + z cao.
+/// CascadeIndex: lớp xếp chồng trong cụm trùng giờ (0 = đáy, 1 = thẻ đè lên) -> offset dọc + z ở lớp view.
+/// OverflowItems: các ca bị ẩn khỏi cascade (từ ca thứ 3) mà thẻ này đại diện -> badge "+N" mở popover.</summary>
 public record PositionedAppointment(
-    AppointmentTimelineDto Dto, int Lane, int LaneCount, bool IsNested = false, Guid? HostId = null);
+    AppointmentTimelineDto Dto, int Lane, int LaneCount, bool IsNested = false, Guid? HostId = null,
+    int CascadeIndex = 0, IReadOnlyList<AppointmentTimelineDto>? OverflowItems = null);
 
 /// <summary>Một cột dọc của Timeline = 1 người thợ + toàn bộ ca của thợ đó trong ngày.</summary>
 public record StaffColumn(Guid StaffId, string Name, string Title, IReadOnlyList<AppointmentTimelineDto> Items);

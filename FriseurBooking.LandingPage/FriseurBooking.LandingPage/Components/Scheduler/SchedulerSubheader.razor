@@ -1,0 +1,175 @@
+@namespace FriseurBooking.LandingPage.Components.Scheduler
+@using System.Globalization
+@using FriseurBooking.Domain.Entities.DTOs
+@using FriseurBooking.LandingPage.States
+@inject SchedulerState State
+
+@* TẦNG 2: SUB-HEADER CONTROLS BAR (48px, bg-slate-50/90, border-b)
+   Trực tiếp dưới Top Header. Phẳng, gọn, không trùng lặp.
+   LEFT: Today, DatePicker, Mitarbeiter, Status, Filter
+   RIGHT: Refresh, View, Add button *@
+<div class="h-12 flex items-center justify-between gap-4 bg-slate-50/90 border-b border-slate-200 px-4 md:px-6 shrink-0">
+
+    @* ---------- LEFT CLUSTER ---------- *@
+    <div class="flex items-center gap-2">
+
+        @* Today Button *@
+        <button @onclick="OnToday" disabled="@IsLoading"
+                class="px-3 py-1.5 text-xs font-semibold rounded-full bg-white border border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50 transition-colors disabled:opacity-50">
+            Today
+        </button>
+
+        @* Date Picker *@
+        <div class="flex items-center gap-1">
+            <button @onclick="OnPrevDay" disabled="@IsLoading" class="p-1.5 text-slate-500 hover:bg-slate-100 rounded transition-colors disabled:opacity-50">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
+                </svg>
+            </button>
+            <input type="date" value="@SelectedDate.ToString("yyyy-MM-dd")" @onchange="OnDatePicked" disabled="@IsLoading"
+                   class="px-3 py-1.5 text-xs rounded-full border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50" />
+            <button @onclick="OnNextDay" disabled="@IsLoading" class="p-1.5 text-slate-500 hover:bg-slate-100 rounded transition-colors disabled:opacity-50">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+                </svg>
+            </button>
+        </div>
+
+        @* Mitarbeiter Dropdown *@
+        <div class="relative">
+            <button @onclick="() => Toggle(Menu.Staff)" class="@TriggerClass(Menu.Staff)">
+                Mitarbeiter
+                @if (State.HiddenStaffCount > 0)
+                {
+                    <span class="text-[10px] font-bold leading-none">@State.HiddenStaffCount</span>
+                }
+                <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke-width="2.4" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                </svg>
+            </button>
+            @if (_open == Menu.Staff)
+            {
+                <div class="@DropdownPanelClass">
+                    @{ var staff = State.AllStaff.Where(s => s.Id != SchedulerState.WartelisteStaffId).ToList(); }
+                    @foreach (var s in staff)
+                    {
+                        <button @onclick="() => { State.ToggleStaff(s.Id); Toggle(Menu.Staff); }" class="@RowClass">
+                            <span class="@CheckboxClass(State.IsStaffVisible(s.Id))">@(State.IsStaffVisible(s.Id) ? "✓" : "")</span>
+                            <span class="truncate">@s.Name</span>
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+
+        @* Status Dropdown *@
+        <div class="relative">
+            <button @onclick="() => Toggle(Menu.Status)" class="@TriggerClass(Menu.Status)">
+                Status
+                @if (State.HiddenStatusCount > 0)
+                {
+                    <span class="text-[10px] font-bold leading-none">@State.HiddenStatusCount</span>
+                }
+                <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke-width="2.4" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                </svg>
+            </button>
+            @if (_open == Menu.Status)
+            {
+                <div class="@DropdownPanelClass">
+                    @foreach (var status in Statuses)
+                    {
+                        var badge = SchedulerVisuals.StatusBadge(status);
+                        <button @onclick="() => { State.ToggleStatus(status); Toggle(Menu.Status); }" class="@RowClass">
+                            <span class="@CheckboxClass(State.IsStatusVisible(status))">@(State.IsStatusVisible(status) ? "✓" : "")</span>
+                            <span class="rounded px-1.5 py-0.5 text-[10px] font-medium @badge.Class">@badge.Label</span>
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+
+        @* Filter Icon Button *@
+        <button @onclick="() => Toggle(Menu.Filter)"
+                class="p-1.5 text-slate-500 hover:bg-slate-100 rounded transition-colors">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" />
+            </svg>
+        </button>
+    </div>
+
+    @* ---------- RIGHT CLUSTER ---------- *@
+    <div class="flex items-center gap-2 ml-auto">
+
+        @* Refresh Button *@
+        <button @onclick="OnRefresh" disabled="@IsLoading"
+                class="p-1.5 text-slate-500 hover:bg-slate-100 rounded transition-colors disabled:opacity-50">
+            <svg class="h-4 w-4 @(IsLoading ? "animate-spin" : "")" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M16.023 9.348h4.992V4.356M4.031 20.049v-4.992h4.992M3.75 9.348a8.25 8.25 0 0 1 14.176-2.98M20.25 14.652a8.25 8.25 0 0 1-14.176 2.98" />
+            </svg>
+        </button>
+
+        @* View Dropdown *@
+        <div class="relative">
+            <button @onclick="() => Toggle(Menu.View)" class="@TriggerClass(Menu.View)">
+                Day
+                <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke-width="2.4" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                </svg>
+            </button>
+            @if (_open == Menu.View)
+            {
+                <div class="@DropdownPanelClass">
+                    <button @onclick="() => { Toggle(Menu.View); }" class="@RowClass">Day</button>
+                    <button @onclick="() => { Toggle(Menu.View); }" class="@RowClass">Week</button>
+                </div>
+            }
+        </div>
+
+        @* Add Button (Primary CTA) *@
+        <button @onclick="OnNewAppointment" disabled="@IsLoading"
+                class="px-4 py-1.5 text-xs font-bold rounded-full bg-zinc-900 text-white hover:bg-black transition-colors shadow-sm disabled:opacity-50">
+            Add
+        </button>
+    </div>
+</div>
+
+@if (_open != Menu.None)
+{
+    <div class="fixed inset-0 z-30" @onclick="() => _open = Menu.None"></div>
+}
+
+@code {
+    private enum Menu { None, Staff, Status, Filter, View }
+    private Menu _open = Menu.None;
+
+    [Parameter, EditorRequired] public DateOnly SelectedDate { get; set; }
+    [Parameter] public bool IsLoading { get; set; }
+    [Parameter] public EventCallback OnToday { get; set; }
+    [Parameter] public EventCallback OnPrevDay { get; set; }
+    [Parameter] public EventCallback OnNextDay { get; set; }
+    [Parameter] public EventCallback<ChangeEventArgs> OnDatePicked { get; set; }
+    [Parameter] public EventCallback OnRefresh { get; set; }
+    [Parameter] public EventCallback OnNewAppointment { get; set; }
+
+    private void Toggle(Menu menu) => _open = _open == menu ? Menu.None : menu;
+
+    private static readonly string[] Statuses = ["Confirmed", "Done", "NoShow"];
+
+    private string TriggerClass(Menu menu) =>
+        "inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full transition-colors " +
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 " +
+        (_open == menu
+            ? "bg-white border border-slate-300 text-slate-800"
+            : "bg-white border border-slate-200 text-slate-700 hover:border-slate-300");
+
+    private const string DropdownPanelClass = "absolute left-0 top-full z-40 mt-1 min-w-48 max-h-72 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-lg";
+
+    private const string RowClass = "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100";
+
+    private static string CheckboxClass(bool on) =>
+        "flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] font-black leading-none " +
+        (on ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300 bg-white");
+}

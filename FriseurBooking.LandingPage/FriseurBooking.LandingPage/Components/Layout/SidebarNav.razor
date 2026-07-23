@@ -1,0 +1,90 @@
+@namespace FriseurBooking.LandingPage.Components.Layout
+
+@* ============ PRIMARY SIDEBAR (LEFT NAV BAR - 64PX) ============
+   Fixed bên trái, nằm BÊN DƯỚI Top Header (top-14), chiều cao = calc(100vh - 56px).
+   Nền đen nhám #121212. Danh sách icon điều hướng dọc (Lucide style SVG) + avatar admin ở cuối.
+   Icon: stroke-width 1.75, size 22px, nét mảnh cao cấp.
+   (Ticket 07) Phase 1: Calendar active (nền tím nhạt), còn lại disabled (Demnächst). *@
+<nav class="fixed left-0 z-50 flex flex-col items-center justify-between border-r border-zinc-700 bg-zinc-900 px-2 py-4 text-white" style="width: 64px; top: 56px; height: calc(100vh - 56px);">
+
+    @* ===== DANH SÁCH ICON (phía trên) ===== *@
+    <ul class="flex flex-col gap-4">
+
+        @* 📅 Tagesplan (Calendar) — ACTIVE: nền tím nhạt, icon sáng *@
+        <li>
+            <a href="/scheduler"
+               class="group relative flex h-12 w-12 items-center justify-center rounded-lg transition-all duration-200 focus-visible:outline-none bg-purple-600/30 hover:bg-purple-600/50"
+               title="Tagesplan">
+                @* Calendar Lucide SVG (nét mảnh, stroke 1.75, size ~22px) *@
+                <svg class="relative h-5.5 w-5.5 text-white transition-transform group-hover:scale-110"
+                     fill="none" stroke-width="1.75" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h18M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+            </a>
+        </li>
+
+        @* 👥 Kunden (Users) — Disabled *@
+        <li>
+            <a href="#"
+               title="Kunden – Demnächst"
+               class="group relative flex h-12 w-12 items-center justify-center rounded-lg cursor-not-allowed opacity-50"
+               onclick="return false;">
+                @* Users Lucide SVG *@
+                <svg class="h-5.5 w-5.5 text-white transition-transform group-hover:scale-110"
+                     fill="none" stroke-width="1.75" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 12H9m4 5h4m-8 0H7m12-1.5v4.5M9 21h6a2 2 0 002-2V5a2 2 0 00-2-2H9a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                </svg>
+            </a>
+        </li>
+
+        @* ✂️ Services (Scissors) — Disabled *@
+        <li>
+            <a href="#"
+               title="Services – Demnächst"
+               class="group relative flex h-12 w-12 items-center justify-center rounded-lg cursor-not-allowed opacity-50"
+               onclick="return false;">
+                @* Scissors Lucide SVG *@
+                <svg class="h-5.5 w-5.5 text-white transition-transform group-hover:scale-110"
+                     fill="none" stroke-width="1.75" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M14.121 4.379l7.778 7.778a2 2 0 010 2.828l-7.778 7.778M9.5 5.5a3.5 3.5 0 110 7 3.5 3.5 0 010-7m5 8a3.5 3.5 0 110 7 3.5 3.5 0 010-7M3 3l4.5 4.5" />
+                </svg>
+            </a>
+        </li>
+
+        @* 📊 Statistik (BarChart3) — Disabled *@
+        <li>
+            <a href="#"
+               title="Statistik – Demnächst"
+               class="group relative flex h-12 w-12 items-center justify-center rounded-lg cursor-not-allowed opacity-50"
+               onclick="return false;">
+                @* BarChart3 Lucide SVG *@
+                <svg class="h-5.5 w-5.5 text-white transition-transform group-hover:scale-110"
+                     fill="none" stroke-width="1.75" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 12.75h2.25m0 0h2.25m-2.25 0v6.75m0 0v2.25m0-2.25h2.25m0 0h2.25m-2.25 0v-2.25m0 0V12.75" />
+                </svg>
+            </a>
+        </li>
+
+        @* ⚙️ Einstellungen (Settings) — Disabled *@
+        <li>
+            <a href="#"
+               title="Einstellungen – Demnächst"
+               class="group relative flex h-12 w-12 items-center justify-center rounded-lg cursor-not-allowed opacity-50"
+               onclick="return false;">
+                @* Settings Lucide SVG (nét mảnh) *@
+                <svg class="h-5.5 w-5.5 text-white transition-transform group-hover:scale-110"
+                     fill="none" stroke-width="1.75" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.592c.55 0 1.02.398 1.11.94a6.059 6.059 0 001.395 1.465 6.046 6.046 0 001.61.682c.537.181 1.093.145 1.591-.084.497-.229.905-.68 1.28-1.144.12-.14.29-.206.471-.206h.584c.55 0 1.02.398 1.11.94a6.471 6.471 0 01-1.629 5.437 6.585 6.585 0 01.436 2.08c.52 1.364.52 2.855 0 4.218a6.584 6.584 0 01-.436 2.08c.504.506 1.217 1.28 1.629 5.437.09.542-.56.94-1.11.94h-.584a.6.6 0 01-.471-.206c-.375-.464-.783-.915-1.28-1.144a1.564 1.564 0 00-1.591-.084 6.045 6.045 0 00-1.61.682 6.059 6.059 0 00-1.395 1.465.99.99 0 01-1.11.94h-2.592a.99.99 0 01-1.11-.94 6.059 6.059 0 00-1.395-1.465 6.046 6.046 0 00-1.61-.682c-.537-.181-1.093-.145-1.591.084-.497.229-.905.68-1.28 1.144a.6.6 0 01-.471.206h-.584c-.55 0-1.02-.398-1.11-.94a6.471 6.471 0 011.629-5.437 6.585 6.585 0 01-.436-2.08c-.52-1.364-.52-2.855 0-4.218a6.584 6.584 0 01.436-2.08c-.504-.506-1.217-1.28-1.629-5.437-.09-.542.56-.94 1.11-.94h.584a.6.6 0 01.471.206c.375.464.783.915 1.28 1.144.498.229 1.054.265 1.591.084a6.045 6.045 0 001.61-.682 6.059 6.059 0 001.395-1.465.99.99 0 011.11-.94zM12 15.75a3.75 3.75 0 100-7.5 3.75 3.75 0 000 7.5z" />
+                </svg>
+            </a>
+        </li>
+
+    </ul>
+
+    @* ===== AVATAR ADMIN (phía dưới) ===== *@
+    <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-700/60 text-center text-xs font-bold text-white"
+         title="Admin">
+        A
+    </div>
+
+</nav>
