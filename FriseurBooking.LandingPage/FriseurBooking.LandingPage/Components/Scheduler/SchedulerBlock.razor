@@ -17,8 +17,8 @@
         data-appointment-id="@Appt.AppointmentId"
         data-draggable="@DraggableAttr"
         style="@BlockStyle"
-        class="absolute z-10 flex min-h-[44px] cursor-pointer select-none flex-col overflow-hidden rounded-2xl text-left outline-none
-               transition-all duration-75 hover:z-20 hover:shadow-md active:scale-[0.98] active:shadow-sm
+        class="absolute @BaseZClass flex min-h-[44px] cursor-pointer select-none flex-col overflow-hidden rounded-2xl text-left outline-none
+               transition-all duration-75 hover:z-40 focus:z-40 hover:shadow-md active:scale-[0.98] active:shadow-sm
                @CardSkin()">
 
     @* (Spec §1) Accent Bar 1 DẢI ĐỒNG NHẤT dạng pill THỤT-VÀO — chỉ ca thường (ca lồng dùng skin amber).
@@ -59,6 +59,19 @@
         </span>
     }
 
+    @* (Cascade) Badge "+N": chỉ hiện trên thẻ ĐẠI DIỆN cho các ca bị ẩn (thẻ thứ 2 khi >2 ca chồng).
+       <span> chứ KHÔNG <button> (button lồng button = HTML sai); stopPropagation cả click & pointerdown để
+       KHÔNG kích OnClick thẻ / KHÔNG khởi động kéo-thả. Góc dưới-phải, tránh cụm badge góc trên. *@
+    @if (OverflowItems is { Count: > 0 } hidden)
+    {
+        <span role="button" tabindex="0"
+              @onclick="OnOverflowClicked" @onclick:stopPropagation="true"
+              @onpointerdown:stopPropagation="true"
+              class="absolute bottom-1 right-1 z-30 cursor-pointer rounded-full bg-slate-800 px-1.5 py-0.5 text-[9px] font-bold leading-none text-white shadow-md transition-colors hover:bg-slate-900">
+            +@hidden.Count
+        </span>
+    }
+
     @if (IsCompact)
     {
         @* (Fix 2) Ca SIÊU NGẮN (< 30') — thẻ quá thấp cho layout 3 dòng -> COMPACT: dồn giờ + viết-tắt +
@@ -76,53 +89,58 @@
     {
         // (Điểm 3) DTO KHÔNG có collection Phases -> guard ngữ nghĩa tương đương: cờ IsMultiPhase VÀ
         // có pha Ủ THẬT (WaitingEnd > ServiceEnd, mirror FindWaitingHost). Ca thường (Schnitt…) rơi else.
-        // Chiều cao cả thẻ = tổng phút (grid slot cố định); Header chiếm px auto, 3 pha lấp phần còn lại
-        // theo TỶ LỆ PHÚT bằng flex-grow (gap + padding ăn bớt đều nhau -> vẫn cân đối).
-        var serviceMin = Math.Max(1, (Appt.ServiceEnd - Appt.StartTime).TotalMinutes);
-        var waitMin = Math.Max(1, (Appt.WaitingEnd - Appt.ServiceEnd).TotalMinutes);
-        var stylingMin = Math.Max(1, (Appt.EndTime - Appt.WaitingEnd).TotalMinutes);
+        // (FIX trục Y — v2) Từ BỎ flex-grow: padding header (pt) từng làm MÉO tỷ lệ các pha -> lệch ruler.
+        // Giờ MỖI PHA định vị ABSOLUTE bằng CHÍNH toán TopPx/SpanPx của lưới. Offset px tính TƯƠNG ĐỐI mép
+        // trên thẻ (mép trên = TopPx(StartTime)); vì TopPx tuyến tính nên offset pha = SpanPx(StartTime → mốc).
+        // -> ranh giới pha rơi TUYỆT ĐỐI đúng vạch giờ, CÙNG hệ trục với ca lồng (top = TopPx tuyệt đối) nên
+        // ca lồng khớp khít ô Einwirkzeit KHÔNG cần bù trừ. Header overlay giờ chỉ trôi nhãn TRONG pha 1,
+        // không còn ăn chiều cao pha nào.
         var waitMinLabel = (int)Math.Round((Appt.WaitingEnd - Appt.ServiceEnd).TotalMinutes);
+        var svcH = TimelineLayout.SpanPx(Appt.StartTime, Appt.ServiceEnd);       // cao pha Service
+        var waitTop = svcH;                                                       // đỉnh pha Ủ = hết Service
+        var waitH = TimelineLayout.SpanPx(Appt.ServiceEnd, Appt.WaitingEnd);      // cao pha Ủ
+        var styTop = svcH + waitH;                                                // đỉnh pha Styling
+        var styH = TimelineLayout.SpanPx(Appt.WaitingEnd, Appt.EndTime);         // cao pha Styling
 
-        @* HEADER ĐỘC LẬP trên cùng: mốc giờ tổng + info khách. TUYỆT ĐỐI không có emoji ở đây. *@
-        <div class="shrink-0 pb-1 pl-4 pr-12 pt-1.5">
-            @Header()
+        @* (Điểm 1) 3 pha ĐỊNH VỊ TUYỆT ĐỐI theo px ruler (left-4 né Accent Bar, right-1.5 khe phải).
+           Border-collapse thủ công: pha 1 bo-trên, pha 3 bo-dưới; pha 2/3 border-t-0 -> không viền đôi mối nối.
+           (Điểm 2) Emoji + tên pha bên trái, mốc giờ pha bên phải. Active = purple-50/60; Waiting = slate nét đứt. *@
+        @* Pha 1 — Tönung (active). pt-14: đẩy nhãn xuống DƯỚI header overlay (padding CHỈ dời chữ trong ô,
+           KHÔNG còn xê dịch pha khác vì mỗi pha đã có top/height cố định). items-start để nhãn bám sát header. *@
+        <div
+            class="absolute left-4 right-1.5 flex items-start justify-between gap-1 overflow-hidden rounded-t-lg border border-purple-200/80 bg-purple-50/70 px-1.5 pb-0.5 pt-14 font-medium text-purple-950"
+            style="top:0;height:@(TimelineLayout.Px(svcH))px">
+            <span class="flex min-w-0 items-center gap-1 truncate text-[10px] font-semibold">
+                <span class="leading-none">🎨</span>Tönung
+            </span>
+            <span
+                class="shrink-0 font-mono text-[9px] font-bold">@Appt.StartTime.ToString("HH:mm")–@Appt.ServiceEnd.ToString("HH:mm")</span>
+        </div>
+        @* Pha 2 — Einwirkzeit (Ủ, thợ rảnh): viền nét đứt tách rõ khỏi 2 pha active. *@
+        <div
+            class="absolute left-4 right-1.5 flex items-center justify-between gap-1 overflow-hidden border border-t-0 border-dashed border-slate-200 bg-slate-50/90 px-1.5 py-0.5 text-slate-800"
+            style="top:@(TimelineLayout.Px(waitTop))px;height:@(TimelineLayout.Px(waitH))px">
+            <span class="flex min-w-0 items-center gap-1 truncate text-[10px] font-semibold">
+                <span class="leading-none">⏳</span>Einwirkzeit (@waitMinLabel Min)
+            </span>
+            <span
+                class="shrink-0 font-mono text-[9px] font-bold text-slate-600">@Appt.ServiceEnd.ToString("HH:mm")–@Appt.WaitingEnd.ToString("HH:mm")</span>
+        </div>
+        @* Pha 3 — Föhnen & Styling (active) *@
+        <div
+            class="absolute left-4 right-1.5 flex items-center justify-between gap-1 overflow-hidden rounded-b-lg border border-t-0 border-purple-200/80 bg-purple-50/70 px-1.5 py-0.5 font-medium text-purple-950"
+            style="top:@(TimelineLayout.Px(styTop))px;height:@(TimelineLayout.Px(styH))px">
+            <span class="flex min-w-0 items-center gap-1 truncate text-[10px] font-semibold">
+                <span class="leading-none">💇</span>Föhnen &amp; Styling
+            </span>
+            <span
+                class="shrink-0 font-mono text-[9px] font-bold">@Appt.WaitingEnd.ToString("HH:mm")–@Appt.EndTime.ToString("HH:mm")</span>
         </div>
 
-        @* (Điểm 1) Cụm 3 pha THỤT LÙI vào trong thẻ: container có padding + gap-0.5 (2px) tách khỏi mép & khỏi
-           nhau nhưng SÁT ruler giờ hết mức; mỗi pha rounded-lg + border riêng -> card con (đổi từ "band liền").
-           (Điểm 2) Mỗi pha neo Top-Left (items-start): tên+emoji trái, mốc giờ pha phải.
-           (Spec) Cập nhật màu: Active Phase = purple-50/60 + purple-950; Waiting = slate-100/90. *@
-        <div class="flex min-h-0 flex-1 flex-col gap-0.5 pl-4 pr-1.5 pb-1.5">
-            @* Pha 1 — Tönung (active) *@
-            <div
-                class="flex min-h-[22px] items-center justify-between gap-1 overflow-hidden rounded-lg border border-purple-200/80 bg-purple-50/70 px-1.5 py-0.5 font-medium text-purple-950"
-                style="flex-grow:@TimelineLayout.Px(serviceMin);flex-basis:0">
-                <span class="flex min-w-0 items-center gap-1 truncate text-[10px] font-semibold">
-                    <span class="leading-none">🎨</span>Tönung
-                </span>
-                <span
-                    class="shrink-0 font-mono text-[9px] font-bold">@Appt.StartTime.ToString("HH:mm")–@Appt.ServiceEnd.ToString("HH:mm")</span>
-            </div>
-            @* Pha 2 — Einwirkzeit (Ủ, thợ rảnh): viền nét đứt tách rõ khỏi 2 pha active. *@
-            <div
-                class="flex min-h-[22px] items-center justify-between gap-1 overflow-hidden rounded-lg border border-dashed border-slate-200 bg-slate-50/90 px-1.5 py-0.5 text-slate-800"
-                style="flex-grow:@TimelineLayout.Px(waitMin);flex-basis:0">
-                <span class="flex min-w-0 items-center gap-1 truncate text-[10px] font-semibold">
-                    <span class="leading-none">⏳</span>Einwirkzeit (@waitMinLabel Min)
-                </span>
-                <span
-                    class="shrink-0 font-mono text-[9px] font-bold text-slate-600">@Appt.ServiceEnd.ToString("HH:mm")–@Appt.WaitingEnd.ToString("HH:mm")</span>
-            </div>
-            @* Pha 3 — Föhnen & Styling (active) *@
-            <div
-                class="flex min-h-[22px] items-center justify-between gap-1 overflow-hidden rounded-lg border border-purple-200/80 bg-purple-50/70 px-1.5 py-0.5 font-medium text-purple-950"
-                style="flex-grow:@TimelineLayout.Px(stylingMin);flex-basis:0">
-                <span class="flex min-w-0 items-center gap-1 truncate text-[10px] font-semibold">
-                    <span class="leading-none">💇</span>Föhnen &amp; Styling
-                </span>
-                <span
-                    class="shrink-0 font-mono text-[9px] font-bold">@Appt.WaitingEnd.ToString("HH:mm")–@Appt.EndTime.ToString("HH:mm")</span>
-            </div>
+        @* HEADER OVERLAY: absolute top-0 -> KHÔNG chiếm chiều cao (mấu chốt fix lệch trục Y). pointer-events-none:
+           click xuyên xuống <button> cha; z-30 nổi trên band pha. pl-4 né Accent Bar, pr-12 chừa badge góc phải. *@
+        <div class="pointer-events-none absolute inset-x-0 top-0 z-30 pb-1 pl-4 pr-12 pt-1.5">
+            @Header()
         </div>
     }
     else
@@ -147,7 +165,20 @@
     // (04A) Ca "lồng" vào pha Ủ của khách khác -> đổi da (viền nét đứt + nhãn) để nổi trên băng Warten.
     [Parameter] public bool IsNested { get; set; }
 
+    // (Cascade) Lớp xếp chồng trong cụm trùng giờ: 0 = thẻ chính (z thấp), >=1 = thẻ đè lên (z cao hơn).
+    [Parameter] public int CascadeIndex { get; set; }
+
+    // (Cascade) Các ca bị ẩn khỏi cascade mà thẻ này đại diện -> render badge "+N" (null/rỗng = không có).
+    [Parameter] public IReadOnlyList<AppointmentTimelineDto>? OverflowItems { get; set; }
+
+    // (Cascade) Bấm badge "+N" -> lưới cha mở popover danh sách ca bị ẩn.
+    [Parameter] public EventCallback OnOverflowClicked { get; set; }
+
     [Parameter] public EventCallback OnClick { get; set; }
+
+    // (Cascade) Base z-index theo LỚP, đặt bằng CLASS (không inline) để hover:z-40 luôn thắng khi rê/chạm.
+    //  • thẻ chính backbone (index 0) = z-10; • thẻ đè lên / ca lồng = z-20 (nổi trên nền & thẻ đáy).
+    private string BaseZClass => (IsNested || CascadeIndex >= 1) ? "z-20" : "z-10";
 
     // (Fix 2) Ca dưới 30' -> thẻ quá thấp cho layout đứng 3 dòng -> bật COMPACT (1 dòng ngang).
     // Ngưỡng bám lưới 30' của engine (1 block); ca lồng amber vẫn ưu tiên skin riêng nhưng nội dung
