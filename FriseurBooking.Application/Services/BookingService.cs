@@ -8,6 +8,7 @@ using FriseurBooking.Application.Interfaces;
 using FriseurBooking.Domain.Constants;
 using FriseurBooking.Domain.Contexts;
 using FriseurBooking.Domain.Entities;
+using FriseurBooking.Domain.Entities.DTOs;
 using FriseurBooking.Domain.Errors;
 using FriseurBooking.Domain.Interfaces;
 using FriseurBooking.Domain.Results;
@@ -20,12 +21,30 @@ public class BookingService(
     IHairServiceRepository hairServiceRepository,
     ICustomerRepository customerRepository,
     IAppointmentRepository appointmentRepository,
+    IStaffRepository staffRepository,
     IValidator<GetAvailableSlotsRequest> getAvailableSlotsRequestValidator,
     IValidator<CreateBookingRequest> createBookingRequestValidator,
     IDateTimeProvider dateTimeProvider)
     : IBookingService
 {
     private const int TotalBlocksInDay = 20;
+
+    // Bốc roster thợ THẬT đang hoạt động (kèm năng lực) rồi quy về StaffCapability để bơm vào Engine.
+    // Engine per-staff cần biết "thợ nào cắt/hóa chất được" để lọc ứng viên.
+    private async Task<Result<IReadOnlyList<StaffCapability>>> BuildRosterAsync(CancellationToken cancellationToken)
+    {
+        var staffResult = await staffRepository.GetActiveStaffAsync(cancellationToken);
+        if (staffResult.IsFailure)
+        {
+            return Result<IReadOnlyList<StaffCapability>>.Failure(staffResult.ErrorInfo);
+        }
+
+        var roster = staffResult.Value
+            .Select(s => new StaffCapability(s.Id, s.IsCutting, s.IsChemical))
+            .ToList()
+            .AsReadOnly();
+        return Result<IReadOnlyList<StaffCapability>>.Success(roster);
+    }
 
     public async Task<Result<AvailableSlotsResponse>> GetAvailableSlotsAsync(GetAvailableSlotsRequest request,
         CancellationToken cancellationToken = default)
@@ -75,10 +94,15 @@ public class BookingService(
             return Result<AvailableSlotsResponse>.Failure(existingAppointmentsResult.ErrorInfo);
         }
 
-        // Gọi Domain dựng mảng RAM cục bộ
-        var (staffTimeLine, chemicalTimeLine, cuttingTimeLine) =
-            BookingEngine.BuildTimelines(existingAppointmentsResult.Value);
-        var timelinesCtx = new TimeLinesCtx(staffTimeLine, chemicalTimeLine, cuttingTimeLine);
+        // Bốc roster thợ thật để Engine dựng timeline PER-STAFF (mỗi thợ 1 timeline bận riêng)
+        var rosterResult = await BuildRosterAsync(cancellationToken);
+        if (rosterResult.IsFailure)
+        {
+            return Result<AvailableSlotsResponse>.Failure(rosterResult.ErrorInfo);
+        }
+
+        // Gọi Domain dựng bản đồ tải per-staff trên RAM
+        var timelinesCtx = BookingEngine.BuildTimelines(existingAppointmentsResult.Value, rosterResult.Value);
 
         // ==========================================
         // 3. TÍNH TOÁN BỐI CẢNH THỜI GIAN THỰC TẠI ĐỨC
@@ -205,10 +229,15 @@ public class BookingService(
             return Result<Guid>.Failure(existingAppointmentsResult.ErrorInfo);
         }
 
-        // Gọi bộ não Domain dựng Bản đồ tải trên RAM
-        var (staffTimeLine, chemicalTimeLine, cuttingTimeLine) =
-            BookingEngine.BuildTimelines(existingAppointmentsResult.Value);
-        var timelinesCtx = new TimeLinesCtx(staffTimeLine, chemicalTimeLine, cuttingTimeLine);
+        // Bốc roster thợ thật để Engine dựng timeline PER-STAFF
+        var rosterResult = await BuildRosterAsync(cancellationToken);
+        if (rosterResult.IsFailure)
+        {
+            return Result<Guid>.Failure(rosterResult.ErrorInfo);
+        }
+
+        // Gọi bộ não Domain dựng bản đồ tải per-staff trên RAM
+        var timelinesCtx = BookingEngine.BuildTimelines(existingAppointmentsResult.Value, rosterResult.Value);
 
         // Tính bối cảnh gác cổng thời gian thực nước Đức
         DateTime berlinNow = dateTimeProvider.GetBerlinNow();
@@ -242,6 +271,17 @@ public class BookingService(
             return Result<Guid>.Failure(
                 AppointmentErrors.TimeSlotOccupied.Description,
                 AppointmentErrors.TimeSlotOccupied);
+        }
+
+        // AUTO-GÁN THỢ: chọn ngay 1 thợ hợp vai ít tải nhất còn rảnh -> ca online chiếm thân thợ thật
+        // (không còn rơi vào Warteliste ảo), nhờ vậy per-staff thấy được ca này ở lần đặt kế tiếp.
+        var assignedStaffId = BookingEngine.SelectLeastLoadedFreeStaff(targetBlockIdx, reqCtx, timelinesCtx);
+        if (assignedStaffId is null)
+        {
+            // IsSlotValid đã pass nhưng không chọn được thân (đề phòng lệch) -> coi như slot vừa bị giật
+            return Result<Guid>.Failure(
+                AppointmentErrors.NoCapableStaffFree.Description,
+                AppointmentErrors.NoCapableStaffFree);
         }
 
         // ==========================================
@@ -294,7 +334,7 @@ public class BookingService(
 
         var appointmentResult = Appointment.CreateNew(
             customerId: customerIdResult.Value,
-            staffId: SystemConstants.Staff.UnassignedStaffId,
+            staffId: assignedStaffId.Value,
             serviceId: request.ServiceId,
             startTime: sanitizedStartTime,
             serviceEnd: serviceEnd,

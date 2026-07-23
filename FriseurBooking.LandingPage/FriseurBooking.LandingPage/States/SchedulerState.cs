@@ -211,11 +211,64 @@ public class SchedulerState
             .Where(a => a.AppointmentId != excludeAppointmentId && a.Status == "Confirmed")
             .Select(a => new AppointmentTimeData(
                 a.StartTime.DateTime, a.ServiceEnd.DateTime, a.WaitingEnd.DateTime, a.EndTime.DateTime,
-                a.IsChemical, a.IsCutting))
+                a.IsChemical, a.IsCutting, a.StaffId))
             .ToList();
 
-        var (staff, chemical, cutting) = BookingEngine.BuildTimelines(existing);
-        return new TimeLinesCtx(staff, chemical, cutting);
+        // Roster thợ THẬT (kèm năng lực) — bơm vào Engine để dựng timeline PER-STAFF khớp server.
+        var roster = AllStaff
+            .Where(s => s.Id != WartelisteStaffId)
+            .Select(s => new StaffCapability(s.Id, s.IsCutting, s.IsChemical))
+            .ToList();
+
+        return BookingEngine.BuildTimelines(existing, roster);
+    }
+
+    // ==========================================================
+    // NHẬT KÝ HOẠT ĐỘNG (Ticket 08) — dòng chảy Action-Log kiểu Slack ở đáy Cột Phải.
+    // v1 là MOCK feed in-memory (chưa có bảng audit DB): Coordinator gieo mẫu lúc khởi động
+    // rồi PushActivity mỗi khi có thao tác thật (VD kéo-thả đổi giờ đã xác nhận).
+    // ==========================================================
+
+    private readonly List<ActivityLogEntry> _activityLog = [];
+
+    /// <summary>Dòng chảy hoạt động, newest-first (mới nhất đứng đầu).</summary>
+    public IReadOnlyList<ActivityLogEntry> ActivityLog => _activityLog;
+
+    /// <summary>Gieo dữ liệu mẫu ban đầu (không flash) — thay sạch list rồi bắn re-render.</summary>
+    public void SeedActivityLog(IEnumerable<ActivityLogEntry> entries)
+    {
+        _activityLog.Clear();
+        _activityLog.AddRange(entries);   // caller đưa sẵn theo thứ tự newest-first
+        NotifyStateChanged();
+    }
+
+    /// <summary>
+    /// Đẩy 1 dòng MỚI lên đầu list (flash amber). Gỡ cờ IsNew của các dòng cũ trước để chỉ đúng
+    /// dòng vừa vào mới chạy animate-fade-in; record bất biến nên phải "with { IsNew = ... }" thay tại chỗ.
+    /// </summary>
+    public void PushActivity(ActivityLogEntry entry)
+    {
+        for (var i = 0; i < _activityLog.Count; i++)
+            if (_activityLog[i].IsNew) _activityLog[i] = _activityLog[i] with { IsNew = false };
+
+        _activityLog.Insert(0, entry with { IsNew = true });
+        NotifyStateChanged();
+    }
+
+    // ==========================================================
+    // PHIẾU CHỜ XÁC NHẬN KÉO-THẢ (Ticket 08) — chặn ghi DB tức thì khi thả.
+    // OnDrop dựng phiếu này (chưa mutate Appointments) -> DragConfirmModal bật lên; Bestätigen mới
+    // gọi ReassignAsync, Abbrechen xóa phiếu và card ở yên chỗ cũ.
+    // ==========================================================
+
+    /// <summary>Ca vừa được thả đang CHỜ lễ tân xác nhận (null = không có phiếu -> modal ẩn).</summary>
+    public PendingReschedule? PendingReschedule { get; private set; }
+
+    /// <summary>Đặt/xóa phiếu chờ; bắn re-render để modal hiện/ẩn theo.</summary>
+    public void SetPendingReschedule(PendingReschedule? pending)
+    {
+        PendingReschedule = pending;
+        NotifyStateChanged();
     }
 
     // ==========================================================
@@ -224,6 +277,21 @@ public class SchedulerState
     public event Action? OnStateChanged;
     public void NotifyStateChanged() => OnStateChanged?.Invoke();
 }
+
+/// <summary>
+/// (Ticket 08) Phiếu chờ xác nhận cho một lần kéo-thả đổi giờ/thợ. Mang đủ dữ liệu để GHI
+/// (Appointment/Staff/giờ mới) LẪN để HIỂN THỊ trong <c>DragConfirmModal</c> (tên khách đã ẩn danh,
+/// nhãn giờ mới/cũ, tên thợ, cờ đổi-thợ). Dựng ở <c>SchedulerCoordinator.OnDrop</c> sau khi validate.
+/// </summary>
+public sealed record PendingReschedule(
+    Guid AppointmentId,
+    Guid StaffId,
+    DateTimeOffset NewStartTime,
+    string CustomerName,     // đã ẩn danh (MaskedCustomerName) — giữ GDPR trên màn công cộng
+    string NewTimeLabel,     // "14:30–15:15"
+    string StaffName,        // tên cột thợ đích
+    bool StaffChanged,       // ca đổi sang thợ khác (không chỉ đổi giờ) -> modal nêu rõ Mitarbeiter
+    string OldTimeLabel);    // "13:00–13:45" — chỗ cũ (dự phòng hiển thị/nhật ký)
 
 /// <summary>
 /// Bóng ma khi kéo (Ticket 02b): trạng thái TẠM của lưới khi lễ tân đang rê thẻ, chưa thả.

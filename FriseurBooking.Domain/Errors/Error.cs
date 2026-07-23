@@ -186,22 +186,22 @@ public static class AppointmentErrors
         "Der Termin überschreitet die Öffnungszeiten." // Ca vượt quá giờ đóng cửa.
     );
 
-    // Kẹt ghế cắt (chỉ 1 đầu cắt song song)
-    public static readonly Error CuttingLaneFull = new(
-        "Appointment.CuttingLaneFull",
-        "Der Schneidestuhl ist zu dieser Zeit belegt." // Ghế cắt đang bận giờ này.
+    // Per-staff (online): không còn thợ đúng năng lực nào rảnh trọn khối active tại slot này
+    public static readonly Error NoCapableStaffFree = new(
+        "Appointment.NoCapableStaffFree",
+        "Kein passender Mitarbeiter ist zu dieser Zeit frei." // Không còn thợ hợp vai nào rảnh giờ này.
     );
 
-    // Quá tải bôi thuốc/nhuộm song song
-    public static readonly Error ChemicalLaneFull = new(
-        "Appointment.ChemicalLaneFull",
-        "Zu viele Färbungen gleichzeitig." // Quá tải nhuộm/hóa chất cùng lúc.
+    // Per-staff (admin targeted): thợ đích không đủ năng lực cho dịch vụ (VD kéo ca cắt lên thợ hóa chất)
+    public static readonly Error StaffNotCapable = new(
+        "Appointment.StaffNotCapable",
+        "Dieser Mitarbeiter kann diese Dienstleistung nicht durchführen." // Thợ này không đảm nhận được dịch vụ này.
     );
 
-    // Hết nhân sự pha sấy/hoàn thiện
-    public static readonly Error StaffPoolFull = new(
-        "Appointment.StaffPoolFull",
-        "Kein Mitarbeiter zum Föhnen frei." // Quá tải ca sấy — hết thợ rảnh.
+    // Per-staff (admin targeted): thân thợ đích đã kẹt ca khác trong khối giờ này
+    public static readonly Error StaffColumnBusy = new(
+        "Appointment.StaffColumnBusy",
+        "Dieser Mitarbeiter ist zu dieser Zeit bereits belegt." // Thợ này đang bận giờ này.
     );
 
     // 1 khách có 2 ca chồng giờ trong salon (Hard Constraint 03B)
@@ -248,9 +248,9 @@ public static class AppointmentErrors
     {
         ValidationReason.PastCutoff => SlotInPast,
         ValidationReason.AfterClosingTime => SlotAfterClosingTime,
-        ValidationReason.CuttingLaneFull => CuttingLaneFull,
-        ValidationReason.ChemicalLaneFull => ChemicalLaneFull,
-        ValidationReason.StaffPoolFull => StaffPoolFull,
+        ValidationReason.NoCapableStaffFree => NoCapableStaffFree,
+        ValidationReason.StaffNotCapable => StaffNotCapable,
+        ValidationReason.StaffColumnBusy => StaffColumnBusy,
         ValidationReason.CustomerDoubleBooked => CustomerDoubleBooked,
         _ => TimeSlotOccupied
     };

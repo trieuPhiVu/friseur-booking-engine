@@ -37,7 +37,8 @@ public class AppointmentRepository(IDbConnectionFactory connectionFactory) : IAp
                             a.waitingend AS WaitingEnd,
                             a.endtime AS EndTime,
                             s.ischemical AS IsChemical,
-                            s.iscutting AS IsCutting
+                            s.iscutting AS IsCutting,
+                            a.staffid AS StaffId
                         FROM appointments a
                         INNER JOIN services s ON a.serviceid = s.id
                         WHERE a.starttime >= @StartOfDay
@@ -64,7 +65,8 @@ public class AppointmentRepository(IDbConnectionFactory connectionFactory) : IAp
                 TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(a.WaitingEnd, DateTimeKind.Utc), BerlinZone),
                 TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(a.EndTime, DateTimeKind.Utc), BerlinZone),
                 a.IsChemical,
-                a.IsCutting
+                a.IsCutting,
+                a.StaffId
             )).ToList().AsReadOnly();
 
             return Result<IReadOnlyList<AppointmentTimeData>>.Success(processedResult);

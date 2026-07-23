@@ -19,9 +19,11 @@ public class StaffRepository(IDbConnectionFactory connectionFactory) : IStaffRep
         // Chỉ lấy thợ đang hoạt động, bỏ Sảnh chờ; xếp theo tên để cột Timeline luôn ổn định thứ tự.
         const string sql = @"
             SELECT
-                id    AS Id,
-                name  AS Name,
-                title AS Title
+                id         AS Id,
+                name       AS Name,
+                title      AS Title,
+                iscutting  AS IsCutting,
+                ischemical AS IsChemical
             FROM staffs
             WHERE isactive = TRUE
               AND id <> @WartelisteId

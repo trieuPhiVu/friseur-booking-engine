@@ -23,9 +23,15 @@ public class HairBookingServiceTests_CreateAppointment
     private readonly Mock<IHairServiceRepository> _hairServiceRepoMock;
     private readonly Mock<ICustomerRepository> _customerRepoMock;
     private readonly Mock<IAppointmentRepository> _appointmentRepoMock;
+    private readonly Mock<IStaffRepository> _staffRepoMock;
     private readonly Mock<IValidator<GetAvailableSlotsRequest>> _getSlotsValidatorMock;
     private readonly Mock<IValidator<CreateBookingRequest>> _createBookingValidatorMock;
     private readonly Mock<IDateTimeProvider> _dateTimeMock;
+
+    // Mô hình per-staff: roster 2 thợ chuyên vai. Ca hóa chất cũ dồn lên Chemist, ca cắt mới
+    // được AUTO-GÁN sang Cutter đang rảnh -> thay cho UnassignedStaffId (Warteliste ảo) của model cũ.
+    private static readonly Guid CutterId = Guid.NewGuid();
+    private static readonly Guid ChemistId = Guid.NewGuid();
 
     private readonly IBookingService _hairBookingService;
 
@@ -35,6 +41,7 @@ public class HairBookingServiceTests_CreateAppointment
         _hairServiceRepoMock = new Mock<IHairServiceRepository>();
         _customerRepoMock = new Mock<ICustomerRepository>();
         _appointmentRepoMock = new Mock<IAppointmentRepository>();
+        _staffRepoMock = new Mock<IStaffRepository>();
         _getSlotsValidatorMock = new Mock<IValidator<GetAvailableSlotsRequest>>();
         _createBookingValidatorMock = new Mock<IValidator<CreateBookingRequest>>();
         _dateTimeMock = new Mock<IDateTimeProvider>();
@@ -48,6 +55,15 @@ public class HairBookingServiceTests_CreateAppointment
             .Setup(v => v.ValidateAsync(It.IsAny<CreateBookingRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new FluentValidation.Results.ValidationResult());
 
+        // Roster mặc định: 1 thợ cắt + 1 thợ hóa chất -> Engine per-staff auto-gán đúng vai.
+        _staffRepoMock
+            .Setup(r => r.GetActiveStaffAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<IReadOnlyList<StaffDto>>.Success(new List<StaffDto>
+            {
+                new() { Id = CutterId, Name = "Hung", Title = "Meister", IsCutting = true },
+                new() { Id = ChemistId, Name = "Mai", Title = "Farbspezialistin", IsChemical = true },
+            }));
+
         // Mặc định: khách KHÔNG tự trùng lịch (Ticket 03B) -> mọi happy-path cũ vẫn xanh.
         _appointmentRepoMock
             .Setup(x => x.HasCustomerOverlapAsync(It.IsAny<Guid>(), It.IsAny<DateTime>(), It.IsAny<DateTime>(),
@@ -59,6 +75,7 @@ public class HairBookingServiceTests_CreateAppointment
             _hairServiceRepoMock.Object,
             _customerRepoMock.Object,
             _appointmentRepoMock.Object,
+            _staffRepoMock.Object,
             _getSlotsValidatorMock.Object,
             _createBookingValidatorMock.Object,
             _dateTimeMock.Object
@@ -140,10 +157,10 @@ public class HairBookingServiceTests_CreateAppointment
         Assert.True(result.IsSuccess);
         Assert.NotEqual(Guid.Empty, result.Value);
 
-        // [BÙNG PHÁT CHẶT CHẼ NẰM Ở ĐÂY] 
-        // Kiểm tra xem Service có thực sự nặn ra Appointment đúng luật anh Hưng yêu cầu không
+        // [BÙNG PHÁT CHẶT CHẼ NẰM Ở ĐÂY]
+        // Per-staff: ca cắt được AUTO-GÁN sang thợ cắt đang rảnh (không còn Warteliste ảo).
         _appointmentRepoMock.Verify(x => x.InsertAppointmentAsync(
-            It.Is<Appointment>(a => a.CustomerId == customerId && a.StaffId == SystemConstants.Staff.UnassignedStaffId),
+            It.Is<Appointment>(a => a.CustomerId == customerId && a.StaffId == CutterId),
             It.IsAny<DbTransaction>(),
             It.IsAny<CancellationToken>()), Times.Once);
 
@@ -153,9 +170,9 @@ public class HairBookingServiceTests_CreateAppointment
             It.IsAny<DbTransaction>(),
             It.IsAny<CancellationToken>()), Times.Once);
 
-        // Kiểm tra xem Appointment có gán đúng luật cho UnassignedStaffId không
+        // Ca cắt phải rơi vào đúng thợ cắt hợp vai (CutterId), không bao giờ Guid.Empty
         _appointmentRepoMock.Verify(x => x.InsertAppointmentAsync(
-            It.Is<Appointment>(a => a.CustomerId == customerId && a.StaffId == SystemConstants.Staff.UnassignedStaffId),
+            It.Is<Appointment>(a => a.CustomerId == customerId && a.StaffId == CutterId && a.StaffId != Guid.Empty),
             It.IsAny<DbTransaction>(),
             It.IsAny<CancellationToken>()), Times.Once);
 
@@ -295,7 +312,8 @@ public class HairBookingServiceTests_CreateAppointment
                 new DateTime(2026, 7, 15, 16, 0, 0, DateTimeKind.Utc), // Đang chiếm ghế chờ tại 14:30
                 new DateTime(2026, 7, 15, 17, 00, 0, DateTimeKind.Utc),
                 true,
-                false
+                false,
+                ChemistId // 2 ca hóa chất cũ dồn lên thợ hóa chất
             ),
             new AppointmentTimeData
             (
@@ -304,7 +322,8 @@ public class HairBookingServiceTests_CreateAppointment
                 WaitingEnd: new DateTime(2026, 7, 15, 17, 00, 0, DateTimeKind.Utc), // Đang chiếm ghế chờ tại 14:30
                 EndTime: new DateTime(2026, 7, 15, 17, 30, 0, DateTimeKind.Utc),
                 IsChemical: true,
-                false
+                IsCutting: false,
+                StaffId: ChemistId
             ),
         }.AsReadOnly();
 
@@ -352,7 +371,7 @@ public class HairBookingServiceTests_CreateAppointment
         _appointmentRepoMock.Verify(x => x.InsertAppointmentAsync(
             It.Is<Appointment>(a =>
                 a.CustomerId == customerId &&
-                a.StaffId == SystemConstants.Staff.UnassignedStaffId && // Phải thuộc về hàng chờ chung
+                a.StaffId == CutterId && // Per-staff: ca cắt auto-gán sang thợ cắt còn rảnh (Chemist đang kẹt 2 ca hóa chất)
                 a.ServiceId == request.ServiceId &&
                 a.StartTime == request.StartTime.UtcDateTime &&
                 a.ServiceEnd == expectedServiceEnd &&

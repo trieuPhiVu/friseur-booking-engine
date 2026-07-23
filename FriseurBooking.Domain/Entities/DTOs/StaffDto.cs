@@ -12,4 +12,9 @@ public record StaffDto
 
     // Chức danh hiển thị dưới tên cột (VD: Meister, Farbspezialistin)
     public string Title { get; init; } = null!;
+
+    // Năng lực xếp lane (Scripts0008): Engine lọc ứng viên theo cờ này khớp cờ dịch vụ.
+    // iscutting -> nhận ca cắt; ischemical -> nhận ca hóa chất; cả hai false -> chỉ ca generic.
+    public bool IsCutting { get; init; }
+    public bool IsChemical { get; init; }
 }

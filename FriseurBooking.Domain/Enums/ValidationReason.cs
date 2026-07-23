@@ -17,24 +17,19 @@ public enum ValidationReason
     /// <summary>L2/L6: tổng ca tràn qua giờ đóng cửa.</summary>
     AfterClosingTime,
 
-    /// <summary>L5: kẹt ghế cắt (chỉ 1 đầu cắt song song).</summary>
-    CuttingLaneFull,
+    /// <summary>Per-staff (online): không còn thợ ĐÚNG NĂNG LỰC nào rảnh trọn khối active tại slot này.</summary>
+    NoCapableStaffFree,
 
-    /// <summary>L4: quá tải bôi thuốc/nhuộm song song (vượt MaxParallelSlots).</summary>
-    ChemicalLaneFull,
-
-    /// <summary>L6: hết nhân sự pha sấy/hoàn thiện (vượt TotalStaffOnShift).</summary>
-    StaffPoolFull,
+    /// <summary>Per-staff (admin targeted): thợ đích KHÔNG đủ năng lực cho dịch vụ này (VD kéo ca cắt lên thợ hóa chất).</summary>
+    StaffNotCapable,
 
     /// <summary>Hard Constraint (Application/Client, 03B): 1 khách có 2 ca chồng giờ trong salon.</summary>
     CustomerDoubleBooked,
 
-    // --- CLIENT-ONLY (chỉ tồn tại ở preview kéo-thả, Server KHÔNG bao giờ trả) ---
-
     /// <summary>
-    /// CLIENT-ONLY (Ticket 03C): ô đích đã có ca khác trên CÙNG 1 cột thợ (không cho chồng khối
-    /// trên một thợ — rule UX riêng của lưới kéo-thả). Server chỉ đếm pool toàn tiệm nên KHÔNG có
-    /// khái niệm này; đây là lý do cuối cùng, xét sau mọi Hard Constraint đồng bộ với Server.
+    /// Ô đích đã có ca khác kẹt trên CÙNG 1 cột thợ (thân thợ đó không rảnh trọn khối active).
+    /// Từ mô hình per-staff, Server CŨNG trả lý do này khi Admin kéo-thả vào cột bận (TargetStaffId);
+    /// client dùng chung cho preview kéo-thả -> đồng bộ 100% chân lý.
     /// </summary>
     StaffColumnBusy,
 

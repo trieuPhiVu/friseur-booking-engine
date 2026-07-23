@@ -52,6 +52,10 @@
       <EmbeddedResource Include="Scripts\Scripts0007_Seed_Staffs_Data.sql">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </EmbeddedResource>
+      <None Remove="Scripts\Scripts0008_Add_Staff_Capabilities.sql" />
+      <EmbeddedResource Include="Scripts\Scripts0008_Add_Staff_Capabilities.sql">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </EmbeddedResource>
     </ItemGroup>
 
 </Project>

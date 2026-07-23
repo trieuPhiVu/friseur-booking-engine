@@ -40,8 +40,23 @@
         </span>
     </div>
 
-    @* ---------- PHẢI: điều hướng ngày ---------- *@
+    @* ---------- PHẢI: tạo ca + điều hướng ngày ---------- *@
     <div class="flex items-center gap-1.5">
+        @* (07D) CTA primary "Neuer Termin" — bật popup tạo ca ở trang cha. Icon dấu + + nhãn ẩn trên
+           màn siêu hẹp (giữ icon). Gạch dọc ngăn cách với cụm điều hướng ngày cho gọn kiểu Jira. *@
+        <button type="button" @onclick="OnNewAppointment" disabled="@IsLoading"
+                class="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white
+                       shadow-sm transition-colors hover:bg-slate-800
+                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-1
+                       disabled:opacity-50">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2.4" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            <span class="hidden sm:inline">Neuer Termin</span>
+        </button>
+
+        <span class="mx-1 hidden h-6 w-px bg-slate-200 sm:inline-block"></span>
+
         @* Lùi 1 ngày *@
         <button type="button" @onclick="OnPrevDay" disabled="@IsLoading" aria-label="Vorheriger Tag" class="@NavBtnClass">
             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor">
@@ -96,6 +111,9 @@
     // Đếm tải ngày: tổng ca & số ca đang chờ xếp (Warteliste)
     [Parameter] public int TermineCount { get; set; }
     [Parameter] public int WartenCount { get; set; }
+
+    // (07D) Bấm "Neuer Termin" -> trang cha bật popup tạo ca
+    [Parameter] public EventCallback OnNewAppointment { get; set; }
 
     // Điều hướng ngày — bắn ra ngoài để SchedulerPage nối vào Coordinator
     [Parameter] public EventCallback OnPrevDay { get; set; }

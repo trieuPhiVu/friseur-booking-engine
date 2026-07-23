@@ -2,9 +2,6 @@ namespace FriseurBooking.Domain.Constants;
 
 public static class SalonConfigConstants
 {
-    // Quy mô nhân sự cứng của tiệm
-    public const int TotalStaffOnShift = 3;
-
     // ===== LƯỚI THỜI GIAN =====
     // Ngày làm việc = 20 block × 30' (09:00–19:00). NGUỒN CHÂN LÝ DUY NHẤT cho cả Server Engine lẫn UI Scheduler.
     public const int TotalBlocksInDay = 20;

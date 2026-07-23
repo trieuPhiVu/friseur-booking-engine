@@ -45,7 +45,10 @@
 
     @* ---------- FOOTER (ghim, không cuộn): Tổng quan trong ngày lấp đáy cột phải ---------- *@
     @* Đọc TOÀN BỘ ca ngày (DayAppointments), không chỉ Warteliste -> "day at a glance" luôn hiện dù list chờ dài. *@
-    <TagesOverview Appointments="DayAppointments" />
+    <TagesOverview Appointments="DayAppointments" StaffCount="StaffCount" />
+
+    @* (Ticket 08) NHẬT KÝ HOẠT ĐỘNG kiểu Slack — ghim ngay dưới Tages-Übersicht, có vùng cuộn riêng. *@
+    <ActivityLogList Entries="ActivityLog" />
 </aside>
 
 @code {
@@ -54,6 +57,12 @@
 
     // Toàn bộ ca trong ngày đang xem (state.Appointments) -> nuôi block Tages-Übersicht ở footer.
     [Parameter, EditorRequired] public IReadOnlyList<AppointmentTimelineDto> DayAppointments { get; set; } = [];
+
+    // Số thợ THẬT đang hoạt động (mẫu số Auslastung của TagesOverview) — trang cha truyền xuống.
+    [Parameter] public int StaffCount { get; set; }
+
+    // (Ticket 08) Dòng chảy hoạt động (state.ActivityLog) -> ActivityLogList dưới Tages-Übersicht.
+    [Parameter, EditorRequired] public IReadOnlyList<ActivityLogEntry> ActivityLog { get; set; } = [];
 
     // Click 1 item -> trang cha gọi Coordinator.ShowDetail để mở popup
     [Parameter] public EventCallback<AppointmentTimelineDto> OnItemSelected { get; set; }

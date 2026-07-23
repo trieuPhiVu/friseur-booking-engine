@@ -1,0 +1,91 @@
+@namespace FriseurBooking.LandingPage.Components.Scheduler
+
+@* (Ticket 08) NHẬT KÝ HOẠT ĐỘNG kiểu Slack-Feed — ghim ở ĐÁY Cột Phải (dưới TagesOverview) khi State A.
+   • Header "Aktivitäten" + đốm xanh Live nhấp nháy (ping) góc phải.
+   • Mỗi dòng: card phẳng viền-trái-2px màu-theo-loại (Emerald tạo ca / Amber đổi giờ / Rose hủy·No-Show),
+     avatar tròn 24px (chữ cái đầu người làm — hoặc ⚡ nếu Online-Buchung), rich-text (người + hành động +
+     tên khách + pill mono giờ/thợ), giờ thao tác góc phải.
+   • max-h-[220px] + custom-scrollbar -> không đẩy tràn cột; dòng mới đẩy vào có animate-fade-in (flash amber).
+   • Touch-First iPad: select-none + active:bg-slate-50 + transition 75ms cho mỗi dòng. *@
+<div class="shrink-0 border-t border-slate-200 bg-slate-50/50 p-4">
+
+    @* ---- Header: tiêu đề + Live dot (ping) ---- *@
+    <div class="flex items-center justify-between">
+        <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-400">Aktivitäten</h3>
+        <span class="flex items-center gap-1.5">
+            <span class="relative flex h-1.5 w-1.5">
+                <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
+                <span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+            </span>
+            <span class="text-[10px] font-semibold uppercase tracking-wide text-emerald-600">Live</span>
+        </span>
+    </div>
+
+    @* ---- Danh sách log (vùng cuộn riêng, thanh cuộn mỏng) ---- *@
+    @if (Entries.Count == 0)
+    {
+        <p class="mt-3 text-[11px] font-medium text-slate-400">Noch keine Aktivitäten heute.</p>
+    }
+    else
+    {
+        <div class="custom-scrollbar mt-2 max-h-[220px] space-y-1 overflow-y-auto pr-1">
+            @foreach (var e in Entries)
+            {
+                var skin = ActivityVisuals.AvatarSkin(e.Category);
+                @* Card phẳng: viền-trái-2px màu-loại; select-none + active:bg cho tap iPad; flash khi mới. *@
+                <div @key="e.Id"
+                     class="flex select-none items-start gap-2 rounded-r-md border-l-2 py-1.5 pl-2 pr-1
+                            transition-colors duration-75 active:bg-slate-50
+                            @ActivityVisuals.BorderClass(e.Category) @(e.IsNew ? "animate-fade-in" : "")">
+
+                    @* Avatar 24px: ⚡ (Online-Buchung) hoặc chữ cái đầu người làm — tông theo loại hành động. *@
+                    <span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full @skin.Bg @skin.Ink">
+                        @if (e.IsBot)
+                        {
+                            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
+                            </svg>
+                        }
+                        else
+                        {
+                            <span class="text-[11px] font-bold leading-none">@ActivityVisuals.Initial(e.Actor)</span>
+                        }
+                    </span>
+
+                    @* Nội dung rich-text + pill mono + giờ thao tác. min-w-0 cho phép truncate trong flex. *@
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-start justify-between gap-2">
+                            <p class="min-w-0 text-xs leading-snug text-slate-600">
+                                <span class="font-semibold text-slate-900">@(e.IsBot ? "Online-Buchung" : e.Actor)</span>
+                                @($" {e.ActionPrefix} ")
+                                <span class="font-semibold text-slate-700">@e.Customer</span>
+                                @($" {e.ActionSuffix}")
+                            </p>
+                            @* Giờ thao tác — mono, mờ, không co (shrink-0) để luôn nằm gọn góc phải. *@
+                            <span class="shrink-0 pt-0.5 font-mono text-[10px] leading-none text-slate-400">
+                                @e.Timestamp.ToString("HH:mm")
+                            </span>
+                        </div>
+
+                        @if (e.Badges.Count > 0)
+                        {
+                            <div class="mt-1 flex flex-wrap items-center gap-1">
+                                @foreach (var badge in e.Badges)
+                                {
+                                    <span class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] leading-none text-slate-600">
+                                        @badge
+                                    </span>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    // Dòng chảy hoạt động (state.ActivityLog) — trang cha truyền xuống, newest-first.
+    [Parameter, EditorRequired] public IReadOnlyList<ActivityLogEntry> Entries { get; set; } = [];
+}

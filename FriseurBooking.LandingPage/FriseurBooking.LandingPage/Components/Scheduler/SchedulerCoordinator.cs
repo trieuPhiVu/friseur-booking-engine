@@ -4,6 +4,7 @@ using FriseurBooking.Domain.Contexts;
 using FriseurBooking.Domain.Entities.DTOs;
 using FriseurBooking.Domain.Enums;
 using FriseurBooking.Domain.Results;
+using FriseurBooking.Domain.Services;
 using FriseurBooking.Domain.ValueObjects;
 using FriseurBooking.LandingPage.Hubs;
 using FriseurBooking.LandingPage.States;
@@ -34,6 +35,17 @@ public class SchedulerCoordinator(
     {
         state.SelectedDate = DateOnly.FromDateTime(dateTimeProvider.GetBerlinNow());
         await LoadAsync(cancellationToken);
+
+        // (Ticket 08) Gieo dòng chảy hoạt động 1 lần cho phiên (không đè khi đã có log thật đẩy vào).
+        if (state.ActivityLog.Count == 0)
+            state.SeedActivityLog(ActivityLogMock.Seed(NowBerlin()));
+    }
+
+    /// <summary>Mốc "bây giờ" giờ Berlin mang offset Berlin — dùng cho nhãn thời gian nhật ký hoạt động.</summary>
+    private DateTimeOffset NowBerlin()
+    {
+        var now = dateTimeProvider.GetBerlinNow();
+        return new DateTimeOffset(now, dateTimeProvider.BerlinTimeZone.GetUtcOffset(now));
     }
 
     /// <summary>Nạp lại Timeline cho đúng ngày đang chọn trong hòm thư.</summary>
@@ -183,11 +195,53 @@ public class SchedulerCoordinator(
         var newStart = TimelineLayout.StartOfBlock(state.SelectedDate, effectiveBlock, dateTimeProvider.BerlinTimeZone);
         var valid = EvaluatePreview(dragged, col, effectiveBlock, newStart, duration) == ValidationReason.Valid;
 
-        EndDrag();   // dọn ghost/preview + nhả cache; Appointments do ReassignAsync cập nhật lạc quan.
+        EndDrag();   // dọn ghost/preview + nhả cache; Appointments chỉ đổi khi lễ tân Bestätigen.
 
         if (!valid) return Task.CompletedTask;   // client tự chặn (viền đỏ) -> không ghi, khối đứng yên
-        return ReassignAsync(appointmentId, col.StaffId, newStart);
+
+        // Thả trúng đúng chỗ cũ (cùng thợ + cùng giờ) -> không có gì đổi, khỏi phiền modal xác nhận.
+        if (col.StaffId == dragged.StaffId && newStart == dragged.StartTime) return Task.CompletedTask;
+
+        // (Ticket 08) KHÔNG ghi DB ngay khi thả — dựng PHIẾU CHỜ rồi bật DragConfirmModal. Vì chưa mutate
+        // state.Appointments nên card đứng yên chỗ CŨ tới khi Bestätigen; Abbrechen chỉ cần xóa phiếu.
+        var end = newStart + duration;
+        state.SetPendingReschedule(new PendingReschedule(
+            appointmentId,
+            col.StaffId,
+            newStart,
+            dragged.MaskedCustomerName,
+            $"{newStart:HH:mm}–{end:HH:mm}",
+            col.Name,
+            dragged.StaffId != col.StaffId,
+            $"{dragged.StartTime:HH:mm}–{dragged.EndTime:HH:mm}"));
+        return Task.CompletedTask;
     }
+
+    /// <summary>
+    /// (Ticket 08) Lễ tân bấm "Bestätigen" trong modal: xóa phiếu chờ, ghi DB qua <see cref="ReassignAsync"/>
+    /// (optimistic + Serializable tx). Server OK -> đẩy 1 dòng amber "verschoben" lên nhật ký hoạt động
+    /// (flash). Server từ chối -> ReassignAsync đã snap-back + báo lỗi nên KHÔNG ghi log.
+    /// </summary>
+    public async Task ConfirmRescheduleAsync(CancellationToken cancellationToken = default)
+    {
+        var pending = state.PendingReschedule;
+        if (pending is null) return;
+        state.SetPendingReschedule(null);
+
+        var ok = await ReassignAsync(pending.AppointmentId, pending.StaffId, pending.NewStartTime, cancellationToken);
+        if (!ok) return;
+
+        var badges = new List<string> { pending.NewTimeLabel };
+        if (pending.StaffChanged) badges.Add($"→ {pending.StaffName}");
+
+        state.PushActivity(new ActivityLogEntry(
+            Guid.NewGuid(), "Empfang", IsBot: false, ActivityCategory.Rescheduled,
+            "hat den Termin von", pending.CustomerName, "verschoben",
+            badges, NowBerlin()));
+    }
+
+    /// <summary>(Ticket 08) "Abbrechen": xóa phiếu chờ. Card giữ nguyên chỗ cũ (chưa hề mutate Appointments).</summary>
+    public void CancelReschedule() => state.SetPendingReschedule(null);
 
     /// <summary>
     /// Kéo-thả gán thợ + tịnh tiến ca (Ticket 02d), theo lối LẠC QUAN:
@@ -197,13 +251,13 @@ public class SchedulerCoordinator(
     ///  4. Server OK -> broadcast SignalR cho các máy khác tự nạp lại.
     /// Self-echo (máy này cũng nhận broadcast) là idempotent: LoadAsync nạp lại đúng bản DB vừa ghi.
     /// </summary>
-    public async Task ReassignAsync(Guid appointmentId, Guid staffId, DateTimeOffset newStartTime,
+    public async Task<bool> ReassignAsync(Guid appointmentId, Guid staffId, DateTimeOffset newStartTime,
         CancellationToken cancellationToken = default)
     {
         // ẢNH CHỤP để revert: gán lại tham chiếu list cũ là đủ (list bất biến, luôn tạo mới khi mutate).
         var snapshot = state.Appointments;
         var current = snapshot.FirstOrDefault(a => a.AppointmentId == appointmentId);
-        if (current is null) return;   // ca đã biến mất (máy khác vừa đổi) -> không có gì để kéo
+        if (current is null) return false;   // ca đã biến mất (máy khác vừa đổi) -> không có gì để kéo
 
         // Tịnh tiến NGUYÊN KHỐI cả 3 pha theo delta (mirror Appointment.Reschedule(newStart) ở backend).
         var delta = newStartTime - current.StartTime;
@@ -236,11 +290,12 @@ public class SchedulerCoordinator(
             state.Appointments = snapshot;
             state.ErrorMessage = result.ErrorInfo?.Description ?? "Không thể xếp ca vào ô này.";
             state.NotifyStateChanged();
-            return;
+            return false;
         }
 
         // (4) OK -> báo các máy khác. Nuốt lỗi kênh live: ghi DB đã xong, không được làm hỏng kết quả.
         await BroadcastAppointmentsChangedAsync(newStartTime);
+        return true;
     }
 
     /// <summary>
@@ -357,17 +412,14 @@ public class SchedulerCoordinator(
         // (2) LUẬT 2 — đủ chỗ trước giờ đóng cửa (đo phút thực, ca 45' không bị chặn oan)
         if (!TimelineLayout.FitsBeforeClose(block, duration)) return ValidationReason.AfterClosingTime;
 
-        // (3) LUẬT 4/5/6 — cap TOÀN TIỆM: lane cắt (1) + lane hóa chất (MaxParallelSlots) + pool sấy (3).
-        var capacity = SalonCapacityAllows(dragged, block);
-        if (capacity != ValidationReason.Valid) return capacity;
+        // (3) PER-STAFF (mirror ValidateSlot chế độ TargetStaffId): thợ cột đích đủ NĂNG LỰC
+        //     (StaffNotCapable) + còn RẢNH trọn khối active (StaffColumnBusy).
+        var staffOk = TargetStaffAllows(dragged, col, block);
+        if (staffOk != ValidationReason.Valid) return staffOk;
 
         // (4) HARD CONSTRAINT (Ticket 03B): 1 khách không được có 2 ca chồng giờ dù ở CỘT THỢ KHÁC —
         //     mirror AppointmentService.HasCustomerOverlapAsync (chân lý server) để preview khớp API.
         if (HasCustomerOverlap(dragged, start, duration)) return ValidationReason.CustomerDoubleBooked;
-
-        // (5) CLIENT-ONLY — không va chạm ca khác cùng CỘT đích (LOẠI CHÍNH NÓ, mirror excludeAppointmentId).
-        //     Server chỉ đếm pool toàn tiệm nên không có luật này -> xét CUỐI cùng.
-        if (!IsSlotFree(dragged, col, start, duration)) return ValidationReason.StaffColumnBusy;
 
         return ValidationReason.Valid;
     }
@@ -390,70 +442,43 @@ public class SchedulerCoordinator(
     }
 
     /// <summary>
-    /// Ô trên cột thợ có trống cho ca đang kéo không (LOẠI chính nó)? NHẬN-PHA (Ticket 04A):
-    /// chỉ tính đụng ở PHA ACTIVE (Service/Styling) — pha Ủ [ServiceEnd,WaitingEnd] coi là RẢNH cả hai phía,
-    /// mirror BookingEngine.BuildTimelines. Nhờ đó ca ngắn lồng gọn vào pha Ủ của ca hóa chất KHÔNG bị
-    /// chặn oan StaffColumnBusy (trước đây so full-interval nên đỏ, lệch chân lý Server).
-    /// Phân rã 3 pha của ca kéo tịnh tiến theo <paramref name="start"/> (giữ nguyên độ dài từng pha).
-    /// </summary>
-    private static bool IsSlotFree(AppointmentTimelineDto dragged, StaffColumn col, DateTimeOffset start, TimeSpan duration)
-    {
-        var draggedActive = TimelineLayout.ActiveSegments(
-            start,
-            start + (dragged.ServiceEnd - dragged.StartTime),
-            start + (dragged.WaitingEnd - dragged.StartTime),
-            start + duration);
-
-        return !col.Items.Any(a =>
-            a.AppointmentId != dragged.AppointmentId &&
-            TimelineLayout.ActiveSegmentsCollide(draggedActive, TimelineLayout.ActiveSegments(a)));
-    }
-
-    /// <summary>
-    /// Cap TOÀN TIỆM cho ca đặt tại <paramref name="startBlock"/> — COPY nguyên LUẬT 4/5/6 của
-    /// <c>BookingEngine.ValidateSlot</c> lên tải in-memory (<see cref="_salonLoad"/> dựng ở BeginDrag),
-    /// trả về ĐÚNG <see cref="ValidationReason"/> mà Server sẽ trả:
-    ///  • Pha Service: lane hóa chất &lt; MaxParallelSlots (ChemicalLaneFull); lane cắt &lt; 1 (CuttingLaneFull, chỉ Anh Chủ).
-    ///  • Pha Styling: pool thợ &lt; TotalStaffOnShift (3) (StaffPoolFull).
-    ///  • Pha tràn qua giờ đóng cửa -> AfterClosingTime (mirror nẹp khiên đoản mạch của ValidateSlot).
+    /// PER-STAFF (mirror <c>BookingEngine.ValidateSlot</c> chế độ <c>TargetStaffId</c>): thợ cột đích phải
+    /// (a) đủ NĂNG LỰC cho dịch vụ — cắt cần iscutting, hóa chất cần ischemical -> <see cref="ValidationReason.StaffNotCapable"/>;
+    /// (b) còn RẢNH trọn khối active (Service + Styling) trên <see cref="_salonLoad"/> -> <see cref="ValidationReason.StaffColumnBusy"/>.
+    /// <see cref="_salonLoad"/> dựng từ CHÍNH <c>BookingEngine.BuildTimelines</c> (kèm materialize ca Warteliste)
+    /// nên khớp 100% chân lý server; và tái dùng thẳng <c>BookingEngine.IsBodyFree</c> để không vẽ lại công thức.
     /// Thiếu cache (không ở phiên kéo) -> Valid (để rule khác quyết).
     /// </summary>
-    private ValidationReason SalonCapacityAllows(AppointmentTimelineDto dragged, int startBlock)
+    private ValidationReason TargetStaffAllows(AppointmentTimelineDto dragged, StaffColumn col, int block)
     {
         if (_salonLoad is null || _draggedSegment is null) return ValidationReason.Valid;
 
-        var seg = _draggedSegment;
+        var line = _salonLoad.Staff.FirstOrDefault(s => s.StaffId == col.StaffId);
+        if (line is null
+            || (dragged.IsChemical && !line.IsChemical)
+            || (dragged.IsCutting && !line.IsCutting))
+            return ValidationReason.StaffNotCapable;
 
-        // LUẬT 4 & 5 — pha Service (kỹ thuật/vào thuốc/cắt)
-        for (var s = 0; s < seg.ServiceBlocks; s++)
-        {
-            var idx = startBlock + s;
-            if (idx < 0 || idx >= TimelineLayout.TotalBlocks) return ValidationReason.AfterClosingTime;
-            if (dragged.IsChemical && _salonLoad.ChemicalTimeLine[idx] >= dragged.MaxParallelSlots)
-                return ValidationReason.ChemicalLaneFull;
-            if (dragged.IsCutting && _salonLoad.CuttingTimeLine[idx] >= 1)
-                return ValidationReason.CuttingLaneFull;
-        }
-
-        // LUẬT 6 — pha Styling (sấy/hoàn thiện) tiêu tốn 1 đầu người trong pool 3 thợ
-        var stylingStart = startBlock + seg.ServiceBlocks + seg.WaitingBlocks;
-        for (var st = 0; st < seg.StylingBlocks; st++)
-        {
-            var idx = stylingStart + st;
-            if (idx < 0 || idx >= TimelineLayout.TotalBlocks) return ValidationReason.AfterClosingTime;
-            if (_salonLoad.StaffTimeLine[idx] >= SalonConfigConstants.TotalStaffOnShift)
-                return ValidationReason.StaffPoolFull;
-        }
-
-        return ValidationReason.Valid;
+        return BookingEngine.IsBodyFree(line.Busy, block, _draggedSegment)
+            ? ValidationReason.Valid
+            : ValidationReason.StaffColumnBusy;
     }
 
     // ==========================================================
-    // POPUP CHI TIẾT (read-only)
+    // INSPECTOR CHI TIẾT (cột phải, read-only) — State A (Warteliste) ⇄ State B (Termin-Details)
     // ==========================================================
+
+    /// <summary>
+    /// Chọn ca để mở Inspector cột phải. TOGGLE: click LẠI đúng ca đang mở -> đóng về State A
+    /// (Warteliste). Click ca KHÁC -> chuyển thẳng sang ca mới, không cần đóng trước.
+    /// Cả Grid lẫn Sảnh chờ đều đổ về đây -> một mô hình chọn duy nhất cho toàn màn.
+    /// </summary>
     public void ShowDetail(AppointmentTimelineDto appointment)
     {
-        state.SelectedAppointment = appointment;
+        state.SelectedAppointment =
+            state.SelectedAppointment?.AppointmentId == appointment.AppointmentId
+                ? null                 // click lại đúng ca đang mở -> đóng
+                : appointment;         // ca mới (hoặc đang đóng) -> mở/chuyển
         state.NotifyStateChanged();
     }
 

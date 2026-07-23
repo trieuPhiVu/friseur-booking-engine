@@ -19,7 +19,11 @@
             <div class="w-14 shrink-0"></div>
             @foreach (var col in StaffColumns)
             {
-                <div class="flex-1 min-w-[180px] border-l border-slate-300/80 px-3 py-2">
+                @* (Capacity Meter) % công suất làm việc trong ngày + cờ Lane-Full (>80%) -> ngả amber. *@
+                var pct = SchedulerVisuals.LaneCapacityPct(col.Items);
+                var laneFull = SchedulerVisuals.IsLaneFull(pct);
+
+                <div class="flex-1 min-w-[180px] border-l border-slate-300/80 px-3 py-2 transition-colors duration-500 @SchedulerVisuals.LaneHeaderClass(pct)">
                     <div class="flex items-center gap-2">
                         @* 1. Avatar chữ viết-tắt màu đậm (EY, MK, BN...) *@
                         <span
@@ -28,9 +32,34 @@
                         </span>
                         @* 2. Tên thợ + tên ghế (Stuhl) *@
                         <div class="flex min-w-0 flex-col">
-                            <span class="truncate text-xs font-bold leading-tight text-slate-800">@col.Name</span>
-                            <span class="truncate text-[10px] font-normal leading-tight text-slate-400">@col.Title</span>
+                            <div class="flex items-center gap-1.5">
+                                @* Lane-Full -> tên ngả amber-900 cho khớp tông header; bình thường giữ slate-800. *@
+                                <span class="truncate text-xs font-bold leading-tight @(laneFull ? "text-amber-900" : "text-slate-800")">@col.Name</span>
+                                @* Badge đếm số ca CÒN HIỆU LỰC của thợ (loại Cancelled — mirror Ticket 05 Q2:
+                                   ca hủy giải phóng ô nên không tính tải). Pill mỏng slate kiểu Jira/Linear,
+                                   dùng chung tông với badge Warteliste ở cột phải -> toàn màn đọc như một ngôn ngữ. *@
+                                <span class="shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-slate-500">
+                                    @col.Items.Count(a => a.Status != "Cancelled")
+                                </span>
+                                @* Badge "Voll" mỏng nhẹ (kiểu WIP-Limit Jira) — CHỈ hiện khi >80% tải. *@
+                                @if (laneFull)
+                                {
+                                    <span class="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase leading-none tracking-wide text-amber-800">
+                                        Voll
+                                    </span>
+                                }
+                            </div>
+                            <span class="truncate text-[10px] font-normal leading-tight @(laneFull ? "text-amber-700/80" : "text-slate-400")">@col.Title</span>
                         </div>
+                    </div>
+
+                    @* 3. Thanh Capacity Meter 2px dưới cụm tên — màu chuyển mượt theo tải (emerald→sky→amber).
+                       aria: đọc "% ausgelastet" cho trình đọc màn hình; transition-all 500ms để nhích mượt. *@
+                    <div class="mt-1.5 h-0.5 w-full overflow-hidden rounded-full bg-slate-200/70"
+                         role="progressbar" aria-valuenow="@pct" aria-valuemin="0" aria-valuemax="100"
+                         aria-label="@pct% ausgelastet">
+                        <div class="h-full rounded-full transition-all duration-500 ease-out @SchedulerVisuals.LaneBarColor(pct)"
+                             style="width:@(pct)%"></div>
                     </div>
                 </div>
             }

@@ -20,9 +20,14 @@ public class AppointmentServiceTests_ReassignAndReschedule
 {
     private readonly Mock<IAppointmentRepository> _appointmentRepoMock;
     private readonly Mock<IHairServiceRepository> _hairServiceRepoMock;
+    private readonly Mock<IStaffRepository> _staffRepoMock;
     private readonly Mock<IDbConnectionFactory> _connectionFactoryMock;
     private readonly Mock<IDateTimeProvider> _dateTimeMock;
     private readonly IAppointmentService _sut;
+
+    // Thợ ĐÍCH ổn định của cột kéo-thả: đủ năng lực cắt + hóa chất -> nhận mọi dịch vụ mẫu.
+    // Per-staff model: TargetStaffId truyền vào ValidateSlot phải CÓ trong roster & hợp vai, nếu không -> StaffNotCapable.
+    private static readonly Guid TargetStaffId = Guid.NewGuid();
 
     // Dịch vụ nhẹ mẫu: Cắt 30p, không chờ, sấy 15p, buffer 0, 3 slot song song
     private static readonly ServiceTimeConfig LightService =
@@ -32,11 +37,20 @@ public class AppointmentServiceTests_ReassignAndReschedule
     {
         _appointmentRepoMock = new Mock<IAppointmentRepository>();
         _hairServiceRepoMock = new Mock<IHairServiceRepository>();
+        _staffRepoMock = new Mock<IStaffRepository>();
         _connectionFactoryMock = new Mock<IDbConnectionFactory>();
         _dateTimeMock = new Mock<IDateTimeProvider>();
 
         _dateTimeMock.Setup(x => x.BerlinTimeZone)
             .Returns(TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"));
+
+        // Roster mặc định: 1 thợ đích đủ năng lực (cắt + hóa chất) -> Engine per-staff dựng đúng cột.
+        _staffRepoMock
+            .Setup(r => r.GetActiveStaffAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<IReadOnlyList<StaffDto>>.Success(new List<StaffDto>
+            {
+                new() { Id = TargetStaffId, Name = "Hung", Title = "Meister", IsCutting = true, IsChemical = true },
+            }));
 
         // Mặc định: khách KHÔNG trùng lịch (Ticket 03B) -> mọi test reassign cũ vẫn xanh.
         _appointmentRepoMock
@@ -47,6 +61,7 @@ public class AppointmentServiceTests_ReassignAndReschedule
         _sut = new AppointmentService(
             _appointmentRepoMock.Object,
             _hairServiceRepoMock.Object,
+            _staffRepoMock.Object,
             _connectionFactoryMock.Object,
             _dateTimeMock.Object);
     }
@@ -86,7 +101,7 @@ public class AppointmentServiceTests_ReassignAndReschedule
         // Arrange
         var appointmentId = Guid.NewGuid();
         var serviceId = Guid.NewGuid();
-        var staffId = Guid.NewGuid();
+        var staffId = TargetStaffId;
         var newStartTime = new DateTimeOffset(2026, 7, 20, 11, 0, 0, TimeSpan.FromHours(2)); // 11:00 Berlin = 09:00 UTC
 
         var transactionMock = SetupDbTransactionMock();
@@ -142,7 +157,7 @@ public class AppointmentServiceTests_ReassignAndReschedule
         // Khách online sẽ bị Luật 7 chặn — nhưng bối cảnh AdminOverride THẢ LỎNG -> phải ghi thành công.
         var appointmentId = Guid.NewGuid();
         var serviceId = Guid.NewGuid();
-        var staffId = Guid.NewGuid();
+        var staffId = TargetStaffId;
         var newStartTime = new DateTimeOffset(2026, 7, 20, 10, 0, 0, TimeSpan.FromHours(2)); // 10:00 Berlin = block 2
 
         var transactionMock = SetupDbTransactionMock();
@@ -158,7 +173,9 @@ public class AppointmentServiceTests_ReassignAndReschedule
             ServiceEnd: new DateTime(2026, 7, 20, 9, 30, 0),
             WaitingEnd: new DateTime(2026, 7, 20, 9, 30, 0),
             EndTime: new DateTime(2026, 7, 20, 9, 30, 0),
-            IsChemical: false, IsCutting: false);
+            IsChemical: false, IsCutting: false,
+            // Ca generic chiếm block 0 trên cột thợ đích -> để lại block 1 là lỗ chết cạnh ca thả (block 2).
+            StaffId: TargetStaffId);
         _appointmentRepoMock.Setup(x => x.GetExistingAppointmentsAsync(
                 It.IsAny<DateOnly>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IReadOnlyList<AppointmentTimeData>>.Success(new List<AppointmentTimeData> { busyBlockZero }.AsReadOnly()));
@@ -185,7 +202,7 @@ public class AppointmentServiceTests_ReassignAndReschedule
         // Arrange: giờ hiện tại 15:00 nhưng thả ca về 09:00 -> block quá khứ (Lead Time Lễ tân chặn lùi)
         var appointmentId = Guid.NewGuid();
         var serviceId = Guid.NewGuid();
-        var staffId = Guid.NewGuid();
+        var staffId = TargetStaffId;
         var newStartTime = new DateTimeOffset(2026, 7, 20, 9, 0, 0, TimeSpan.FromHours(2)); // 09:00 Berlin
 
         var transactionMock = SetupDbTransactionMock();
@@ -216,7 +233,7 @@ public class AppointmentServiceTests_ReassignAndReschedule
     public async Task Reassign_KhiCaKhongTonTai_ThiTraNotFound_KhongGhi()
     {
         var appointmentId = Guid.NewGuid();
-        var staffId = Guid.NewGuid();
+        var staffId = TargetStaffId;
         var newStartTime = new DateTimeOffset(2026, 7, 20, 11, 0, 0, TimeSpan.FromHours(2));
 
         SetupDbTransactionMock();
@@ -266,7 +283,7 @@ public class AppointmentServiceTests_ReassignAndReschedule
         // -> Hard Constraint CustomerDoubleBooked chặn, KHÔNG update, KHÔNG commit.
         var appointmentId = Guid.NewGuid();
         var serviceId = Guid.NewGuid();
-        var staffId = Guid.NewGuid();
+        var staffId = TargetStaffId;
         var customerId = Guid.NewGuid();
         var newStartTime = new DateTimeOffset(2026, 7, 20, 11, 0, 0, TimeSpan.FromHours(2));
 
@@ -310,7 +327,7 @@ public class AppointmentServiceTests_ReassignAndReschedule
         // Ticket 03B: chồng giờ với ca của KHÁCH KHÁC không phải lỗi -> repo overlap=false -> ghi bình thường.
         var appointmentId = Guid.NewGuid();
         var serviceId = Guid.NewGuid();
-        var staffId = Guid.NewGuid();
+        var staffId = TargetStaffId;
         var customerId = Guid.NewGuid();
         var newStartTime = new DateTimeOffset(2026, 7, 20, 11, 0, 0, TimeSpan.FromHours(2));
 
@@ -348,7 +365,7 @@ public class AppointmentServiceTests_ReassignAndReschedule
         // Arrange: mọi thứ hợp lệ nhưng Update va chạm Serializable (40001) -> repo trả ConcurrentCollision
         var appointmentId = Guid.NewGuid();
         var serviceId = Guid.NewGuid();
-        var staffId = Guid.NewGuid();
+        var staffId = TargetStaffId;
         var newStartTime = new DateTimeOffset(2026, 7, 20, 11, 0, 0, TimeSpan.FromHours(2));
 
         var transactionMock = SetupDbTransactionMock();

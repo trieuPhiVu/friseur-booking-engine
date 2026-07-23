@@ -45,9 +45,10 @@ public class SchedulerCoordinatorReassignTests
         _hubContextMock.Setup(h => h.Clients).Returns(clientsMock.Object);
 
         _state.SelectedDate = TestDate;
+        // Per-staff: cột Hoa đa năng (cắt + hóa chất) -> capability không chặn oan; body-free mới quyết định.
         _state.AllStaff = new List<StaffDto>
         {
-            new() { Id = HoaId, Name = "Hoa", Title = "Stylistin" },
+            new() { Id = HoaId, Name = "Hoa", Title = "Stylistin", IsCutting = true, IsChemical = true },
         };
 
         _sut = new SchedulerCoordinator(
@@ -279,7 +280,9 @@ public class SchedulerCoordinatorReassignTests
         _sut.OnDragStart(_apptId);
 
         // Thả ở block 8 (13:00) xa gốc, ô gốc trống -> VẪN ghi theo GIỜ GỐC 10:00 (gán thợ, giữ giờ).
+        // Ticket 08: OnDrop chỉ dựng phiếu chờ -> Bestätigen mới ghi DB.
         await _sut.OnDrop(_apptId, staffIndex: 0, block: 8);
+        await _sut.ConfirmRescheduleAsync();
 
         _apptServiceMock.Verify(s => s.ReassignAndRescheduleAsync(
             _apptId, HoaId, At(10, 0), It.IsAny<CancellationToken>()), Times.Once);
@@ -293,6 +296,7 @@ public class SchedulerCoordinatorReassignTests
         _sut.OnDragStart(_apptId);
 
         await _sut.OnDrop(_apptId, staffIndex: 0, block: 3);   // 10:30
+        await _sut.ConfirmRescheduleAsync();                   // Ticket 08: Bestätigen mới ghi DB
 
         _apptServiceMock.Verify(s => s.ReassignAndRescheduleAsync(
             _apptId, HoaId, At(10, 30), It.IsAny<CancellationToken>()), Times.Once);
@@ -322,13 +326,16 @@ public class SchedulerCoordinatorReassignTests
     [Fact]
     public void Cap_LaneCat_KhongCaCatKhac_VienXanh()
     {
-        // Đối chứng: ca cạnh 11:00 KHÔNG phải cắt -> lane cắt trống -> hợp lệ.
+        // Đối chứng per-staff: thân thợ đích (Hoa) RẢNH vì ca hóa chất 11:00 nằm ở CỘT KHÁC (Anna)
+        // -> kéo ca cắt vào cột Hoa @11:00 vẫn hợp lệ (mỗi thợ 1 timeline riêng, không dùng chung lane).
+        SeedTwoStaff();
         var dragged = ApptFull(_apptId, HoaId, 9, 0, 30, 0, 0, isCutting: true);
-        var other = ApptFull(Guid.NewGuid(), SchedulerState.WartelisteStaffId, 11, 0, 30, 0, 0, isChemical: true, maxParallel: 2);
-        Seed(dragged, other);
+        var otherOnAnna = ApptFull(Guid.NewGuid(), AnnaId, 11, 0, 30, 0, 0, isChemical: true);
+        Seed(dragged, otherOnAnna);
         _sut.OnDragStart(_apptId);
 
-        _sut.OnPreviewMoved(staffIndex: 0, block: 4);
+        // StaffColumns OrderBy Name -> [Anna(0), Hoa(1)]; kéo vào Hoa (index 1) @11:00 (block 4).
+        _sut.OnPreviewMoved(staffIndex: 1, block: 4);
 
         _state.DragPreview!.IsValid.Should().BeTrue();
     }
@@ -375,8 +382,8 @@ public class SchedulerCoordinatorReassignTests
     // Thêm cột thợ thứ 2 (Anna) để dựng kịch bản trùng khách CHÉO CỘT (không phải va chạm cùng cột).
     private void SeedTwoStaff() => _state.AllStaff = new List<StaffDto>
     {
-        new() { Id = HoaId, Name = "Hoa", Title = "Stylistin" },
-        new() { Id = AnnaId, Name = "Anna", Title = "Stylistin" },
+        new() { Id = HoaId, Name = "Hoa", Title = "Stylistin", IsCutting = true, IsChemical = true },
+        new() { Id = AnnaId, Name = "Anna", Title = "Stylistin", IsCutting = true, IsChemical = true },
     };
 
     [Fact]
@@ -463,36 +470,43 @@ public class SchedulerCoordinatorReassignTests
     }
 
     [Fact]
-    public void Reason_LaneCatFull_CuttingLaneFull()
+    public void Reason_ThoDichBanCaCat_StaffColumnBusy()
     {
+        // Per-staff: 1 ca cắt Sảnh chờ 11:00 được materialize lên CHÍNH thân thợ đích (Hoa hợp vai cắt)
+        // -> thân Hoa bận block 4 -> kéo ca cắt vào Hoa @11:00 -> StaffColumnBusy (thay CuttingLaneFull cũ).
         var dragged = ApptFull(_apptId, HoaId, 9, 0, 30, 0, 0, isCutting: true);
         var otherCut = ApptFull(Guid.NewGuid(), SchedulerState.WartelisteStaffId, 11, 0, 30, 0, 0, isCutting: true);
         Seed(dragged, otherCut);
         _sut.OnDragStart(_apptId);
 
-        _sut.OnPreviewMoved(staffIndex: 0, block: 4);   // 11:00 -> lane cắt toàn tiệm đã full=1
+        _sut.OnPreviewMoved(staffIndex: 0, block: 4);   // 11:00 -> thân Hoa đã bận vì ca cắt kia dồn lên
 
-        _state.DragPreview!.Reason.Should().Be(ValidationReason.CuttingLaneFull);
+        _state.DragPreview!.Reason.Should().Be(ValidationReason.StaffColumnBusy);
     }
 
     [Fact]
-    public void Reason_LaneHoaChatFull_ChemicalLaneFull()
+    public void Reason_KeoHoaChatLenThoKhongHoaChat_StaffNotCapable()
     {
+        // Per-staff: cột đích là thợ CHỈ cắt (không hóa chất). Kéo ca HÓA CHẤT vào -> sai vai
+        // -> StaffNotCapable (thay ChemicalLaneFull cũ; đây là chiều "năng lực" mới của model per-staff).
+        _state.AllStaff = new List<StaffDto>
+        {
+            new() { Id = HoaId, Name = "Hoa", Title = "Stylistin", IsCutting = true, IsChemical = false },
+        };
         var dragged = ApptFull(_apptId, HoaId, 9, 0, 30, 0, 0, isChemical: true, maxParallel: 2);
-        var chem1 = ApptFull(Guid.NewGuid(), SchedulerState.WartelisteStaffId, 11, 0, 30, 0, 0, isChemical: true, maxParallel: 2);
-        var chem2 = ApptFull(Guid.NewGuid(), SchedulerState.WartelisteStaffId, 11, 0, 30, 0, 0, isChemical: true, maxParallel: 2);
-        Seed(dragged, chem1, chem2);
+        Seed(dragged);
         _sut.OnDragStart(_apptId);
 
-        _sut.OnPreviewMoved(staffIndex: 0, block: 4);   // 11:00 -> 2 ca hóa chất đã chạm trần song song
+        _sut.OnPreviewMoved(staffIndex: 0, block: 4);   // kéo ca hóa chất lên thợ chỉ cắt
 
-        _state.DragPreview!.Reason.Should().Be(ValidationReason.ChemicalLaneFull);
+        _state.DragPreview!.Reason.Should().Be(ValidationReason.StaffNotCapable);
     }
 
     [Fact]
-    public void Reason_PoolSayFull_StaffPoolFull()
+    public void Reason_ThoDichBanPhaSay_StaffColumnBusy()
     {
         // Ca 3 pha (service 30' + waiting 30' + styling 30') đặt block 4 (11:00) -> pha sấy rơi block 6 (12:00).
+        // Per-staff: 3 ca Sảnh chờ 12:00 dồn lên chính thân thợ đích (Hoa) -> pha sấy đụng thân bận -> StaffColumnBusy.
         var dragged = ApptFull(_apptId, HoaId, 9, 0, 30, 30, 30);
         var b1 = ApptFull(Guid.NewGuid(), SchedulerState.WartelisteStaffId, 12, 0, 30, 0, 0);
         var b2 = ApptFull(Guid.NewGuid(), SchedulerState.WartelisteStaffId, 12, 0, 30, 0, 0);
@@ -500,9 +514,9 @@ public class SchedulerCoordinatorReassignTests
         Seed(dragged, b1, b2, b3);
         _sut.OnDragStart(_apptId);
 
-        _sut.OnPreviewMoved(staffIndex: 0, block: 4);   // pha sấy đụng pool 3 thợ đầy tại block 6
+        _sut.OnPreviewMoved(staffIndex: 0, block: 4);   // pha sấy đụng thân thợ Hoa bận tại block 6
 
-        _state.DragPreview!.Reason.Should().Be(ValidationReason.StaffPoolFull);
+        _state.DragPreview!.Reason.Should().Be(ValidationReason.StaffColumnBusy);
     }
 
     [Fact]
@@ -584,14 +598,15 @@ public class SchedulerCoordinatorReassignTests
     }
 
     // ==========================================================
-    // THỨ TỰ ƯU TIÊN (Ticket 03C) — khi ô vướng NHIỀU luật, Reason phải khớp luật Server xét TRƯỚC:
-    // PastCutoff → AfterClosingTime → Cap(L4/5/6) → CustomerDoubleBooked → StaffColumnBusy.
+    // THỨ TỰ ƯU TIÊN (Ticket 03C, cập nhật per-staff) — khi ô vướng NHIỀU luật, Reason phải khớp
+    // luật Server xét TRƯỚC: PastCutoff → AfterClosingTime → PER-STAFF (StaffNotCapable/StaffColumnBusy)
+    // → CustomerDoubleBooked. (Model per-staff soi thân thợ đích TRƯỚC ràng buộc trùng khách.)
     // ==========================================================
 
     [Fact]
-    public void Priority_TrungKhach_TrumStaffColumnBusy()
+    public void Priority_StaffColumnBusy_TrumTrungKhach()
     {
-        // Ô đích trên cột Hoa VỪA bận (ca khác cùng cột) VỪA trùng khách -> Customer xét TRƯỚC StaffColumnBusy.
+        // Ô đích trên cột Hoa VỪA bận (ca khác cùng cột) VỪA trùng khách -> per-staff xét TRƯỚC -> StaffColumnBusy.
         var customerX = Guid.NewGuid();
         var dragged = Appt(_apptId, HoaId, 9, 0) with { CustomerId = customerX };
         var sameCustomerSameCol = Appt(Guid.NewGuid(), HoaId, 10, 0) with { CustomerId = customerX };
@@ -600,22 +615,23 @@ public class SchedulerCoordinatorReassignTests
 
         _sut.OnPreviewMoved(staffIndex: 0, block: 2);   // Hoa @10:00 = đúng ô của sameCustomerSameCol
 
-        _state.DragPreview!.Reason.Should().Be(ValidationReason.CustomerDoubleBooked);
+        _state.DragPreview!.Reason.Should().Be(ValidationReason.StaffColumnBusy);
     }
 
     [Fact]
-    public void Priority_Cap_TrumTrungKhach()
+    public void Priority_StaffColumnBusy_TrumTrungKhach_KhacCot()
     {
-        // Ô đích VỪA đầy lane cắt VỪA trùng khách -> Cap (L4/5/6) xét TRƯỚC CustomerDoubleBooked.
+        // Đối chứng thứ tự: ô đích trên cột Hoa bận (ca cắt Sảnh chờ dồn lên Hoa) VỪA trùng khách chéo cột
+        // -> per-staff (StaffColumnBusy) xét TRƯỚC CustomerDoubleBooked.
         var customerX = Guid.NewGuid();
         var dragged = ApptFull(_apptId, HoaId, 9, 0, 30, 0, 0, isCutting: true) with { CustomerId = customerX };
         var otherCutSameCustomer = ApptFull(Guid.NewGuid(), SchedulerState.WartelisteStaffId, 11, 0, 30, 0, 0, isCutting: true) with { CustomerId = customerX };
         Seed(dragged, otherCutSameCustomer);
         _sut.OnDragStart(_apptId);
 
-        _sut.OnPreviewMoved(staffIndex: 0, block: 4);   // 11:00 -> lane cắt full + trùng khách X
+        _sut.OnPreviewMoved(staffIndex: 0, block: 4);   // 11:00 -> thân Hoa bận + trùng khách X
 
-        _state.DragPreview!.Reason.Should().Be(ValidationReason.CuttingLaneFull);
+        _state.DragPreview!.Reason.Should().Be(ValidationReason.StaffColumnBusy);
     }
 
     [Fact]

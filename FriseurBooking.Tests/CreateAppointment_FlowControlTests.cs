@@ -23,6 +23,7 @@ public class CreateAppointment_FlowControlTests
     private readonly Mock<IHairServiceRepository> _hairServiceRepoMock;
     private readonly Mock<ICustomerRepository> _customerRepoMock;
     private readonly Mock<IAppointmentRepository> _appointmentRepoMock;
+    private readonly Mock<IStaffRepository> _staffRepoMock;
     private readonly Mock<IValidator<GetAvailableSlotsRequest>> _getSlotsValidatorMock;
     private readonly Mock<IValidator<CreateBookingRequest>> _createBookingValidatorMock;
     private readonly Mock<IDateTimeProvider> _dateTimeMock;
@@ -30,6 +31,10 @@ public class CreateAppointment_FlowControlTests
     // 🔴 ĐƯA 2 MOCK NÀY LÊN THÀNH FIELD CỦA CLASS ĐỂ CÁC HÀM KHÁC DÙNG CHUNG
     private readonly Mock<DbConnection> _connectionMock;
     private readonly Mock<DbTransaction> _transactionMock;
+
+    // Roster per-staff: 1 thợ cắt + 1 thợ hóa chất -> test "full lịch" khóa được CẢ hai tủ.
+    private static readonly Guid CutterId = Guid.NewGuid();
+    private static readonly Guid ChemistId = Guid.NewGuid();
 
     private readonly IBookingService _hairBookingService;
 
@@ -39,6 +44,7 @@ public class CreateAppointment_FlowControlTests
         _hairServiceRepoMock = new Mock<IHairServiceRepository>();
         _customerRepoMock = new Mock<ICustomerRepository>();
         _appointmentRepoMock = new Mock<IAppointmentRepository>();
+        _staffRepoMock = new Mock<IStaffRepository>();
         _getSlotsValidatorMock = new Mock<IValidator<GetAvailableSlotsRequest>>();
         _createBookingValidatorMock = new Mock<IValidator<CreateBookingRequest>>();
         _dateTimeMock = new Mock<IDateTimeProvider>();
@@ -56,6 +62,15 @@ public class CreateAppointment_FlowControlTests
             .Setup(v => v.ValidateAsync(It.IsAny<CreateBookingRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ValidationResult());
 
+        // Roster mặc định để Engine per-staff auto-gán thợ hợp vai.
+        _staffRepoMock
+            .Setup(r => r.GetActiveStaffAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<IReadOnlyList<StaffDto>>.Success(new List<StaffDto>
+            {
+                new() { Id = CutterId, Name = "Hung", Title = "Meister", IsCutting = true },
+                new() { Id = ChemistId, Name = "Mai", Title = "Farbspezialistin", IsChemical = true },
+            }));
+
         // Mặc định: khách KHÔNG tự trùng lịch (Ticket 03B) -> flow-control cũ không vấp overlap.
         _appointmentRepoMock
             .Setup(x => x.HasCustomerOverlapAsync(It.IsAny<Guid>(), It.IsAny<DateTime>(), It.IsAny<DateTime>(),
@@ -67,6 +82,7 @@ public class CreateAppointment_FlowControlTests
             _hairServiceRepoMock.Object,
             _customerRepoMock.Object,
             _appointmentRepoMock.Object,
+            _staffRepoMock.Object,
             _getSlotsValidatorMock.Object,
             _createBookingValidatorMock.Object,
             _dateTimeMock.Object
@@ -242,7 +258,8 @@ public class CreateAppointment_FlowControlTests
                 WaitingEnd: end,
                 EndTime: end,
                 IsChemical: false,
-                IsCutting: true // Bật độc quyền cắt tóc để khóa chặt tủ cắt
+                IsCutting: true, // Bật độc quyền cắt tóc để khóa chặt tủ cắt
+                StaffId: CutterId // Dồn lên thân thợ cắt -> lấp kín mọi block của thợ cắt
             ));
 
             fullyBookedAppointments.Add(new AppointmentTimeData(
@@ -251,7 +268,8 @@ public class CreateAppointment_FlowControlTests
                 WaitingEnd: end,
                 EndTime: end,
                 IsChemical: true, // Bật hóa chất để khóa luôn tủ hóa chất
-                IsCutting: false
+                IsCutting: false,
+                StaffId: ChemistId // Dồn lên thân thợ hóa chất -> khóa nốt tủ hóa chất
             ));
         }
 

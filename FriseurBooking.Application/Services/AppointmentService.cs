@@ -18,6 +18,7 @@ namespace FriseurBooking.Application.Services;
 public class AppointmentService(
     IAppointmentRepository appointmentRepository,
     IHairServiceRepository hairServiceRepository,
+    IStaffRepository staffRepository,
     IDbConnectionFactory connectionFactory,
     IDateTimeProvider dateTimeProvider) : IAppointmentService
 {
@@ -165,9 +166,17 @@ public class AppointmentService(
                 return Result.Failure(existingAppointmentsResult.ErrorInfo);
             }
 
-            var (staffTimeLine, chemicalTimeLine, cuttingTimeLine) =
-                BookingEngine.BuildTimelines(existingAppointmentsResult.Value!);
-            var timelinesCtx = new TimeLinesCtx(staffTimeLine, chemicalTimeLine, cuttingTimeLine);
+            // Bốc roster thợ thật (kèm năng lực) để Engine dựng timeline PER-STAFF
+            var staffResult = await staffRepository.GetActiveStaffAsync(cancellationToken);
+            if (staffResult.IsFailure)
+            {
+                return Result.Failure(staffResult.ErrorInfo);
+            }
+            var roster = staffResult.Value
+                .Select(s => new StaffCapability(s.Id, s.IsCutting, s.IsChemical))
+                .ToList();
+
+            var timelinesCtx = BookingEngine.BuildTimelines(existingAppointmentsResult.Value!, roster);
 
             // Bối cảnh gác cổng dành riêng cho LỄ TÂN (khác khách online): KHÔNG áp 45p Lead Time.
             // Chỉ chặn kéo lùi ca về quá khứ -> mốc chặn = block của giờ hiện tại nước Đức.
@@ -188,8 +197,11 @@ public class AppointmentService(
                 ServiceTimeConfig: serviceTimeConfig,
                 NewServiceSegment: newServiceSegment,
                 // ADMIN OVERRIDE: Anh Chủ / Lễ tân thao tác tay -> thả lỏng L3 (Golden Hour) + L7/L8 (chống phân mảnh).
-                // Chỉ còn gác Hard Constraint thực tế: cutoff quá khứ, giờ đóng cửa, Capacity (Cắt/Nhuộm/Sấy).
-                Context: BookingContext.AdminOverride
+                // Chỉ còn gác Hard Constraint thực tế: cutoff quá khứ, giờ đóng cửa, per-staff (năng lực + va chạm thân).
+                Context: BookingContext.AdminOverride,
+                // Kéo vào 1 cột thợ CỤ THỂ -> Engine soi ĐÚNG thân thợ đó (năng lực + rảnh trọn khối),
+                // khớp check per-column của client. Guid.Empty (thả về Sảnh chờ) để null -> AssignStaff sẽ chặn (InvalidStaffId).
+                TargetStaffId: staffId == Guid.Empty ? null : staffId
             );
 
             // ==========================================

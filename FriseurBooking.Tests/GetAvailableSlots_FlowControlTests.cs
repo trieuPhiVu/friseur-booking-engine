@@ -27,9 +27,14 @@ public class GetAvailableSlots_FlowControlTests
     private readonly Mock<IHairServiceRepository> _hairServiceRepoMock;
     private readonly Mock<ICustomerRepository> _customerRepoMock;
     private readonly Mock<IAppointmentRepository> _appointmentRepoMock;
+    private readonly Mock<IStaffRepository> _staffRepoMock;
     private readonly Mock<IValidator<GetAvailableSlotsRequest>> _getSlotsValidatorMock;
     private readonly Mock<IValidator<CreateBookingRequest>> _createBookingValidatorMock;
     private readonly Mock<IDateTimeProvider> _dateTimeMock;
+
+    // Roster per-staff: 1 thợ cắt + 1 thợ hóa chất -> test "full lịch" khóa được CẢ hai tủ.
+    private static readonly Guid CutterId = Guid.NewGuid();
+    private static readonly Guid ChemistId = Guid.NewGuid();
 
     private readonly IBookingService _hairBookingService;
 
@@ -39,15 +44,26 @@ public class GetAvailableSlots_FlowControlTests
         _hairServiceRepoMock = new Mock<IHairServiceRepository>();
         _customerRepoMock = new Mock<ICustomerRepository>();
         _appointmentRepoMock = new Mock<IAppointmentRepository>();
+        _staffRepoMock = new Mock<IStaffRepository>();
         _getSlotsValidatorMock = new Mock<IValidator<GetAvailableSlotsRequest>>();
         _createBookingValidatorMock = new Mock<IValidator<CreateBookingRequest>>();
         _dateTimeMock = new Mock<IDateTimeProvider>();
+
+        // Roster mặc định để Engine per-staff có cột dựng timeline.
+        _staffRepoMock
+            .Setup(r => r.GetActiveStaffAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<IReadOnlyList<StaffDto>>.Success(new List<StaffDto>
+            {
+                new() { Id = CutterId, Name = "Hung", Title = "Meister", IsCutting = true },
+                new() { Id = ChemistId, Name = "Mai", Title = "Farbspezialistin", IsChemical = true },
+            }));
 
         _hairBookingService = new BookingService(
             _connectionFactoryMock.Object,
             _hairServiceRepoMock.Object,
             _customerRepoMock.Object,
             _appointmentRepoMock.Object,
+            _staffRepoMock.Object,
             _getSlotsValidatorMock.Object,
             _createBookingValidatorMock.Object,
             _dateTimeMock.Object
@@ -258,7 +274,8 @@ public class GetAvailableSlots_FlowControlTests
                 WaitingEnd: end,
                 EndTime: end,
                 IsChemical: false,
-                IsCutting: true // Bật độc quyền cắt tóc để khóa chặt tủ cắt
+                IsCutting: true, // Bật độc quyền cắt tóc để khóa chặt tủ cắt
+                StaffId: CutterId // Dồn lên thân thợ cắt -> lấp kín mọi block của thợ cắt
             ));
 
             fullyBookedAppointments.Add(new AppointmentTimeData(
@@ -267,7 +284,8 @@ public class GetAvailableSlots_FlowControlTests
                 WaitingEnd: end,
                 EndTime: end,
                 IsChemical: true, // Bật hóa chất để khóa luôn tủ hóa chất
-                IsCutting: false
+                IsCutting: false,
+                StaffId: ChemistId // Dồn lên thân thợ hóa chất -> khóa nốt tủ hóa chất
             ));
         }
 

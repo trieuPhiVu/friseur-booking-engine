@@ -1,97 +1,95 @@
+using FriseurBooking.Domain.Constants;
 using FriseurBooking.Domain.Entities.DTOs;
 using FriseurBooking.Domain.Services;
+using FriseurBooking.Domain.Tests.Helpers;
+using static FriseurBooking.Domain.Tests.Helpers.BookingTestDataBuilder;
+
 namespace FriseurBooking.Domain.Tests;
 
 public class BookingTimelineBuilderTests
 {
     [Fact]
-    public void BuildTimelines_TichLuyTaiThucTe_PhaiVeBanDoRAMChinhXacTuyetDoi()
+    public void BuildTimelines_DonTaiVaoDungTungThoTheoStaffId_PhaURanh()
     {
-        // ARRANGE: Giả lập 2 lịch hẹn cũ trong ngày
-        var baseDate = DateTime.Today;
-        
-        var existingAppointments = new List<AppointmentTimeData>
-        {
-            // Ca 1: Ca Hóa Chất lúc 09:00 (Index 0)
-            // Cắt/Vào thuốc: 60p (2 blocks) -> Ô 0, 1
-            // Chờ thuốc ngấm: 30p (1 block) -> Ô 2 (Thợ rảnh)
-            // Sấy tạo kiểu: 30p (1 block)  -> Ô 3
-            new AppointmentTimeData(
-                StartTime: baseDate.AddHours(9),               // 09:00 (Index 0)
-                ServiceEnd: baseDate.AddHours(10),             // 10:00 (Index 2)
-                WaitingEnd: baseDate.AddHours(10).AddMinutes(30), // 10:30 (Index 3)
-                EndTime: baseDate.AddHours(11),                // 11:00 (Index 4)
-                IsChemical: true,
-                IsCutting: false
-            ),
+        // ARRANGE: 2 thợ THẬT + 2 ca cũ gán cho từng người
+        var roster = Roster(Cap(ChemistId, chemical: true), Cap(CutterId, cutting: true));
 
-            // Ca 2: Ca Cắt Tóc trùng giờ lúc 09:30 (Index 1)
-            // Cắt tóc: 30p (1 block) -> Ô 1
-            // Không chờ: 0p
-            // Sấy hoàn thiện: 30p (1 block) -> Ô 2
-            new AppointmentTimeData(
-                StartTime: baseDate.AddHours(9).AddMinutes(30), // 09:30 (Index 1)
-                ServiceEnd: baseDate.AddHours(10),             // 10:00 (Index 2)
-                WaitingEnd: baseDate.AddHours(10),             // 10:00 (Index 2)
-                EndTime: baseDate.AddHours(10).AddMinutes(30), // 10:30 (Index 3)
-                IsChemical: false,
-                IsCutting: true
-            )
+        var existing = new List<AppointmentTimeData>
+        {
+            // Chemist: hóa chất 09:00 — service 60' (ô 0,1) + ủ 30' (ô 2, RẢNH) + sấy 30' (ô 3)
+            Appt(ChemistId, "09:00", svcMins: 60, waitMins: 30, styMins: 30, chemical: true),
+            // Cutter: cắt 09:30 — service 30' (ô 1) + sấy 30' (ô 2)
+            Appt(CutterId, "09:30", svcMins: 30, waitMins: 0, styMins: 30, cutting: true),
         };
 
-        // ACT: Băm danh sách thành bản đồ RAM
-        var (staffTimeline, chemicalTimeline, cuttingTimeline) = 
-            BookingEngine.BuildTimelines(existingAppointments);
+        // ACT
+        var ctx = BookingEngine.BuildTimelines(existing, roster);
 
-        // ASSERT: 1. Kiểm tra mảng Cắt Tóc độc quyền (CuttingTimeLine)
-        // Ca 2 cắt tóc lúc 09:30 (Index 1) -> Ô 1 phải ghi nhận tải = 1
-        Assert.Equal(1, cuttingTimeline[1]);
-        Assert.Equal(0, cuttingTimeline[0]); // Ô 0 không ai cắt
+        // ASSERT: mỗi thợ có timeline RIÊNG, không cộng gộp
+        var chemist = ctx.Staff.First(s => s.StaffId == ChemistId).Busy;
+        var cutter = ctx.Staff.First(s => s.StaffId == CutterId).Busy;
 
-        // ASSERT: 2. Kiểm tra mảng Hóa Chất độc lập (ChemicalTimeLine)
-        // Ca 1 làm hóa chất từ 09:00 - 10:00 (Index 0 và 1) -> Phải ghi nhận tải
-        Assert.Equal(1, chemicalTimeline[0]);
-        Assert.Equal(1, chemicalTimeline[1]);
-        Assert.Equal(0, chemicalTimeline[2]); // Ô 2 là pha chờ, không tính tải hóa chất kĩ thuật
+        // Chemist: bận ô 0,1 (service) + ô 3 (sấy); ô 2 là pha Ủ -> RẢNH
+        Assert.Equal(1, chemist[0]);
+        Assert.Equal(1, chemist[1]);
+        Assert.Equal(0, chemist[2]);
+        Assert.Equal(1, chemist[3]);
+        Assert.Equal(0, chemist[4]);
 
-        // ASSERT: 3. Kiểm tra mảng Tải Tổng Hợp chí mạng (StaffTimeLine)
-        // Ô 0: Chỉ có ca 1 làm kĩ thuật -> Tải = 1
-        Assert.Equal(1, staffTimeline[0]);
+        // Cutter: bận ô 1 (cắt) + ô 2 (sấy)
+        Assert.Equal(0, cutter[0]);
+        Assert.Equal(1, cutter[1]);
+        Assert.Equal(1, cutter[2]);
+        Assert.Equal(0, cutter[3]);
 
-        // Ô 1: Ca 1 làm kĩ thuật hóa chất ĐỒNG THỜI Ca 2 đang cắt tóc -> Tải cộng dồn = 2!
-        Assert.Equal(2, staffTimeline[1]);
+        // AnyBusy gộp đúng cho L7/L8: ô 2 có cutter đang sấy -> bận
+        Assert.True(ctx.AnyBusy(2));
+        Assert.False(ctx.AnyBusy(4));
+    }
 
-        // Ô 2: Ca 1 đang NGỒI CHỜ (thợ không làm) NHƯNG Ca 2 đang SẤY TÓC -> Tải tổng hợp = 1!
-        Assert.Equal(1, staffTimeline[2]);
+    [Fact]
+    public void BuildTimelines_CaWartelisteChuaGaningtho_ChiemMotThanThoHopVai()
+    {
+        // ARRANGE: roster 2 thợ; 1 ca hóa chất CHƯA gán thợ (Guid.Empty)
+        var roster = Roster(Cap(ChemistId, chemical: true), Cap(CutterId, cutting: true));
+        var existing = new List<AppointmentTimeData>
+        {
+            Appt(Guid.Empty, "09:00", svcMins: 60, waitMins: 0, styMins: 30, chemical: true),
+        };
 
-        // Ô 3: Ca 1 đang SẤY TÓC, Ca 2 đã về -> Tải tổng hợp = 1!
-        Assert.Equal(1, staffTimeline[3]);
+        // ACT
+        var ctx = BookingEngine.BuildTimelines(existing, roster);
 
-        // Ô 4 trở đi: Tiệm trống trơn -> Tải = 0
-        Assert.Equal(0, staffTimeline[4]);
+        // ASSERT: ca hóa chất chưa gán phải chiếm thân THỢ HÓA CHẤT (Chemist), không đụng Cutter
+        var chemist = ctx.Staff.First(s => s.StaffId == ChemistId).Busy;
+        var cutter = ctx.Staff.First(s => s.StaffId == CutterId).Busy;
+
+        Assert.Equal(1, chemist[0]);
+        Assert.Equal(1, chemist[1]);
+        Assert.Equal(0, cutter[0]);
+        Assert.Equal(0, cutter[1]);
     }
 
     [Fact]
     public void BuildTimelines_CaHenTranBienNgay_PhaiTuVeAnToanKhongCrashLoiMang()
     {
-        // ARRANGE: Một ca hẹn ma quái đặt sát giờ đóng cửa và kéo dài lố qua đêm
-        var baseDate = DateTime.Today;
-        var edgeAppointments = new List<AppointmentTimeData>
+        // ARRANGE: một ca hẹn đặt sát cuối ngày, kéo dài lố qua biên (vượt 20 blocks)
+        var roster = Roster(Cap(CutterId, cutting: true));
+        var edge = new List<AppointmentTimeData>
         {
-            new AppointmentTimeData(
-                StartTime: baseDate.AddHours(18), // Giả sử block gần cuối ngày (Index 18)
-                ServiceEnd: baseDate.AddHours(19),
-                WaitingEnd: baseDate.AddHours(19),
-                EndTime: baseDate.AddHours(22),   // Kéo dài lố biên ngày (vượt quá 20 blocks của tiệm)
-                IsChemical: false,
-                IsCutting: true
-            )
+            Appt(CutterId, "18:00", svcMins: 60, waitMins: 0, styMins: 180, cutting: true),
         };
 
-        // ACT & ASSERT: Chạy thử xem có bị văng lỗi IndexOutOfRangeException không
-        var exception = Record.Exception(() => BookingEngine.BuildTimelines(edgeAppointments));
-        
-        // Yêu cầu tối thượng: Không được crash ứng dụng!
+        // ACT & ASSERT: không được crash IndexOutOfRange
+        var exception = Record.Exception(() => BookingEngine.BuildTimelines(edge, roster));
         Assert.Null(exception);
+    }
+
+    [Fact]
+    public void BuildTimelines_RosterRong_KhongCrash_TraVeKhongThoNao()
+    {
+        var ctx = BookingEngine.BuildTimelines(new List<AppointmentTimeData>(), Array.Empty<StaffCapability>());
+        Assert.Empty(ctx.Staff);
+        Assert.False(ctx.AnyBusy(0));
     }
 }

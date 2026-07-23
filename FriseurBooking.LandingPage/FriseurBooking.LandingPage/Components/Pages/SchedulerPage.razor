@@ -85,6 +85,8 @@
         {
             <DispatchInbox Items="State.InboxItems"
                            DayAppointments="State.Appointments"
+                           StaffCount="State.StaffColumns.Count"
+                           ActivityLog="State.ActivityLog"
                            OnItemSelected="Coordinator.ShowDetail" />
         }
     </div>
@@ -94,6 +96,11 @@
 <CreateAppointmentModal IsOpen="_showCreateModal"
                         Staff="State.AllStaff"
                         OnClose="() => _showCreateModal = false" />
+
+@* ============ (08) MODAL XÁC NHẬN KÉO-THẢ — Bestätigen mới ghi DB + nhật ký; Abbrechen trả card về chỗ cũ ============ *@
+<DragConfirmModal Pending="State.PendingReschedule"
+                  OnConfirm="() => Coordinator.ConfirmRescheduleAsync(_pageToken)"
+                  OnCancel="Coordinator.CancelReschedule" />
 
 @code {
     private HubConnection? _hub;

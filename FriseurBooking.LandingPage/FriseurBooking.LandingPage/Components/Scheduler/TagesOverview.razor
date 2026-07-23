@@ -79,10 +79,13 @@
         "rounded-lg border border-slate-200/80 bg-white p-3 cursor-pointer select-none " +
         "transition-all duration-75 active:scale-[0.98] active:bg-slate-100";
 
+    // Số thợ THẬT đang hoạt động (roster động) — trang cha truyền xuống (State.StaffColumns.Count).
+    [Parameter] public int StaffCount { get; set; }
+
     // Pool thợ tối đa của ngày, tính theo PHÚT: số thợ × số block × 30' -> mẫu số cho Auslastung.
-    // Bám SalonConfigConstants (nguồn chân lý dùng chung Engine) để đổi quy mô tiệm là card tự khớp.
-    private const double CapacityMinutes =
-        SalonConfigConstants.TotalStaffOnShift * SalonConfigConstants.TotalBlocksInDay * 30;
+    // StaffCount động theo roster; guard >= 1 để không chia 0 khi ngày chưa nạp thợ.
+    private double CapacityMinutes =>
+        Math.Max(1, StaffCount) * SalonConfigConstants.TotalBlocksInDay * 30;
 
     // Tham chiếu list đã tính gần nhất -> chặn tính lại khi cha cascade render mà dữ liệu ngày không đổi.
     private IReadOnlyList<AppointmentTimelineDto>? _rendered;

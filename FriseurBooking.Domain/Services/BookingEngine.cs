@@ -12,18 +12,23 @@ public static class BookingEngine
     private const int TotalBlocksInDay = SalonConfigConstants.TotalBlocksInDay;
 
     /// <summary>
-    /// PHƯƠNG THỨC LÕI: Mô hình hóa danh sách lịch hẹn cũ thành Bản đồ mật độ tải trên RAM.
-    /// Giúp cô lập dữ liệu và tăng tốc độ xử lý cho các thuật toán quét tìm slot trống phía sau.
+    /// PHƯƠNG THỨC LÕI: Mô hình hóa lịch cũ thành bản đồ tải PER-STAFF trên RAM.
+    /// Mỗi thợ THẬT (roster) có một timeline bận riêng: chỉ đánh dấu pha Service + Styling
+    /// (pha Ủ để RẢNH -> ca khác lồng vào được). Ca đã gán thợ dồn vào đúng thân thợ đó;
+    /// ca Warteliste (Guid.Empty) / thợ đã nghỉ vẫn CHIẾM 1 thân thợ hợp vai để chống overbook.
     /// </summary>
-    /// <param name="existingAppointments">Danh sách lịch hẹn cũ của thợ trong ngày (Chỉ đọc để phòng thủ Side-Effect)</param>
-    /// <returns>Bộ đôi mảng Timeline: Tải tổng hợp của thợ và Tải sử dụng hóa chất độc lập</returns>
-    public static (int[] StaffTimeLine, int[] ChemicalTimeLine, int[] CuttingTimeLine) BuildTimelines(
-        IReadOnlyList<AppointmentTimeData> existingAppointments)
+    /// <param name="existingAppointments">Lịch cũ của cả tiệm trong ngày (chỉ đọc, phòng Side-Effect)</param>
+    /// <param name="roster">Danh sách thợ THẬT đang hoạt động kèm năng lực (do Application bơm vào)</param>
+    public static TimeLinesCtx BuildTimelines(
+        IReadOnlyList<AppointmentTimeData> existingAppointments,
+        IReadOnlyList<StaffCapability> roster)
     {
-        int[] staffTimeLine = new int[TotalBlocksInDay];
-        int[] chemicalTimeLine = new int[TotalBlocksInDay];
-        int[] cuttingTimeLine = new int[TotalBlocksInDay];
-        
+        // 1. Seed mỗi thợ roster 1 timeline bận rỗng
+        var staffLines = roster
+            .Select(s => new StaffTimeline(s.StaffId, s.IsCutting, s.IsChemical, new int[TotalBlocksInDay]))
+            .ToList();
+        var byId = staffLines.ToDictionary(s => s.StaffId);
+
         foreach (var appointment in existingAppointments)
         {
             var segment = AppointmentTimeSegment.CreateFromDateTimeBounds(
@@ -34,144 +39,112 @@ public static class BookingEngine
 
             int startBlock = AppointmentTimeSegment.ConvertTimeToBlockIndex(appointment.StartTime);
 
-            // Đánh dấu bận cho Pha Đầu (Thực hiện kỹ thuật / Vào thuốc)
-            for (int b = 0; b < segment.ServiceBlocks; b++)
+            if (byId.TryGetValue(appointment.StaffId, out var line))
             {
-                int currentIdx = startBlock + b;
-                if (currentIdx < TotalBlocksInDay)
-                {
-                    staffTimeLine[currentIdx]++;
-
-                    // Nếu là dịch vụ hóa chất, ghi nhận tải vào timeline hóa chất độc lập
-                    if (appointment.IsChemical)
-                    {
-                        chemicalTimeLine[currentIdx]++;
-                    }
-                    
-                    // Nếu là dịch vụ cắt toc, ghi nhận tải vào timeline cutting
-                    if (appointment.IsCutting)
-                    {
-                        cuttingTimeLine[currentIdx]++;
-                    }
-                }
+                // Ca đã gán thợ thật -> dồn tải vào đúng thân thợ đó
+                MarkBusy(line.Busy, startBlock, segment);
             }
-
-            // Đánh dấu bận cho Pha Cuối (Hoàn thiện / Sấy tạo kiểu)
-            int stylingStart = startBlock + segment.ServiceBlocks + segment.WaitingBlocks;
-            for (int b = 0; b < segment.StylingBlocks; b++)
+            else
             {
-                int currentIdx = stylingStart + b;
-                if (currentIdx < TotalBlocksInDay)
-                {
-                    staffTimeLine[currentIdx]++;
-                }
+                // Ca Warteliste (Guid.Empty) hoặc thợ đã nghỉ: vẫn chiếm 1 thân thợ hợp vai
+                // (dồn lên ứng viên ít tải nhất còn rảnh; bí thì ép lên ít tải nhất — over-count phòng thủ).
+                var host = PickHostForUnassigned(
+                    staffLines, startBlock, segment, appointment.IsCutting, appointment.IsChemical);
+                if (host is not null) MarkBusy(host.Busy, startBlock, segment);
             }
         }
-        return (staffTimeLine, chemicalTimeLine, cuttingTimeLine);
+
+        return new TimeLinesCtx(staffLines);
     }
-    
-    
+
     /// <summary>
-    /// Xác định một ô Index (i) cụ thể có đủ điều kiện để kích hoạt lịch hẹn mới hay không.
-    /// Wrapper mỏng cho <see cref="ValidateSlot"/> — giữ chữ ký bool cho các call-site chỉ cần Đúng/Sai
-    /// (quét slot trống, test regression). Cần LÝ DO cụ thể (map Error / tooltip) thì gọi thẳng ValidateSlot.
+    /// Xác định một ô Index (i) có đủ điều kiện kích hoạt lịch hẹn mới hay không.
+    /// Wrapper mỏng cho <see cref="ValidateSlot"/> — giữ chữ ký bool cho call-site chỉ cần Đúng/Sai.
     /// </summary>
     public static bool IsSlotValid(int i, BookingRequestCtx requestCtx, TimeLinesCtx timeline)
         => ValidateSlot(i, requestCtx, timeline) == ValidationReason.Valid;
 
     /// <summary>
     /// PHƯƠNG THỨC CHÂN LÝ: trả về <see cref="ValidationReason"/> cho ô Index (i).
-    /// Hard Constraint (L1, L2, L4/5/6) áp MỌI bối cảnh; các luật xếp mềm (L3 Golden Hour,
-    /// L7/L8 chống phân mảnh) CHỈ áp cho <see cref="BookingContext.SelfBooking"/> —
-    /// Admin drag&drop được thả lỏng để toàn quyền dời ca / lấp gap.
+    /// Hard Constraint (L1, L2, tầng per-staff) áp MỌI bối cảnh; các luật xếp mềm (L3 Golden Hour,
+    /// L7/L8 chống phân mảnh) CHỈ áp cho <see cref="BookingContext.SelfBooking"/>.
+    ///
+    /// Tầng per-staff: online (<c>TargetStaffId == null</c>) hợp lệ khi ∃ thợ ĐÚNG NĂNG LỰC còn rảnh
+    /// trọn khối active; admin kéo-thả (<c>TargetStaffId</c> có giá trị) soi ĐÚNG thợ đích.
     /// </summary>
     public static ValidationReason ValidateSlot(int i, BookingRequestCtx requestCtx, TimeLinesCtx timeline)
     {
         bool isSelfBooking = requestCtx.Context == BookingContext.SelfBooking;
+        var seg = requestCtx.NewServiceSegment;
 
-        // LUẬT 1: Phòng thủ thời gian quá khứ (Tránh việc đặt lịch gối đầu vào khung giờ đã trôi qua trong ngày)
+        // LUẬT 1: Phòng thủ thời gian quá khứ
         if (i <= requestCtx.CutoffBlockIdx) return ValidationReason.PastCutoff;
 
-        // LUẬT 2: Quy tắc giờ đóng cửa (Tổng số block cần thiết của toàn ca không được vượt biên giới hạn ngày)
-        if (i + requestCtx.NewServiceSegment.TotalBlocks > TotalBlocksInDay) return ValidationReason.AfterClosingTime;
+        // LUẬT 2: Quy tắc giờ đóng cửa (toàn ca không vượt biên ngày)
+        if (i + seg.TotalBlocks > TotalBlocksInDay) return ValidationReason.AfterClosingTime;
 
-        int latestValidBlockIdx = TotalBlocksInDay - requestCtx.NewServiceSegment.TotalBlocks;
+        int latestValidBlockIdx = TotalBlocksInDay - seg.TotalBlocks;
 
-        // LUẬT 3 (CHỈ KHÁCH ONLINE): Quy tắc khung giờ vàng (Ca siêu lớn >= 3.5 tiếng bắt buộc phải đặt vào đầu ca sáng, đầu ca chiều hoặc sát giờ đóng cửa để tránh nát lịch)
+        // LUẬT 3 (CHỈ KHÁCH ONLINE): Khung giờ vàng cho ca siêu lớn
         if (isSelfBooking &&
-            requestCtx.NewServiceSegment.TotalBlocks >= SalonConfigConstants.GoldenHourThresholdBlocks &&
+            seg.TotalBlocks >= SalonConfigConstants.GoldenHourThresholdBlocks &&
             i != SalonConfigConstants.MorningAnchorBlock && i != SalonConfigConstants.AfternoonAnchorBlock &&
             i != latestValidBlockIdx)
             return ValidationReason.GoldenHourViolation;
 
         // ==========================================
-        // ⚔️ TẦNG 2: KIỂM TRA GIỚI HẠN TẢI THEO TỪNG PHÂN LÔ TAY NGHỀ (Hard Constraint - áp cả Admin)
+        // ⚔️ TẦNG 2: PER-STAFF — phải có thợ ĐÚNG NĂNG LỰC còn rảnh trọn khối active (Hard Constraint, áp cả Admin)
         // ==========================================
+        bool needCutting = requestCtx.ServiceTimeConfig.IsCutting;
+        bool needChemical = requestCtx.ServiceTimeConfig.IsChemical;
 
-        // LUẬT 4 & 5: Kiểm tra tải pha đầu (Thực hiện kỹ thuật / Vào thuốc / Cắt tóc)
-        for (int s = 0; s < requestCtx.NewServiceSegment.ServiceBlocks; s++)
+        if (requestCtx.TargetStaffId is Guid targetId)
         {
-            int targetIdx = i + s;
-
-            // B. Nếu là dịch vụ hóa chất, check xem có vượt quá giới hạn bôi thuốc song song không
-            if (requestCtx.ServiceTimeConfig.IsChemical &&
-                timeline.ChemicalTimeLine[targetIdx] >= requestCtx.ServiceTimeConfig.MaxParallelSlots)
-                return ValidationReason.ChemicalLaneFull;
-
-            // C. Cắt thì muôn đời Anh Chủ chỉ gánh được 1 đầu! Không xài MaxParallelSlots ở đây.
-            if (requestCtx.ServiceTimeConfig.IsCutting &&
-                timeline.CuttingTimeLine[targetIdx] >= 1)
-                return ValidationReason.CuttingLaneFull;
+            // ADMIN kéo-thả vào 1 cột cụ thể -> soi đúng thân thợ đích
+            var target = timeline.Staff.FirstOrDefault(s => s.StaffId == targetId);
+            if (target is null || !Matches(target, needCutting, needChemical))
+                return ValidationReason.StaffNotCapable;
+            if (!IsBodyFree(target.Busy, i, seg))
+                return ValidationReason.StaffColumnBusy;
         }
-
-        // LUẬT 6: Kiểm tra giới hạn tải pha cuối (Sấy tạo kiểu / Hoàn thiện)
-        // Khúc này 3 người bọc lót tốt -> Chỉ check xem còn nhân sự tổng hợp để sấy tóc không, giải phóng hoàn toàn thợ chính!
-        int newStylingStart = i + requestCtx.NewServiceSegment.ServiceBlocks + requestCtx.NewServiceSegment.WaitingBlocks;
-        for (int st = 0; st < requestCtx.NewServiceSegment.StylingBlocks; st++)
+        else
         {
-            int targetIdx = newStylingStart + st;
-
-            // Nẹp khiên đoản mạch chống tràn mảng IndexOutOfBound (pha sấy tràn qua giờ đóng cửa)
-            if (targetIdx >= TotalBlocksInDay) return ValidationReason.AfterClosingTime;
-
-            // Tiệm có đúng 3 người đi làm, hễ từ khách thứ 3 trở lên đang sấy là chặn, đợi ca sau
-            if (timeline.StaffTimeLine[targetIdx] >= SalonConfigConstants.TotalStaffOnShift)
-                return ValidationReason.StaffPoolFull;
+            // ONLINE -> cần ∃ ít nhất 1 ứng viên hợp vai còn rảnh trọn khối active
+            bool anyFree = timeline.Staff.Any(s => Matches(s, needCutting, needChemical) && IsBodyFree(s.Busy, i, seg));
+            if (!anyFree) return ValidationReason.NoCapableStaffFree;
         }
 
         // ==========================================
         // LUẬT 7 & 8: CHỐNG PHÂN MẢNH LỊCH — CHỈ ÁP CHO KHÁCH ONLINE.
-        // Admin (Anh Chủ / Lễ tân) được thả lỏng: toàn quyền lấp gap / chấp nhận hở 30'.
+        // "Ô bận" = có BẤT KỲ thợ nào đang kẹt (AnyBusy) — giữ đúng hành vi luật cũ trên mô hình per-staff.
         // ==========================================
         if (isSelfBooking)
         {
-            // Nhánh 1: Quét sang trái (Before) - Chỉ chặn nếu chạm vào một ca bận khác
+            // Nhánh 1: Quét sang trái (Before) - chỉ chặn nếu chạm một ca bận khác
             int blocksBefore = 0;
             int checkIdx = i - 1;
-            while (checkIdx >= 0 && timeline.StaffTimeLine[checkIdx] == 0)
+            while (checkIdx >= 0 && !timeline.AnyBusy(checkIdx))
             {
                 blocksBefore++;
                 checkIdx--;
             }
-            // CẢI TIẾN: checkIdx >= 0 nghĩa là phía trước khoảng trống có một ca bận chặn đầu
             if (blocksBefore == SalonConfigConstants.DeadGapBlocks && checkIdx >= 0) return ValidationReason.CreatesDeadGap;
 
-            // Nhánh 2: Quét sang phải (After) - Chỉ chặn nếu bị một ca bận phía sau chặn đuôi
+            // Nhánh 2: Quét sang phải (After) - chỉ chặn nếu bị ca bận phía sau chặn đuôi
             int blocksAfter = 0;
-            int checkAfterIdx = i + requestCtx.NewServiceSegment.TotalBlocks;
-            while (checkAfterIdx < TotalBlocksInDay && timeline.StaffTimeLine[checkAfterIdx] == 0)
+            int checkAfterIdx = i + seg.TotalBlocks;
+            while (checkAfterIdx < TotalBlocksInDay && !timeline.AnyBusy(checkAfterIdx))
             {
                 blocksAfter++;
                 checkAfterIdx++;
             }
-            // CẢI TIẾN: checkAfterIdx < TotalBlocksInDay nghĩa là phía sau khoảng trống có ca bận chặn đuôi
             if (blocksAfter == SalonConfigConstants.DeadGapBlocks && checkAfterIdx < TotalBlocksInDay) return ValidationReason.CreatesDeadGap;
 
-            // LUẬT 8: Luật phòng thủ ca lớn từ xa (Nếu đặt lịch trước > 3 ngày, ca nhỏ < 2 tiếng không được phép nhảy vào giữa khoảng trống mênh mông >= 4 tiếng)
-            if (requestCtx.NewServiceSegment.TotalBlocks < SalonConfigConstants.SmallServiceMaxBlocks &&
+            // LUẬT 8: Ca nhỏ đặt trước >3 ngày không được nhảy vào giữa khoảng trống mênh mông >= 4 tiếng
+            if (seg.TotalBlocks < SalonConfigConstants.SmallServiceMaxBlocks &&
                 requestCtx.DaysUntilBooking > SalonConfigConstants.FarBookingDaysThreshold)
             {
-                int totalContinuousGap = blocksBefore + requestCtx.NewServiceSegment.TotalBlocks + blocksAfter;
+                int totalContinuousGap = blocksBefore + seg.TotalBlocks + blocksAfter;
                 if (totalContinuousGap >= SalonConfigConstants.HugeGapBlocks && blocksBefore > 0 && blocksAfter > 0)
                 {
                     return ValidationReason.FarFutureBigGap;
@@ -179,7 +152,99 @@ public static class BookingEngine
             }
         }
 
-        // Vượt qua toàn bộ tầng gác cổng áp dụng cho bối cảnh -> Slot hợp lệ hoàn hảo!
+        // Vượt toàn bộ tầng gác cổng -> Slot hợp lệ hoàn hảo!
         return ValidationReason.Valid;
+    }
+
+    /// <summary>
+    /// AUTO-GÁN THỢ (luồng online): chọn thợ ĐÚNG NĂNG LỰC ít tải nhất còn rảnh trọn khối active tại slot i.
+    /// Sắp xếp deterministic <c>(Σ tải asc, StaffId asc)</c> để tái lập được giữa các tiến trình.
+    /// Trả về null nếu không thợ nào hợp vai còn rảnh (call-site coi như slot đã đầy).
+    /// </summary>
+    public static Guid? SelectLeastLoadedFreeStaff(int i, BookingRequestCtx requestCtx, TimeLinesCtx timeline)
+    {
+        bool needCutting = requestCtx.ServiceTimeConfig.IsCutting;
+        bool needChemical = requestCtx.ServiceTimeConfig.IsChemical;
+        var seg = requestCtx.NewServiceSegment;
+
+        var pick = timeline.Staff
+            .Where(s => Matches(s, needCutting, needChemical) && IsBodyFree(s.Busy, i, seg))
+            .OrderBy(s => Load(s.Busy))
+            .ThenBy(s => s.StaffId)
+            .FirstOrDefault();
+
+        return pick?.StaffId;
+    }
+
+    // ==========================================================
+    // HELPERS NỘI BỘ
+    // ==========================================================
+
+    /// <summary>Đánh dấu bận pha Service + Styling cho 1 thân thợ (pha Ủ ở giữa để RẢNH).</summary>
+    private static void MarkBusy(int[] busy, int startBlock, AppointmentTimeSegment seg)
+    {
+        for (int b = 0; b < seg.ServiceBlocks; b++)
+        {
+            int idx = startBlock + b;
+            if (idx >= 0 && idx < TotalBlocksInDay) busy[idx]++;
+        }
+
+        int stylingStart = startBlock + seg.ServiceBlocks + seg.WaitingBlocks;
+        for (int b = 0; b < seg.StylingBlocks; b++)
+        {
+            int idx = stylingStart + b;
+            if (idx >= 0 && idx < TotalBlocksInDay) busy[idx]++;
+        }
+    }
+
+    /// <summary>
+    /// Thân thợ có RẢNH trọn khối active (Service + Styling) khi ca đặt tại startBlock không?
+    /// PUBLIC để client Scheduler (SchedulerCoordinator) tái dùng -> preview per-staff KHỚP 100% chân lý server.
+    /// </summary>
+    public static bool IsBodyFree(int[] busy, int startBlock, AppointmentTimeSegment seg)
+    {
+        for (int b = 0; b < seg.ServiceBlocks; b++)
+        {
+            int idx = startBlock + b;
+            if (idx < 0 || idx >= TotalBlocksInDay || busy[idx] > 0) return false;
+        }
+
+        int stylingStart = startBlock + seg.ServiceBlocks + seg.WaitingBlocks;
+        for (int b = 0; b < seg.StylingBlocks; b++)
+        {
+            int idx = stylingStart + b;
+            if (idx < 0 || idx >= TotalBlocksInDay || busy[idx] > 0) return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>Thợ có ĐỦ NĂNG LỰC cho dịch vụ không: cắt cần iscutting, hóa chất cần ischemical, generic thì mọi thợ.</summary>
+    private static bool Matches(StaffTimeline s, bool needCutting, bool needChemical)
+        => (!needCutting || s.IsCutting) && (!needChemical || s.IsChemical);
+
+    private static int Load(int[] busy)
+    {
+        int total = 0;
+        for (int b = 0; b < busy.Length; b++) total += busy[b];
+        return total;
+    }
+
+    /// <summary>Chọn thân thợ gánh 1 ca chưa gán (Warteliste): ứng viên hợp vai, ưu tiên còn rảnh + ít tải nhất.</summary>
+    private static StaffTimeline? PickHostForUnassigned(
+        List<StaffTimeline> staff, int startBlock, AppointmentTimeSegment seg, bool needCutting, bool needChemical)
+    {
+        var candidates = staff.Where(s => Matches(s, needCutting, needChemical)).ToList();
+        if (candidates.Count == 0) return null;
+
+        var free = candidates
+            .Where(s => IsBodyFree(s.Busy, startBlock, seg))
+            .OrderBy(s => Load(s.Busy))
+            .ThenBy(s => s.StaffId)
+            .FirstOrDefault();
+        if (free is not null) return free;
+
+        // Không thân nào rảnh -> ép lên ít tải nhất (over-count phòng thủ, không bao giờ under-report)
+        return candidates.OrderBy(s => Load(s.Busy)).ThenBy(s => s.StaffId).First();
     }
 }

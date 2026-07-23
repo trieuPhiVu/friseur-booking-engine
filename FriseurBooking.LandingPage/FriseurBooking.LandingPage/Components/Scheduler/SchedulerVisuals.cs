@@ -1,3 +1,4 @@
+using FriseurBooking.Domain.Constants;
 using FriseurBooking.Domain.Entities.DTOs;
 using FriseurBooking.Domain.Enums;
 
@@ -133,6 +134,54 @@ public static class SchedulerVisuals
         _ => (source, "bg-slate-100 text-slate-600")
     };
 
+    // ==========================================================
+    // (Ticket 08 · Capacity Meter kiểu Jira WIP-Limit) — công suất LÀM VIỆC của từng cột thợ trong ngày.
+    // ==========================================================
+
+    /// <summary>Tổng phút làm việc/ngày của MỘT thợ (mẫu số): số block × 30'. Bám SalonConfigConstants.</summary>
+    private const double StaffWorkingMinutes = SalonConfigConstants.TotalBlocksInDay * 30;
+
+    /// <summary>Ngưỡng "Lane-Full": vượt mức này header cột ngả amber + badge "Voll" (mirror WIP-Limit Jira).</summary>
+    public const int LaneFullThreshold = 80;
+
+    /// <summary>
+    /// % công suất LÀM VIỆC của 1 thợ trong ngày = thời gian THỢ BẬN / tổng phút làm việc. "Bận" chỉ tính
+    /// pha Service + Styling (pha Ủ thợ RẢNH nên KHÔNG tính) — ĐỒNG BỘ công thức Auslastung ở TagesOverview.
+    /// Chỉ đếm ca còn chiếm chỗ (Confirmed/Done); NoShow đã trả chỗ, Cancelled đã ẩn -> loại. Clamp 0..100.
+    /// </summary>
+    public static int LaneCapacityPct(IEnumerable<AppointmentTimelineDto> items)
+    {
+        double busy = 0;
+        foreach (var a in items)
+        {
+            if (a.Status is not ("Confirmed" or "Done")) continue;
+            busy += (a.ServiceEnd - a.StartTime).TotalMinutes   // pha làm chủ động
+                  + (a.EndTime - a.WaitingEnd).TotalMinutes;    // pha tạo kiểu (0 nếu ca 1-pha)
+        }
+        return (int)Math.Round(Math.Clamp(busy / StaffWorkingMinutes * 100, 0, 100));
+    }
+
+    /// <summary>Cột thợ đã "đầy" chưa (&gt; <see cref="LaneFullThreshold"/>%).</summary>
+    public static bool IsLaneFull(int pct) => pct > LaneFullThreshold;
+
+    /// <summary>
+    /// Nền + viền header cột thợ theo tải: đầy (&gt;80%) -> amber mỏng (bg-amber-50/60 + border-amber-200);
+    /// còn lại -> rỗng (giữ nguyên nền trắng/viền slate gốc của hàng tiêu đề).
+    /// </summary>
+    public static string LaneHeaderClass(int pct) =>
+        IsLaneFull(pct) ? "bg-amber-50/60 border-amber-200" : "";
+
+    /// <summary>
+    /// Màu thanh progress 2px dưới tên thợ, chuyển mượt theo tải: &lt;50% emerald (thoáng) -> 50–80% sky
+    /// (đang lấp) -> &gt;80% amber (sắp đầy). Trả CHỈ class bg để razor bơm vào thanh fill.
+    /// </summary>
+    public static string LaneBarColor(int pct) => pct switch
+    {
+        > LaneFullThreshold => "bg-amber-500",
+        >= 50 => "bg-sky-500",
+        _ => "bg-emerald-500"
+    };
+
     /// <summary>Ca đã xong/bùng thì làm mờ bớt cho lễ tân dễ phân biệt với ca đang hoạt động.
     /// (Dùng cho Sảnh chờ <c>SchedulerInboxCard</c>; trên lưới đã gộp vào <see cref="SurfaceClass"/>.)</summary>
     public static string StatusDim(string status) => status is "Done" or "NoShow" ? "opacity-60" : "";
@@ -160,11 +209,10 @@ public static class SchedulerVisuals
     {
         ValidationReason.PastCutoff => "Vergangenheit",                  // Giờ đã trôi qua
         ValidationReason.AfterClosingTime => "Nach Öffnungszeit",        // Quá giờ đóng cửa
-        ValidationReason.CuttingLaneFull => "Schneidestuhl belegt",      // Kẹt ghế cắt
-        ValidationReason.ChemicalLaneFull => "Färben ausgelastet",       // Quá tải nhuộm/hóa chất
-        ValidationReason.StaffPoolFull => "Kein Föhn-Platz frei",        // Quá tải ca sấy — hết thợ rảnh
+        ValidationReason.NoCapableStaffFree => "Kein Mitarbeiter frei",  // Không còn thợ hợp vai rảnh
+        ValidationReason.StaffNotCapable => "Falscher Mitarbeiter",       // Thợ này không đảm nhận dịch vụ này
         ValidationReason.CustomerDoubleBooked => "Kunde doppelt gebucht",// Trùng lịch khách
-        ValidationReason.StaffColumnBusy => "Platz belegt",              // Ô trên cột thợ này đã có ca (client-only)
+        ValidationReason.StaffColumnBusy => "Platz belegt",              // Thân thợ này đã kẹt ca khác
         // Các luật mềm (chỉ khách online mới vấp) — Admin đã thả lỏng nên hầu như không hiện ở đây:
         ValidationReason.GoldenHourViolation => "Ungünstige Zeit",       // Ngoài khung giờ vàng
         ValidationReason.CreatesDeadGap => "Lücke entsteht",             // Tạo khoảng chết 30'

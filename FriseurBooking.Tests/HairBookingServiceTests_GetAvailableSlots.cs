@@ -18,10 +18,15 @@ public class HairBookingServiceTests_GetAvailableSlots
     private readonly Mock<IHairServiceRepository> _hairServiceRepoMock;
     private readonly Mock<ICustomerRepository> _customerRepoMock;
     private readonly Mock<IAppointmentRepository> _appointmentRepoMock;
+    private readonly Mock<IStaffRepository> _staffRepoMock;
     private readonly Mock<IValidator<GetAvailableSlotsRequest>> _getSlotsValidatorMock;
     private readonly Mock<IValidator<CreateBookingRequest>> _createBookingValidatorMock;
     private readonly Mock<IDateTimeProvider> _dateTimeMock;
-    
+
+    // Mô hình per-staff: 1 THỢ đa năng (cắt + hóa chất) đại diện cho tài nguyên tiệm.
+    // Ca cũ + ca mới đều dồn lên đúng thân thợ này -> tái hiện chân lý 3-pha (ca mới lồng vào pha Ủ).
+    private static readonly Guid StylistId = Guid.NewGuid();
+
     private readonly IBookingService _hairBookingService;
 
     public HairBookingServiceTests_GetAvailableSlots()
@@ -30,6 +35,7 @@ public class HairBookingServiceTests_GetAvailableSlots
         _hairServiceRepoMock = new Mock<IHairServiceRepository>();
         _customerRepoMock = new Mock<ICustomerRepository>();
         _appointmentRepoMock = new Mock<IAppointmentRepository>();
+        _staffRepoMock = new Mock<IStaffRepository>();
         _getSlotsValidatorMock = new Mock<IValidator<GetAvailableSlotsRequest>>();
         _createBookingValidatorMock = new Mock<IValidator<CreateBookingRequest>>();
         _dateTimeMock = new Mock<IDateTimeProvider>();
@@ -42,12 +48,21 @@ public class HairBookingServiceTests_GetAvailableSlots
         _createBookingValidatorMock
             .Setup(v => v.ValidateAsync(It.IsAny<CreateBookingRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new FluentValidation.Results.ValidationResult());
-        
+
+        // Roster mặc định: 1 thợ đa năng -> Engine per-staff dựng đúng 1 cột tài nguyên tiệm.
+        _staffRepoMock
+            .Setup(r => r.GetActiveStaffAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<IReadOnlyList<StaffDto>>.Success(new List<StaffDto>
+            {
+                new() { Id = StylistId, Name = "Hung", Title = "Meister", IsCutting = true, IsChemical = true },
+            }));
+
         _hairBookingService = new BookingService(
             _connectionFactoryMock.Object,
             _hairServiceRepoMock.Object,
             _customerRepoMock.Object,
             _appointmentRepoMock.Object,
+            _staffRepoMock.Object,
             _getSlotsValidatorMock.Object,
             _createBookingValidatorMock.Object,
             _dateTimeMock.Object
@@ -142,7 +157,8 @@ public class HairBookingServiceTests_GetAvailableSlots
                 WaitingEnd: date.ToDateTime(new TimeOnly(11, 0)), // 11:00 (Ủ thuốc xong, bắt đầu gội sấy)
                 EndTime: date.ToDateTime(new TimeOnly(11, 30)), // 11:30 (Hoàn thành, đi về)
                 IsChemical: true,
-                IsCutting: false
+                IsCutting: false,
+                StaffId: StylistId
             )
         };
 
@@ -156,12 +172,14 @@ public class HairBookingServiceTests_GetAvailableSlots
         // --- ASSERT ---
         result.IsSuccess.Should().BeTrue();
 
-        result.Value.AvailableSlots.Should().HaveCount(16);
+        // Per-staff: ca cũ + ca mới cùng thân thợ đa năng. 09:00 KHÔNG còn hợp lệ (đè pha Service ca cũ,
+        // không còn pool gộp cho song song). Đan-xen-vào-pha-Ủ vẫn giữ nguyên chân lý qua slot 10:00.
+        result.Value.AvailableSlots.Should().HaveCount(14);
         // Kiểm tra các slot đan xen then chốt xuất hiện đúng như bộ test thực tế
-        result.Value.AvailableSlots.Should().Contain("09:00");
         result.Value.AvailableSlots.Should().Contain("10:00"); // Chui vào pha chờ thuốc nhuộm
         result.Value.AvailableSlots.Should().Contain("11:30"); // Đặt ngay sau khi ca cũ vừa về
 
+        result.Value.AvailableSlots.Should().NotContain("09:00"); // Đè pha Service ca cũ trên cùng thân thợ
         result.Value.AvailableSlots.Should().NotContain("09:30"); // Trùng pha đầu ca cũ
         result.Value.AvailableSlots.Should().NotContain("12:00"); // Bị gạt vì tạo phân mảnh 30p phía trước
     }
@@ -185,7 +203,8 @@ public class HairBookingServiceTests_GetAvailableSlots
                 WaitingEnd: date.ToDateTime(new TimeOnly(11, 0)), // 11:00 (Pha giữa ngồi chờ ngấm thuốc, ô 2 và ô 3)
                 EndTime: date.ToDateTime(new TimeOnly(11, 30)), // 11:30 (Pha cuối gội sấy)
                 IsChemical: true,
-                IsCutting: false
+                IsCutting: false,
+                StaffId: StylistId
             )
         };
         _appointmentRepoMock.Setup(r => r.GetExistingAppointmentsAsync(date, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
@@ -196,7 +215,8 @@ public class HairBookingServiceTests_GetAvailableSlots
 
         // --- ASSERT (Xác thực logic) ---
         result.IsSuccess.Should().BeTrue();
-        result.Value.AvailableSlots.Should().HaveCount(13);
+        // Per-staff (1 thân thợ): pha sấy ca mới không lồng nổi vào pha Service/Styling ca cũ -> 11 slot.
+        result.Value.AvailableSlots.Should().HaveCount(11);
 
         // Cấm hoàn toàn dải từ 09:00 đến 11:00 vì thợ bị dính nghẽn cổ chai pha gội sấy lúc 11:00
         result.Value.AvailableSlots.Should().NotContain(new[] { "09:00", "09:30", "10:30" });
@@ -230,7 +250,8 @@ public class HairBookingServiceTests_GetAvailableSlots
                 WaitingEnd: date.ToDateTime(new TimeOnly(11, 0)), // 11:00 (Ca cũ u xong, quay lại gội sấy chiếm ô 4, 5)
                 EndTime: date.ToDateTime(new TimeOnly(12, 0)), // 12:00 (Ca cũ hoàn thành đi về)
                 IsChemical: true,
-                IsCutting: false
+                IsCutting: false,
+                StaffId: StylistId
             )
         };
 
@@ -243,7 +264,8 @@ public class HairBookingServiceTests_GetAvailableSlots
         // --- ASSERT ---
         result.IsSuccess.Should().BeTrue();
 
-        result.Value.AvailableSlots.Should().HaveCount(11);
+        // Per-staff (1 thân thợ hóa chất): ca mới chỉ lồng được vào pha Ủ ca cũ -> 9 slot.
+        result.Value.AvailableSlots.Should().HaveCount(9);
         // 2. Tuyệt đối không chứa 09:00, 09:30 vì nghẽn pha đầu hóa chất ca cũ
         result.Value.AvailableSlots.Should().NotContain(new[] { "09:00", "09:30" });
 
@@ -347,7 +369,8 @@ public class HairBookingServiceTests_GetAvailableSlots
                 WaitingEnd: new DateTime(2026, 10, 25, 9, 30, 0, DateTimeKind.Unspecified),
                 EndTime: new DateTime(2026, 10, 25, 9, 30, 0, DateTimeKind.Unspecified),
                 IsChemical: false,
-                IsCutting: true
+                IsCutting: true,
+                StaffId: StylistId
             )
         };
         _appointmentRepoMock.Setup(r => r.GetExistingAppointmentsAsync(dstDate, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
@@ -385,7 +408,8 @@ public class HairBookingServiceTests_GetAvailableSlots
                 WaitingEnd: date.ToDateTime(new TimeOnly(9, 30)),
                 EndTime: date.ToDateTime(new TimeOnly(10, 0)), // Đuôi Pufferzeit nằm ở đây
                 IsChemical: true,
-                IsCutting: false
+                IsCutting: false,
+                StaffId: StylistId
             )
         };
         _appointmentRepoMock.Setup(r => r.GetExistingAppointmentsAsync(date, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
@@ -400,20 +424,20 @@ public class HairBookingServiceTests_GetAvailableSlots
 
         // 1. Kiểm tra tổng số slot nhả ra (Siết ranh giới số lượng)
         // Tổng một ngày có 20 blocks (09:00 -> 18:30). Ca mới dài 3 blocks (1h30p) nên ô muộn nhất có thể đặt là 17:30 (Index 17).
-        // Bị chặn mất ô 09:00 và ô 10:30 (như giải thích phân mảnh), còn lại đúng 16 slots hợp lệ.
-        result.Value.AvailableSlots.Should().HaveCount(16);
+        // Per-staff: ca cũ (Service ô 0 + đuôi Pufferzeit ô 1) chiếm trọn thân thợ ô 0–1 -> còn 15 slot hợp lệ.
+        result.Value.AvailableSlots.Should().HaveCount(15);
 
         // 2. NHỮNG SLOT BẮT BUỘC PHẢI BỊ CHẶN VÀ ĐÁ VĂNG (CHỐNG LỌT LƯỚI BUG)
         // Slot 09:00: Bị loại vì đè pha đầu hóa chất song song với ca cũ ở ô Index 0
         result.Value.AvailableSlots.Should().NotContain("09:00");
 
+        // Slot 09:30: Per-staff -> ô 1 là đuôi Pufferzeit ca cũ CHIẾM chính thân thợ -> KHÔNG còn đan xen được
+        result.Value.AvailableSlots.Should().NotContain("09:30");
+
         // Slot 10:30: Bị loại vì Luật 7 (Phân mảnh) - Nếu đặt lúc 10:30 sẽ chừa lại đúng ô 10:00 trống trơ trọi cô đơn
         result.Value.AvailableSlots.Should().NotContain("10:30");
 
         // 3. NHỮNG SLOT CHIẾN LƯỢC BẮT BUỘC PHẢI MỞ (ĐẢM BẢO TỐI ƯU DOANH THU)
-        // Slot 09:30: Hợp lệ! Vì ca mới bôi thuốc (ô 1) đan xen vào pha sấy ca cũ (ô 1), lúc này mảng ChemicalTimeLine[1] = 0, tiệm lại có MaxParallelSlots = 2
-        result.Value.AvailableSlots.Should().Contain("09:30");
-
         // Slot 10:00: Hợp lệ hoàn hảo! Khách mới gối đầu khít rịt ngay sau khi ca cũ vừa cắp cặp đi về
         result.Value.AvailableSlots.Should().Contain("10:00");
 
