@@ -18,7 +18,7 @@
         data-draggable="@DraggableAttr"
         style="@BlockStyle"
         class="absolute @BaseZClass flex min-h-[44px] cursor-pointer select-none flex-col overflow-hidden rounded-2xl text-left outline-none
-               transition-all duration-75 hover:z-40 focus:z-40 hover:shadow-md active:scale-[0.98] active:shadow-sm
+               transition-all duration-75 hover:z-40 hover:shadow-md active:scale-[0.98] active:shadow-sm
                @CardSkin()">
 
     @* (Spec §1) Accent Bar 1 DẢI ĐỒNG NHẤT dạng pill THỤT-VÀO — chỉ ca thường (ca lồng dùng skin amber).
@@ -176,9 +176,19 @@
 
     [Parameter] public EventCallback OnClick { get; set; }
 
+    // Ca ĐANG chọn ở Inspector cột phải -> nổi hẳn lên (z-40) để làm nổi bật, đồng thời che ca lồng bên dưới.
+    // MẤU CHỐT FIX: độ nổi z GẮN VÀO trạng thái selection (do lưới bơm xuống), KHÔNG dùng CSS :focus.
+    // Focus dính dai sau click nên khi bấm-lần-2 để bỏ chọn, host vẫn z-40 -> ca lồng EINGESCHOBEN kẹt ẩn.
+    // Nay IsSelected=false lập tức trả host về BaseZClass -> ca lồng hiện lại ngay khi deselect.
+    [Parameter] public bool IsSelected { get; set; }
+
     // (Cascade) Base z-index theo LỚP, đặt bằng CLASS (không inline) để hover:z-40 luôn thắng khi rê/chạm.
+    //  • ca ĐANG chọn = z-40 (nổi cao nhất);
     //  • thẻ chính backbone (index 0) = z-10; • thẻ đè lên / ca lồng = z-20 (nổi trên nền & thẻ đáy).
-    private string BaseZClass => (IsNested || CascadeIndex >= 1) ? "z-20" : "z-10";
+    private string BaseZClass
+        => IsSelected ? "z-40"
+         : (IsNested || CascadeIndex >= 1) ? "z-20"
+         : "z-10";
 
     // (Fix 2) Ca dưới 30' -> thẻ quá thấp cho layout đứng 3 dòng -> bật COMPACT (1 dòng ngang).
     // Ngưỡng bám lưới 30' của engine (1 block); ca lồng amber vẫn ưu tiên skin riêng nhưng nội dung

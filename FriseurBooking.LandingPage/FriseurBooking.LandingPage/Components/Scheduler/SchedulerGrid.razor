@@ -5,17 +5,15 @@
 @* LƯỚI ĐỀ-CÁC (Flex-fill Adaptive): trục Y = thời gian (20 block/30'), trục X = cột thợ.
    Ít thợ -> cột tự giãn chia đều lấp đầy màn; đông thợ -> cột co về sàn 180px + cuộn ngang.
    (07A) CurrentTime do SchedulerPage bơm xuống (1 timer 30s DUY NHẤT toàn trang) -> khối lịch tự đổi
-   màu live/nháy overdue, now-line dời theo — lưới KHÔNG còn timer riêng. *@
-<div class="w-full overflow-x-auto rounded-[6px] border border-slate-200/80 bg-slate-100">
+   màu live/nháy overdue, now-line dời theo — lưới KHÔNG còn timer riêng.
+   (Refactor) Nền trắng tinh + shadow-sm để tôn Grid như SaaS modern (Fresha style). *@
+<div class="w-full overflow-x-auto rounded-[6px] border border-slate-200/80 bg-white shadow-sm">
     <div class="min-w-full">
 
-        @* ---------- HÀNG TIÊU ĐỀ CỘT THỢ (sticky, z-40 = ghim trên mọi khối khi cuộn) ----------
-           (06C-fix) Nền TRẮNG đục + shadow + gạch chân đậm 2px -> header nổi như thanh công cụ Jira.
-           (06K) GIỮ khung Jira; chỉ đổi RUỘT cột sang layout avatar: avatar viết-tắt (màu-theo-tên,
-           KHÔNG nền tròn — dùng CHUNG AvatarColor/Initials với card khách để 2 vùng khớp tông) + cụm
-           tên thợ / tên ghế (Stuhl). Initials/AvatarColor nhận thẳng col.Name (tên thợ công khai, không
-           vướng GDPR như tên khách) -> màu avatar thuần trang trí, không mang nghĩa. *@
-        <div class="flex w-full sticky top-0 z-40 border-b-2 border-slate-300 bg-white shadow-sm">
+        @* ---------- HÀNG TIÊU ĐỀ CỘL THỢ (sticky top-0, z-20 = nổi trên khối ca nhưng dưới sub-header/top-bar) ----------
+           Nền TRẮNG + shadow để header nổi như thanh công cụ Fresha.
+           Layout: Avatar tròn (36x36px) + Tên thợ dưới avatar + Capacity meter + ca count badge. *@
+        <div class="flex w-full sticky top-0 z-20 border-b border-slate-200 bg-white shadow-sm">
             <div class="w-14 shrink-0"></div>
             @foreach (var col in StaffColumns)
             {
@@ -23,21 +21,25 @@
                 var pct = SchedulerVisuals.LaneCapacityPct(col.Items);
                 var laneFull = SchedulerVisuals.IsLaneFull(pct);
 
-                <div class="flex-1 min-w-[180px] border-l border-slate-300/80 px-3 py-2 transition-colors duration-500 @SchedulerVisuals.LaneHeaderClass(pct)">
+                <div class="flex-1 min-w-[180px] border-l border-slate-200/80 px-3 py-2 transition-colors duration-500 @SchedulerVisuals.LaneHeaderClass(pct)">
+                    @* Layout cột: Chữ viết-tắt + tên thợ (horizontal) *@
                     <div class="flex items-center gap-2">
                         @* 1. Avatar chữ viết-tắt màu đậm (EY, MK, BN...) *@
-                        <span
-                            class="shrink-0 font-mono text-sm font-black leading-none @SchedulerVisuals.AvatarColor(col.Name)">
+                        @* TODO: Avatar tròn (36x36px) phía trên tên thợ — tạm comment để test layout *@
+                        @* <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold leading-none @SchedulerVisuals.AvatarColor(col.Name)">
+                            @SchedulerVisuals.Initials(col.Name)
+                        </div> *@
+
+                        <span class="shrink-0 font-mono text-sm font-black leading-none @SchedulerVisuals.AvatarColor(col.Name)">
                             @SchedulerVisuals.Initials(col.Name)
                         </span>
-                        @* 2. Tên thợ + tên ghế (Stuhl) *@
+
+                        @* 2. Tên thợ (Hung, Mai) + badge ca + badge Voll *@
                         <div class="flex min-w-0 flex-col">
                             <div class="flex items-center gap-1.5">
                                 @* Lane-Full -> tên ngả amber-900 cho khớp tông header; bình thường giữ slate-800. *@
                                 <span class="truncate text-xs font-bold leading-tight @(laneFull ? "text-amber-900" : "text-slate-800")">@col.Name</span>
-                                @* Badge đếm số ca CÒN HIỆU LỰC của thợ (loại Cancelled — mirror Ticket 05 Q2:
-                                   ca hủy giải phóng ô nên không tính tải). Pill mỏng slate kiểu Jira/Linear,
-                                   dùng chung tông với badge Warteliste ở cột phải -> toàn màn đọc như một ngôn ngữ. *@
+                                @* Badge đếm số ca CÒN HIỆU LỰC của thợ (loại Cancelled). Pill mỏng slate kiểu Jira. *@
                                 <span class="shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-slate-500">
                                     @col.Items.Count(a => a.Status != "Cancelled")
                                 </span>
@@ -53,8 +55,7 @@
                         </div>
                     </div>
 
-                    @* 3. Thanh Capacity Meter 2px dưới cụm tên — màu chuyển mượt theo tải (emerald→sky→amber).
-                       aria: đọc "% ausgelastet" cho trình đọc màn hình; transition-all 500ms để nhích mượt. *@
+                    @* 3. Thanh Capacity Meter 2px dưới — màu chuyển mượt theo tải (emerald→sky→amber). *@
                     <div class="mt-1.5 h-0.5 w-full overflow-hidden rounded-full bg-slate-200/70"
                          role="progressbar" aria-valuenow="@pct" aria-valuemin="0" aria-valuemax="100"
                          aria-label="@pct% ausgelastet">
@@ -113,16 +114,46 @@
                     @{ var staffIndex = 0; }
                     @foreach (var col in StaffColumns)
                     {
-                        @* (06C-fix) Nền cột SẪM hơn 1 tông (slate-200/50) + ranh giới phải rõ -> thẻ trắng nảy khối. *@
-                        <div class="relative flex-1 min-w-[180px] border-r border-slate-300/80 bg-slate-200/50"
+                        @* (Refactor) Nền cột nhạt (slate-50/70) để Grid trắng nảy khối. Viền phải rõ slate-200/80. *@
+                        <div class="relative flex-1 min-w-[180px] border-r border-slate-200/80 bg-slate-50/70"
                              data-staff-index="@staffIndex">
                             @foreach (var positioned in TimelineLayout.PackLanesWithPhases(col.Items))
                             {
                                 <SchedulerBlock Appt="positioned.Dto"
                                                 CurrentTime="CurrentTime"
+                                                IsSelected="positioned.Dto.AppointmentId == SelectedAppointmentId"
                                                 IsNested="positioned.IsNested"
+                                                CascadeIndex="positioned.CascadeIndex"
+                                                OverflowItems="positioned.OverflowItems"
+                                                OnOverflowClicked="() => ToggleOverflow(col, positioned)"
                                                 PositionStyle="@BlockPositionStyle(positioned)"
                                                 OnClick="() => OnAppointmentSelected.InvokeAsync(positioned.Dto)" />
+                            }
+
+                            @* (Cascade) Popover danh sách ca bị ẩn khi >2 thẻ chồng — nổi z-40 TRONG lòng cột (không tràn
+                               ngang vì left/right neo mép cột), neo dưới thẻ mang badge "+N". Click 1 ca -> mở inspector. *@
+                            @if (_overflow is { } ov && ov.StaffId == col.StaffId && ov.Card.OverflowItems is { Count: > 0 } hidden)
+                            {
+                                <div class="absolute left-1.5 right-1.5 z-40 rounded-xl border border-slate-200 bg-white p-2 shadow-xl"
+                                     style="top:@(TimelineLayout.Px(TimelineLayout.TopPx(ov.Card.Dto.StartTime) + 22))px">
+                                    <div class="mb-1 flex items-center justify-between">
+                                        <span class="text-[10px] font-bold uppercase tracking-wide text-slate-500">@hidden.Count weitere Termine</span>
+                                        <button type="button" @onclick="CloseOverflow"
+                                                class="rounded p-0.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                                                aria-label="Schließen">✕</button>
+                                    </div>
+                                    <div class="flex flex-col gap-1">
+                                        @foreach (var it in hidden)
+                                        {
+                                            <button type="button" @onclick="() => SelectFromOverflow(it)"
+                                                    class="flex items-center gap-1.5 rounded-lg border border-slate-100 px-1.5 py-1 text-left transition-colors hover:border-slate-300 hover:bg-slate-50">
+                                                <span class="shrink-0 font-mono text-[11px] font-bold tabular-nums text-slate-700">@it.StartTime.ToString("HH:mm")</span>
+                                                <span class="shrink-0 text-[11px] font-black leading-none @SchedulerVisuals.AvatarColor(it.MaskedCustomerName)">@SchedulerVisuals.Initials(it.MaskedCustomerName)</span>
+                                                <span class="truncate text-[11px] font-medium text-slate-800">@it.MaskedCustomerName</span>
+                                            </button>
+                                        }
+                                    </div>
+                                </div>
                             }
 
                             @* Bóng ma preview (02b): cùng lớp toạ độ với SchedulerBlock -> đặt trùng khít nơi sẽ render.
@@ -163,6 +194,10 @@
 
     [Parameter] public EventCallback<AppointmentTimelineDto> OnAppointmentSelected { get; set; }
 
+    // Id ca ĐANG mở ở Inspector (null = không chọn). Bơm xuống từng SchedulerBlock -> block tự nâng/hạ z-index
+    // theo selection. Đổi param này (kể cả về null khi deselect) kéo lưới re-render -> ca lồng ẩn/hiện đúng nhịp.
+    [Parameter] public Guid? SelectedAppointmentId { get; set; }
+
     // Bóng ma kéo-thả (02b) do SchedulerState bơm xuống (state.DragPreview). null = không kéo.
     [Parameter] public AppointmentPreview? Preview { get; set; }
 
@@ -180,8 +215,15 @@
     protected override void OnParametersSet() => _nowLineTop = TimelineLayout.NowLineTopPx(ViewingDate, CurrentTime);
 
     // (04A) thụt lề ca lồng -> chừa "khung" host bao quanh, đọc rõ mượn pha Ủ.
-    // (06H) Nâng 6->12: base card giờ đã thụt 6px, nên ca lồng phải sâu hơn để amber vẫn nổi "khung" trong host.
-    private const int NestInsetPx = 12;
+    // (Fix accent-bar) Phải né HẲN Accent Bar tím của host: host button đã thụt CardInsetPx(6px) khỏi mép cột,
+    // bar là absolute left-2(8px)+w-4px -> chiếm 14px..18px tính TỪ MÉP CỘT. Ca lồng dùng chung mốc leftPct với
+    // host nên phải thụt QUA 18px + chừa khe -> 6 + 12 (hết bar) + 2 (khe) = 20px, dải tím chạy liền mạch trên->dưới.
+    private const int NestInsetPx = 30;
+
+    // (Cascade Rule 2) Offset khi xếp chồng: ƯU TIÊN trục DỌC (10px) để 2 thẻ tách rõ theo giờ; trục NGANG
+    // giữ TỐI THIỂU (5px) và ăn vào width -> MÉP PHẢI thẻ GIỮ NGUYÊN, không bao giờ dạt ra khỏi ranh cột thợ.
+    private const int CascadeTopPx = 10;
+    private const int CascadeLeftPx = 5;
 
     // Toạ độ 1 khối: trục Y (top/height) theo thời gian; trục X (left/width) KHÓA CỨNG bằng % -> co giãn khít theo cột.
     private string BlockPositionStyle(PositionedAppointment p)
@@ -191,20 +233,39 @@
         var widthPct = 100.0 / p.LaneCount;
         var leftPct = p.Lane * widthPct;
 
-        // (04A) Ca LỒNG vào pha Ủ: thụt lề 2 mép trong lòng sub-column của host + z cao -> nổi trên băng Warten,
+        // (04A) Ca LỒNG vào pha Ủ: thụt lề 2 mép trong lòng host + z cao -> nổi trên băng Warten,
         // host GIỮ NGUYÊN full width. top/height vẫn theo thời gian thật của chính ca lồng.
         if (p.IsNested)
         {
             return $"top:{TimelineLayout.Px(top)}px;" +
                    $"height:{TimelineLayout.Px(height)}px;" +
                    $"left:calc({TimelineLayout.Px(leftPct)}% + {NestInsetPx}px);" +
-                   $"width:calc({TimelineLayout.Px(widthPct)}% - {NestInsetPx * 2}px);" +
-                   $"z-index:20;";
+                   $"width:calc({TimelineLayout.Px(widthPct)}% - {NestInsetPx * 2}px);";
         }
 
-        return $"top:{TimelineLayout.Px(top)}px;" +
+        // (Cascade) Thẻ đè lên (CascadeIndex>0): tụt xuống 10px/lớp + thụt trái 5px/lớp, NHƯNG width co lại đúng
+        // phần thụt -> mép phải bất động. z-index KHÔNG set inline (để class hover:z-40 thắng) — base z ở CardSkin.
+        var cascTop = top + p.CascadeIndex * CascadeTopPx;
+        var leftInset = CardInsetPx + p.CascadeIndex * CascadeLeftPx;
+        return $"top:{TimelineLayout.Px(cascTop)}px;" +
                $"height:{TimelineLayout.Px(height)}px;" +
-               $"left:calc({TimelineLayout.Px(leftPct)}% + {CardInsetPx}px);" +
-               $"width:calc({TimelineLayout.Px(widthPct)}% - {CardInsetPx * 2}px);";
+               $"left:calc({TimelineLayout.Px(leftPct)}% + {leftInset}px);" +
+               $"width:calc({TimelineLayout.Px(widthPct)}% - {leftInset + CardInsetPx}px);";
+    }
+
+    // (Cascade) Popover "+N": ca nào đang mở + thuộc cột nào. Toggle để bấm badge lần nữa thì đóng.
+    private (Guid StaffId, PositionedAppointment Card)? _overflow;
+
+    private void ToggleOverflow(StaffColumn col, PositionedAppointment card)
+        => _overflow = _overflow?.Card.Dto.AppointmentId == card.Dto.AppointmentId
+            ? null
+            : (col.StaffId, card);
+
+    private void CloseOverflow() => _overflow = null;
+
+    private async Task SelectFromOverflow(AppointmentTimelineDto appt)
+    {
+        _overflow = null;
+        await OnAppointmentSelected.InvokeAsync(appt);
     }
 }

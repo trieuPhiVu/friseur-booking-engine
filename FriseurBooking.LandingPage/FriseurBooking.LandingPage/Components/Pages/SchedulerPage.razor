@@ -19,31 +19,23 @@
 @* MÀN ĐIỀU PHỐI TRỰC TIẾP (lễ tân/anh Hưng). Read-only: lưới thời gian + sảnh chờ + popup xem chi tiết.
    Kế thừa render mode InteractiveServer từ <Routes> (không khai lại ở page để khỏi trùng với ancestor).
    HubConnection lắng nghe SchedulerHub -> có ca mới thì tự nạp lại đúng ngày đang xem. *@
-@* (07B) Bg + cuộn do SchedulerLayout lo (shell h-screen + <main> overflow). Page chỉ giữ padding nội dung.
-   Bỏ min-h-screen/bg để không tạo vùng cuộn thứ hai đè lên vùng cuộn của layout. *@
-<div class="px-4 pb-4 md:px-6">
+@* (Refactor) Bg + cuộn do SchedulerLayout lo. Sidebar 64px fixed + Header 56px fixed + Sub-Header 48px fixed.
+   Layout margin-top sẽ là 56 + 48 = 104px để cho chỗ cho cả Top Header + Sub-Header. *@
 
-    @* ============ BOARD TOOLBAR (07A): điều hướng ngày + đồng hồ + kết nối + đếm tải ============
-       (07B) Bọc lớp "sticky top-0" + nền slate + pt-4 -> Toolbar dính chặt đỉnh vùng cuộn <main>,
-       chừa 16px thở phía trên và che content cuộn bên dưới bằng nền trang (khỏi lộ mép khối). *@
-    <div class="sticky top-0 z-40 bg-slate-100 pt-4">
-        <SchedulerToolbar SelectedDate="State.SelectedDate"
-                          CurrentTime="_currentTime"
-                          IsLoading="State.IsLoading"
-                          Connection="_connection"
-                          TermineCount="State.Appointments.Count"
-                          WartenCount="State.WartelisteCount"
-                          OnPrevDay="() => Coordinator.ShiftDayAsync(-1, _pageToken)"
-                          OnNextDay="() => Coordinator.ShiftDayAsync(1, _pageToken)"
-                          OnToday="() => Coordinator.GoToTodayAsync(_pageToken)"
-                          OnRefresh="() => Coordinator.RefreshAsync(_pageToken)"
-                          OnNewAppointment="() => _showCreateModal = true"
-                          OnDatePicked="OnDatePicked" />
+@* ============ SUB-HEADER CONTROLS (48px, fixed top-14) — dán liền dưới Top Header ============ *@
+<div class="fixed left-0 right-0 z-30" style="left: 64px; top: 56px; width: calc(100vw - 64px); height: 48px;">
+    <SchedulerSubheader SelectedDate="State.SelectedDate"
+                        IsLoading="State.IsLoading"
+                        OnToday="() => Coordinator.GoToTodayAsync(_pageToken)"
+                        OnPrevDay="() => Coordinator.ShiftDayAsync(-1, _pageToken)"
+                        OnNextDay="() => Coordinator.ShiftDayAsync(1, _pageToken)"
+                        OnDatePicked="OnDatePicked"
+                        OnRefresh="() => Coordinator.RefreshAsync(_pageToken)"
+                        OnNewAppointment="() => _showCreateModal = true" />
+</div>
 
-        @* (07C) Bộ lọc client-side (Mitarbeiter / Status / Quelle) — nằm trong vùng sticky cùng Toolbar
-           nên cuộn lưới vẫn thấy; tự inject SchedulerState và lọc reactive lưới + Sảnh chờ. *@
-        <SchedulerFilter />
-    </div>
+@* ============ MAIN CONTENT ============ *@
+<div class="px-3 pb-4 md:px-4">
 
     @* ============ BÁO LỖI (nếu có) ============ *@
     @if (!string.IsNullOrEmpty(State.ErrorMessage))
@@ -69,6 +61,7 @@
                            ViewingDate="State.SelectedDate"
                            CurrentTime="_currentTime"
                            Preview="State.DragPreview"
+                           SelectedAppointmentId="State.SelectedAppointment?.AppointmentId"
                            OnAppointmentSelected="Coordinator.ShowDetail" />
         </div>
 
