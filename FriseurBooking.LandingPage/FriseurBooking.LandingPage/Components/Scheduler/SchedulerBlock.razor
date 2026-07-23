@@ -22,11 +22,13 @@
                @CardSkin()">
 
     @* (Spec §1) Accent Bar 1 DẢI ĐỒNG NHẤT dạng pill THỤT-VÀO — chỉ ca thường (ca lồng dùng skin amber).
-       left-1 + top/bottom-1.5 tách khỏi mép, rounded-full bo 2 đầu, z-20 nổi trên nền/band. *@
+       left-2 + top/bottom-2 lùi hẳn vào lòng thẻ -> KHÔNG đè lên border ngoài rounded-2xl của thẻ cha,
+       rounded-full bo 2 đầu, z-20 nổi trên nền/band. Bar rộng 4px kết thúc ở ~12px => nội dung con dùng
+       pl-4 (16px) để luôn có khe hở, chữ/sub-card không dính vào bar. *@
     @if (!IsNested)
     {
         <div
-            class="absolute left-1 top-1.5 bottom-1.5 z-20 w-[4px] rounded-full @SchedulerVisuals.ServiceAccent(Appt)"></div>
+            class="absolute left-2 top-2 bottom-2 z-20 w-[4px] rounded-full @SchedulerVisuals.ServiceAccent(Appt)"></div>
     }
 
     @* Cụm badge góc trên-phải — loại trừ nhau qua if/else nên KHÔNG bao giờ chồng lên nhau. *@
@@ -61,7 +63,7 @@
     {
         @* (Fix 2) Ca SIÊU NGẮN (< 30') — thẻ quá thấp cho layout 3 dòng -> COMPACT: dồn giờ + viết-tắt +
            tên khách trên MỘT dòng ngang, canh giữa theo chiều cao thẻ. pr-10 chừa cụm badge góc phải. *@
-        <div class="flex h-full w-full items-center overflow-hidden py-0.5 pl-3 pr-1">
+        <div class="flex h-full w-full items-center overflow-hidden py-0.5 pl-4 pr-1">
             <div class="flex items-center gap-1.5 truncate pr-10 text-[11px]">
                 <span class="shrink-0 font-mono font-black text-slate-800">@Appt.StartTime.ToString("HH:mm")</span>
                 <span
@@ -82,17 +84,18 @@
         var waitMinLabel = (int)Math.Round((Appt.WaitingEnd - Appt.ServiceEnd).TotalMinutes);
 
         @* HEADER ĐỘC LẬP trên cùng: mốc giờ tổng + info khách. TUYỆT ĐỐI không có emoji ở đây. *@
-        <div class="shrink-0 pb-1 pl-3 pr-12 pt-1.5">
+        <div class="shrink-0 pb-1 pl-4 pr-12 pt-1.5">
             @Header()
         </div>
 
         @* (Điểm 1) Cụm 3 pha THỤT LÙI vào trong thẻ: container có padding + gap-0.5 (2px) tách khỏi mép & khỏi
            nhau nhưng SÁT ruler giờ hết mức; mỗi pha rounded-lg + border riêng -> card con (đổi từ "band liền").
-           (Điểm 2) Mỗi pha neo Top-Left (items-start): tên+emoji trái, mốc giờ pha phải. *@
-        <div class="flex min-h-0 flex-1 flex-col gap-0.5 pl-3 pr-1.5 pb-1.5">
+           (Điểm 2) Mỗi pha neo Top-Left (items-start): tên+emoji trái, mốc giờ pha phải.
+           (Spec) Cập nhật màu: Active Phase = purple-50/60 + purple-950; Waiting = slate-100/90. *@
+        <div class="flex min-h-0 flex-1 flex-col gap-0.5 pl-4 pr-1.5 pb-1.5">
             @* Pha 1 — Tönung (active) *@
             <div
-                class="flex min-h-[22px] items-center justify-between gap-1 overflow-hidden rounded-lg border border-fuchsia-100 bg-fuchsia-50/70 px-1.5 py-0.5 text-fuchsia-950"
+                class="flex min-h-[22px] items-center justify-between gap-1 overflow-hidden rounded-lg border border-purple-200 bg-purple-50/60 px-1.5 py-0.5 font-medium text-purple-950"
                 style="flex-grow:@TimelineLayout.Px(serviceMin);flex-basis:0">
                 <span class="flex min-w-0 items-center gap-1 truncate text-[10px] font-semibold">
                     <span class="leading-none">🎨</span>Tönung
@@ -102,7 +105,7 @@
             </div>
             @* Pha 2 — Einwirkzeit (Ủ, thợ rảnh): viền nét đứt tách rõ khỏi 2 pha active. *@
             <div
-                class="flex min-h-[22px] items-center justify-between gap-1 overflow-hidden rounded-lg border border-dashed border-slate-300 bg-slate-100/70 px-1.5 py-0.5 text-slate-600"
+                class="flex min-h-[22px] items-center justify-between gap-1 overflow-hidden rounded-lg border border-dashed border-slate-300 bg-slate-100/90 px-1.5 py-0.5 text-slate-600"
                 style="flex-grow:@TimelineLayout.Px(waitMin);flex-basis:0">
                 <span class="flex min-w-0 items-center gap-1 truncate text-[10px] font-semibold">
                     <span class="leading-none">⏳</span>Einwirkzeit (@waitMinLabel Min)
@@ -112,13 +115,13 @@
             </div>
             @* Pha 3 — Föhnen & Styling (active) *@
             <div
-                class="flex min-h-[22px] items-center justify-between gap-1 overflow-hidden rounded-lg border border-fuchsia-100 bg-fuchsia-50/70 px-1.5 py-0.5 text-fuchsia-950"
+                class="flex min-h-[22px] items-center justify-between gap-1 overflow-hidden rounded-lg border border-purple-200 bg-purple-50/60 px-1.5 py-0.5 font-medium text-purple-950"
                 style="flex-grow:@TimelineLayout.Px(stylingMin);flex-basis:0">
                 <span class="flex min-w-0 items-center gap-1 truncate text-[10px] font-semibold">
                     <span class="leading-none">💇</span>Föhnen &amp; Styling
                 </span>
                 <span
-                    class="shrink-0 font-mono text-[9px] font-bold text-fuchsia-700">@Appt.WaitingEnd.ToString("HH:mm")–@Appt.EndTime.ToString("HH:mm")</span>
+                    class="shrink-0 font-mono text-[9px] font-bold">@Appt.WaitingEnd.ToString("HH:mm")–@Appt.EndTime.ToString("HH:mm")</span>
             </div>
         </div>
     }
@@ -126,7 +129,7 @@
     {
         @* (Điểm 3) Ca thường (Schnitt/Trockenhaarschnitt…) IsMultiPhase=false HOẶC không có pha Ủ:
            1 KHỐI ĐƠN duy nhất = Header (đã kèm tên dịch vụ). Không vẽ pha, không emoji. *@
-        <div class="flex h-full w-full flex-col overflow-hidden py-1.5 pl-3 pr-2">
+        <div class="flex h-full w-full flex-col overflow-hidden py-1.5 pl-4 pr-2">
             @Header()
         </div>
     }
