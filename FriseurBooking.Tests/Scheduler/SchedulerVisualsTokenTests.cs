@@ -35,20 +35,20 @@ public class SchedulerVisualsTokenTests
     // ---------- ServiceAccent: 3 nhánh loại dịch vụ ----------
     [Fact]
     public void ServiceAccent_Cutting_Blue()
-        => SchedulerVisuals.ServiceAccent(Dto(cutting: true)).Should().Be("bg-blue-600");
+        => SchedulerVisuals.ServiceAccent(Dto(cutting: true)).Should().Be("bg-sky-400");
 
     [Fact]
     public void ServiceAccent_Chemical_Fuchsia()
-        => SchedulerVisuals.ServiceAccent(Dto(chemical: true)).Should().Be("bg-fuchsia-600");
+        => SchedulerVisuals.ServiceAccent(Dto(chemical: true)).Should().Be("bg-purple-400");
 
     [Fact]
     public void ServiceAccent_Other_Teal()
-        => SchedulerVisuals.ServiceAccent(Dto()).Should().Be("bg-teal-500");
+        => SchedulerVisuals.ServiceAccent(Dto()).Should().Be("bg-emerald-400");
 
     [Fact]
     public void ServiceAccent_CuttingUuTienTruocChemical()
         => SchedulerVisuals.ServiceAccent(Dto(cutting: true, chemical: true))
-            .Should().Be("bg-blue-600");
+            .Should().Be("bg-sky-400");
 
     // ---------- SurfaceClass: Status ưu tiên trước trục thời gian ----------
     [Fact]
@@ -88,7 +88,7 @@ public class SchedulerVisualsTokenTests
         var chip = SchedulerVisuals.StatusChip("Done");
         chip.Should().NotBeNull();
         chip!.Value.Label.Should().Be("✓ Fertig");
-        chip.Value.Class.Should().Be("bg-slate-200 text-slate-700");
+        chip.Value.Class.Should().Be("bg-slate-100 text-slate-800");
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public class SchedulerVisualsTokenTests
         var chip = SchedulerVisuals.StatusChip("NoShow");
         chip.Should().NotBeNull();
         chip!.Value.Label.Should().Be("🚫 No-Show");
-        chip.Value.Class.Should().Be("bg-rose-100 text-rose-800");
+        chip.Value.Class.Should().Be("bg-rose-100/80 text-rose-800");
     }
 
     [Theory]
