@@ -12,6 +12,7 @@ let _blockHeight = 64;      // fallback; giá trị THẬT đọc từ data-* �
 let _totalBlocks = 20;
 let _lastKey = null;        // "staffIndex:block" đã báo về .NET gần nhất (throttle theo ô)
 let _drag = null;           // trạng thái phiên kéo hiện tại (null = không kéo)
+let _tap = null;            // (10A) theo dõi 1 lần CHẠM ô trống để phân biệt tap tạo walk-in vs cuộn/rê
 
 export function init(dotnetRef, gridSelector) {
     _dotnet = dotnetRef;
@@ -29,6 +30,7 @@ export function init(dotnetRef, gridSelector) {
 export function dispose() {
     document.removeEventListener('pointerdown', _onDown);
     _teardown();
+    _disarmEmptyTap();   // (10A) gỡ listener tap ô trống nếu còn treo
     _dotnet = null; _gridEl = null; _gridSelector = null; _lastKey = null;
 }
 
@@ -37,7 +39,11 @@ export function dispose() {
 function _onDown(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;   // chỉ chuột trái / chạm
     const card = e.target.closest('[data-appointment-id][data-draggable]');
-    if (!card || _drag) return;
+    if (!card || _drag) {
+        // (10A) Không trúng card -> có thể là CHẠM ô trống để tạo walk-in. Theo dõi để phân biệt tap thật vs cuộn/rê.
+        if (!card && !_drag) _armEmptyTap(e);
+        return;
+    }
 
     const r = card.getBoundingClientRect();
     _drag = {
@@ -109,6 +115,57 @@ function _onCancel(e) {
     const wasDragging = _drag.dragging;
     _teardown();
     if (wasDragging) _dotnet.invokeMethodAsync('OnPreviewCleared');
+}
+
+// ---------- Chạm ô trống -> tạo walk-in (10A) ----------
+
+// Chỉ theo dõi tap khi pointerdown rơi TRONG 1 cột thợ ([data-staff-index]) và KHÔNG trúng card.
+function _armEmptyTap(e) {
+    const colAtDown = e.target.closest('[data-staff-index]');
+    if (!colAtDown) return;   // chạm ngoài vùng cột thợ (nhãn giờ, mép...) -> bỏ
+    _tap = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY };
+    window.addEventListener('pointerup', _onTapUp);
+    window.addEventListener('pointercancel', _onTapCancel);
+}
+
+function _disarmEmptyTap() {
+    window.removeEventListener('pointerup', _onTapUp);
+    window.removeEventListener('pointercancel', _onTapCancel);
+    _tap = null;
+}
+
+function _onTapUp(e) {
+    if (!_tap || e.pointerId !== _tap.pointerId) return;
+    const moved = Math.hypot(e.clientX - _tap.startX, e.clientY - _tap.startY);
+    _disarmEmptyTap();
+    if (moved >= DRAG_THRESHOLD) return;   // rê/cuộn quá ngưỡng -> KHÔNG coi là tap tạo ca
+    _emitEmptyTap(e.clientX, e.clientY);
+}
+
+function _onTapCancel(e) {
+    if (_tap && e.pointerId === _tap.pointerId) _disarmEmptyTap();
+}
+
+// Quy toạ độ chạm -> (staffIndex, Y trong lưới) + mép/bề ngang cột (neo popover). Mirror _snap để dùng chung hệ toạ độ.
+function _emitEmptyTap(clientX, clientY) {
+    if (!_dotnet) return;
+    if (!_gridEl || !_gridEl.isConnected) {
+        _gridEl = _gridSelector ? document.querySelector(_gridSelector) : null;
+        if (!_gridEl) return;
+    }
+
+    const rect = _gridEl.getBoundingClientRect();
+    const relY = clientY - rect.top;                       // CÙNG hệ viewport -> KHÔNG cộng scrollY
+    if (relY < 0 || relY >= rect.height) return;           // ngoài dải giờ mở cửa
+
+    const col = document.elementFromPoint(clientX, clientY)?.closest('[data-staff-index]');
+    if (!col) return;
+    const staffIndex = Number.parseInt(col.dataset.staffIndex, 10);
+    if (!Number.isInteger(staffIndex)) return;
+
+    // Neo popover cạnh cột: mép trái + bề ngang cột TÍNH TỪ vùng lưới (không phải viewport).
+    const colRect = col.getBoundingClientRect();
+    _dotnet.invokeMethodAsync('OnEmptySlotClick', staffIndex, relY, colRect.left - rect.left, colRect.width);
 }
 
 // ---------- Snap + throttle (logic 02b) ----------

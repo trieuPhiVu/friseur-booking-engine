@@ -96,6 +96,44 @@ public static class TimelineLayout
         return IsStartBlock(block) ? StartOfBlock(date, block, berlinTz) : null;
     }
 
+    // ==========================================================
+    // SNAP 15' CHO CLICK-TẠO WALK-IN (Ticket 10A).
+    // Lưới engine tư duy block 30' (BlockFromTopPx), nhưng walk-in cho phép cắm mịn hơn ở mốc 15'
+    // -> KHÔNG tái dùng BlockFromTopPx (floor 30') mà quy px -> phút -> snap về bội số 15 gần nhất.
+    // Layout card vẫn theo PHÚT TUYỆT ĐỐI (TopPx/SpanPx) nên mốc 15' render khít, không lệch trục Y.
+    // ==========================================================
+
+    public const int WalkinSnapMinutes = 15;   // độ phân giải click walk-in (mịn gấp đôi block 30')
+
+    /// <summary>
+    /// Dựng mốc Berlin từ SỐ PHÚT kể từ giờ mở cửa (đồng công thức <see cref="StartOfBlock"/> nhưng theo phút).
+    /// Giờ làm 09:00–19:00 không chạm mốc chuyển DST Berlin -> offset xác định, ctor không ném.
+    /// </summary>
+    public static DateTimeOffset StartOfMinute(DateOnly date, int minutesFromOpen, TimeZoneInfo berlinTz)
+    {
+        var wall = date.ToDateTime(TimeOnly.MinValue)          // Kind=Unspecified = giờ treo tường Berlin
+                       .AddMinutes(OpenHour * 60 + minutesFromOpen);
+        return new DateTimeOffset(wall, berlinTz.GetUtcOffset(wall));
+    }
+
+    /// <summary>
+    /// Y(px trong vùng lưới) -> mốc bắt đầu walk-in đã SNAP 15'. null nếu snap ra ngoài dải bắt đầu hợp lệ
+    /// (sau 18:45 = không còn 15' trước giờ đóng cửa) hoặc y phi số. y âm kẹp về 0 (mép trên = 09:00).
+    /// </summary>
+    public static DateTimeOffset? TimeFromClickY(DateOnly date, double y, TimeZoneInfo berlinTz)
+    {
+        if (double.IsNaN(y) || double.IsInfinity(y)) return null;
+
+        var rawMinutes = Math.Max(0, y) / PixelsPerMinute;
+        var snapped = (int)(Math.Round(rawMinutes / WalkinSnapMinutes, MidpointRounding.AwayFromZero) * WalkinSnapMinutes);
+
+        // Điểm bắt đầu hợp lệ: còn ĐỦ 1 nhịp 15' trước giờ đóng cửa (18:45 là mốc cuối).
+        var lastStart = TotalBlocks * BlockMinutes - WalkinSnapMinutes;   // 585' = 18:45
+        if (snapped > lastStart) return null;
+
+        return StartOfMinute(date, snapped, berlinTz);
+    }
+
     /// <summary>Chỉ số Ô 30' CHỨA một mốc giờ Berlin (floor từ giờ mở cửa).
     /// Dùng suy "block gốc" của ca đang kéo cho Magnet Snap (Ticket 02d).</summary>
     public static int BlockOf(DateTimeOffset berlinTime)

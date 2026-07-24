@@ -364,6 +364,39 @@ public class SchedulerCoordinator(
     [JSInvokable]
     public void OnPreviewCleared() => EndDrag();
 
+    // ==========================================================
+    // TẠO WALK-IN 1-CHẠM (Ticket 10A) — chạm Ô TRỐNG trên lưới -> mở QuickWalkinPopover.
+    // ==========================================================
+
+    /// <summary>
+    /// JS (10A) bắn về khi lễ tân CHẠM 1 ô trống (không phải card): quy (staffIndex + Y trong lưới) ->
+    /// (StaffId, giờ bắt đầu Berlin đã SNAP 15') rồi mở phiếu walk-in tại điểm chạm.
+    /// TRUST BOUNDARY: staffIndex/relY đến từ JS -> KHÔNG tin, chặn miền + snap TRƯỚC khi dựng thời gian.
+    /// Chặn tạo ca ở QUÁ KHỨ khi đang xem hôm nay (mirror cutoff kéo-thả, KHÔNG 45' lead — lễ tân xếp sát block hiện tại).
+    /// </summary>
+    [JSInvokable]
+    public void OnEmptySlotClick(int staffIndex, double relY, double anchorLeftPx, double anchorWidthPx)
+    {
+        var cols = state.StaffColumns;
+        if (staffIndex < 0 || staffIndex >= cols.Count) return;
+
+        var start = TimelineLayout.TimeFromClickY(state.SelectedDate, relY, dateTimeProvider.BerlinTimeZone);
+        if (start is null) return;   // ngoài giờ mở cửa / sau 18:45 -> bỏ chạm
+
+        // Không mở phiếu ở block đã trôi qua (đang xem hôm nay).
+        var now = dateTimeProvider.GetBerlinNow();
+        if (state.SelectedDate == DateOnly.FromDateTime(now))
+        {
+            var nowOffset = new DateTimeOffset(now, dateTimeProvider.BerlinTimeZone.GetUtcOffset(now));
+            if (TimelineLayout.BlockOf(start.Value) < TimelineLayout.CutoffBlock(nowOffset)) return;
+        }
+
+        var col = cols[staffIndex];
+        state.OpenWalkinDraft(new WalkinDraft(
+            col.StaffId, start.Value, col.Name,
+            TimelineLayout.TopPx(start.Value), anchorLeftPx, anchorWidthPx));
+    }
+
     /// <summary>
     /// SMART BALANCED MAGNET SNAP (Ticket 02d) — quyết định block preview/thả cuối cùng:
     ///

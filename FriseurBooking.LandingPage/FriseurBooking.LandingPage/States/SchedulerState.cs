@@ -272,11 +272,56 @@ public class SchedulerState
     }
 
     // ==========================================================
+    // PHIẾU TẠO WALK-IN 1-CHẠM (Ticket 10A) — chạm ô trống trên lưới -> mở QuickWalkinPopover.
+    // Chỉ giữ NGỮ CẢNH điểm chạm (thợ + giờ đã snap 15' + toạ độ neo popover); chưa mutate Appointments.
+    // Popover đóng = xóa phiếu; Save (10E) mới ghi DB qua Coordinator.
+    // ==========================================================
+
+    /// <summary>Điểm chạm ô trống đang mở popover walk-in (null = popover ẩn).</summary>
+    public WalkinDraft? WalkinDraft { get; private set; }
+
+    /// <summary>Mở popover tại điểm chạm. Bỏ chọn ca ở Inspector để không chồng 2 ngữ cảnh.</summary>
+    public void OpenWalkinDraft(WalkinDraft draft)
+    {
+        WalkinDraft = draft;
+        SelectedAppointment = null;
+        NotifyStateChanged();
+    }
+
+    /// <summary>Đóng popover walk-in (hủy/đã lưu xong). Chỉ re-render khi thật sự đang mở.</summary>
+    public void CloseWalkinDraft()
+    {
+        if (WalkinDraft is null) return;
+        WalkinDraft = null;
+        NotifyStateChanged();
+    }
+
+    /// <summary>Các ca của ĐÚNG thợ đang xét (để WalkinSlotAnalyzer soi overlap real-time).
+    /// null / không khớp thợ -> rỗng. Chỉ ca Confirmed mới chiếm chỗ thợ (mirror BuildSalonLoad).</summary>
+    public IReadOnlyList<AppointmentTimelineDto> NeighborsFor(Guid? staffId) =>
+        staffId is { } id
+            ? Appointments.Where(a => a.StaffId == id && a.Status == "Confirmed").ToList()
+            : [];
+
+    // ==========================================================
     // CƠ CHẾ ĐỒNG BỘ GIAO DIỆN
     // ==========================================================
     public event Action? OnStateChanged;
     public void NotifyStateChanged() => OnStateChanged?.Invoke();
 }
+
+/// <summary>
+/// (Ticket 10A) Ngữ cảnh 1 lần chạm ô trống để tạo walk-in nhanh. Mang thợ + giờ đã snap 15'
+/// (để bơm vào WalkinSlotAnalyzer + tạo ca) và toạ độ NEO popover cạnh ô chạm (AnchorTopPx theo
+/// TopPx của giờ đã snap; AnchorLeftPx/WidthPx = mép + bề ngang cột thợ trong vùng lưới).
+/// </summary>
+public sealed record WalkinDraft(
+    Guid StaffId,
+    DateTimeOffset StartTime,
+    string StaffName,
+    double AnchorTopPx,
+    double AnchorLeftPx,
+    double AnchorWidthPx);
 
 /// <summary>
 /// (Ticket 08) Phiếu chờ xác nhận cho một lần kéo-thả đổi giờ/thợ. Mang đủ dữ liệu để GHI
