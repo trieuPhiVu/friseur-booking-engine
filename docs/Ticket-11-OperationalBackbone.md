@@ -1,0 +1,117 @@
+# Ticket 11 — Xương sống Vận hành: Auth-Gate + Status-Wire + Notify (Betriebsrückgrat)
+
+> **Bối cảnh nghiệp vụ:** Live-Scheduler giờ đã mạnh phần *xếp lịch* — engine 3-pha, kéo-thả, walk-in 1-chạm (Ticket 10). Nhưng **cái loop tiệm chạm mỗi ngày** thì vẫn hở: (1) mở `http://…/scheduler` là **ai cũng điều phối được** — không đăng nhập, không khoá; (2) cuối ngày **không "đóng" được ca** — 3 nút Fertig/No-Show/Storno trong `AppointmentInspector` đang `disabled` (mockup), `noshowcount` không bao giờ tăng; (3) khách đặt online/điện thoại **không nhận xác nhận/nhắc lịch** — chỉ có 1 dòng `// TODO WhatsApp/SMS`. Ticket này gom 3 trụ "xương sống vận hành" thành 1 roadmap có thứ tự, biến cái board đẹp thành công cụ **dùng thật** ở quầy.
+>
+> Đây là **ticket epic (roadmap)** kiểu Ticket-07: chia 3 chặng độc lập, mỗi chặng ship được riêng. Chặng A trỏ về thiết kế sẵn có ở `Ticket-05`; B/C đặc tả mới. Vài quyết định còn **để ngỏ** (mô hình auth, provider notify) — chốt tại phiên thiết kế của từng chặng trước khi code.
+
+## 🎯 Mục tiêu tổng
+
+1. **Đóng vòng đời status** `Confirmed → Done/NoShow/Cancelled` xuyên Domain→App→UI (chặng A = thực thi `Ticket-05`).
+2. **Khoá cửa** `/scheduler` sau 1 lớp đăng nhập; **gắn actor thật** vào ActivityLog thay "Empfang" hardcode (chặng B).
+3. **Thông báo khách** (xác nhận lúc đặt + nhắc trước hẹn) qua 1 provider, có consent GDPR + template tiếng Đức (chặng C — thiết kế trước, code sau).
+4. Giữ pattern dự án: Domain thuần + `Result`; transaction **Serializable** ở Application; **optimistic UI + snap-back + broadcast SignalR**; **TDD** từng chặng; comment/console tiếng Việt; màu từ `SchedulerVisuals`.
+
+## 🚫 Ràng buộc
+
+- Chặng A **KHÔNG migration** (cột `status`, `noshowcount` đã có). Chặng B/C **có thể** thêm migration (bảng `app_users`/`outbox`) — thêm file `Scripts000N_*.sql` mới, **không sửa script đã chạy**.
+- Không phá single-tenant hiện tại; nhưng auth phải để **đường nâng cấp** multi-staff/RBAC về sau không phải đập đi.
+- Notify: **không** hard-code khoá API vào repo — đọc từ config/env (mẫu `ConnectionStrings__PostgresConnection`).
+
+## ✅ Chốt quyết định (phiên thiết kế) & Câu hỏi mở
+
+| # | Quyết định | Trạng thái |
+|---|---|---|
+| Q1 | **Thứ tự triển khai: A (status) → B (auth) → C (notify).** Status ROI cao nhất & gần xong; auth khoá cửa + cho log biết "ai"; notify là tảng ngoài lớn nhất. | ✅ chốt |
+| Q2 | **Status là thực thi nguyên `Ticket-05` (05A–05D).** Không thiết kế lại; chặng A của ticket này = "làm Ticket-05". | ✅ chốt |
+| Q3 | **Auth model:** `1 login chung cho iPad quầy` **hay** `mỗi thợ 1 tài khoản (RBAC)`? | ❓ MỞ — khuyến nghị **1-login** cho tiệm 3 người; RBAC khi cần log đích danh / chủ xem riêng. |
+| Q4 | **Notify provider:** WhatsApp Business API / SMS (Twilio, MessageBird…) / Email? Kênh nào là chính ở Đức? | ❓ MỞ — cần cân chi phí + verify số + consent. |
+| Q5 | **Walk-in không nằm trong luồng notify** (khách đứng ngay quầy). Chỉ ca Online/Phone mới gửi xác nhận/nhắc. | ✅ chốt (đề xuất) |
+
+---
+
+## 🔍 Trạng thái codebase (đã verify)
+
+| Trụ | Hiện tại | Khoảng hở |
+|---|---|---|
+| **Auth** | `0` — không `AddAuthentication`/`UseAuthentication`, không `[Authorize]`, không trang login. ActivityLog actor = `"Empfang"` hardcode (`SchedulerCoordinator`). | Toàn bộ: gate + login + session + actor. |
+| **Status** | Domain có `MarkAsNoShow`/`Cancel`; **thiếu** `MarkAsDone`. Read-side XONG (`SchedulerVisuals` da Done/NoShow/Cancelled, `TagesOverview` đếm Done). Nút Inspector `disabled`. `Customer.IncrementNoShow` là dead code. | Write-path: `UpdateStatusAsync` + `IncrementNoShowAsync` + `ChangeStatusAsync` + nối nút + ẩn Cancelled. → **đã đặc tả ở `Ticket-05`**. |
+| **Notify** | 1 dòng `// TODO Bắn Task ngầm gửi WhatsApp/SMS` trong `BookingService.CreateBookingAsync`. | Toàn bộ: provider client + consent + template + outbox + scheduler nhắc. |
+
+---
+
+## 🎫 Chặng A — Status write-path (thực thi Ticket-05)
+
+**Mục tiêu:** đóng vòng lặp hằng ngày — lễ tân bấm Fertig/No-Show/Storno ngay trên Inspector, lưới cập nhật tức thì mọi máy.
+
+**Phạm vi:** thực hiện đúng `docs/Ticket-05-StatusLifecycle.md` các chặng **05A→05D**:
+- 05A Domain: ➕ `Appointment.MarkAsDone()` (`Confirmed→Done`); rà guard `MarkAsNoShow`/`Cancel`.
+- 05B Persistence/App: ➕ `IAppointmentRepository.UpdateStatusAsync` (chỉ `SET status`), ➕ `ICustomerRepository.IncrementNoShowAsync`, ➕ `IAppointmentService.ChangeStatusAsync` (Serializable tx; NoShow ⇒ `+1 noshowcount` **cùng tx**).
+- 05C UI: bỏ `disabled` 3 nút `AppointmentInspector` + handler Coordinator optimistic/snap-back/broadcast; **ẩn hẳn ca `Cancelled`** khỏi `StaffColumns`.
+- 05D Khoá & regression: ca không-`Confirmed` không kéo-thả; không render nút cho ca đã chốt.
+
+**Tận dụng sẵn:** Ticket-08 (`BroadcastAppointmentsChangedAsync`, `PushActivity`), Ticket-10 (`CreateWalkinAsync` là mẫu optimistic+broadcast+log gần nhất).
+
+**Test chốt:** ma trận transition (Domain); `ChangeStatusAsync` Done không tăng no-show / NoShow có tăng cùng tx / transition sai không ghi (App, mock); Coordinator optimistic+broadcast+snap-back; `Cancelled` vắng mặt trong `StaffColumns`.
+
+> ⚠️ Chặng A **phải xong trước** nút "Fertig" mới có nghĩa, và trước khi chặng B gắn actor — vì log status change cần biết "ai bấm".
+
+---
+
+## 🎫 Chặng B — Auth-Gate (khoá `/scheduler` + actor thật)
+
+**Mục tiêu:** không đăng nhập thì không vào được màn điều phối; mọi thao tác ghi (kéo-thả, walk-in, đổi status) mang **tên người thật** thay "Empfang".
+
+### Hướng khuyến nghị (Q3 = 1-login) — nhỏ, đủ khoá, có đường lên RBAC
+- **Cookie authentication** thuần ASP.NET Core (không kéo cả ASP.NET Identity cho v1): `AddAuthentication(CookieAuthenticationDefaults…)` + `UseAuthentication/UseAuthorization` trong cả 2 host `Program.cs` (LandingPage + WebApi giữ đối xứng).
+- **1 credential chung** cho quầy: đọc từ config `Auth:CounterPasscode` (override env `Auth__CounterPasscode`), **hash** (không lưu plaintext). Trang `/login` (Blazor) nhận passcode → set cookie → redirect `/scheduler`.
+- **Gate:** `@attribute [Authorize]` trên `SchedulerPage` (+ layout); `SchedulerHub` yêu cầu auth. Ẩn màn public booking khỏi gate (khách vẫn đặt online tự do).
+- **Actor vào log:** thêm `ICurrentUser` (đọc `HttpContext.User`/claim) inject vào `SchedulerCoordinator`; thay literal `"Empfang"` ở `PushActivity`/`CreateWalkinAsync`/status-change bằng tên actor. Mặc định vẫn "Empfang" nếu login chung không mang tên.
+
+### Đường nâng cấp (Q3 = RBAC, để ngỏ)
+- Bảng `app_users(id, username, passhash, role, staffid?)` (migration mới) + map user↔staff → log đích danh + sau này lọc "ca của tôi". Cookie/claim giữ nguyên interface `ICurrentUser` nên **chặng B không phải viết lại**.
+
+### Test chốt
+- Truy cập `/scheduler` chưa login → redirect `/login` (integration/gate test).
+- Sai passcode → không set cookie; đúng → vào được.
+- `ICurrentUser` bơm đúng actor vào `ActivityLogEntry` (thay "Empfang").
+
+---
+
+## 🎫 Chặng C — Notify (thiết kế trước, code sau)
+
+**Mục tiêu:** khách Online/Phone nhận **xác nhận** lúc đặt và **nhắc lịch** trước hẹn (giảm no-show) — độ tin cậy cao, không chặn luồng tạo ca.
+
+### Kiến trúc đề xuất (Outbox + background sender — không gửi đồng bộ trong request)
+- **Outbox pattern:** ghi bản ghi `notification_outbox(id, appointmentid, channel, recipient, template, payload, status, scheduledat, sentat, attempts)` **trong cùng tx tạo ca** → không mất thông báo nếu provider chết; không làm chậm booking.
+- **Background sender:** `IHostedService`/scheduler (cân nhắc Hangfire như TODO gốc) quét outbox `Pending`/tới hạn → gọi provider → cập nhật `Sent`/`Failed` + retry backoff.
+- **Provider adapter** `INotificationSender` (interface Domain/App) — cắm WhatsApp/SMS/Email tuỳ Q4; khoá API từ config.
+- **2 loại message:** (a) `Confirmation` ngay sau `CreateBookingAsync` commit; (b) `Reminder` lên lịch `scheduledat = start − N giờ`.
+
+### Consent & GDPR (bắt buộc trước khi bật)
+- Chỉ gửi khi khách **opt-in** (thêm cờ consent lúc đặt online); template tiếng Đức có link huỷ/quản-lý; lưu bằng chứng consent.
+- Walk-in: **không gửi** (Q5) — không thu số bắt buộc.
+
+### Câu hỏi cần chốt trước code (Q4)
+- Kênh chính: WhatsApp Business (đắt/verify) vs SMS (rẻ/phổ quát) vs Email (miễn phí/tỷ lệ mở thấp)?
+- Provider cụ thể + ngân sách + số gửi đã verify?
+- Khoảng nhắc (24h? 2h?) và có nhắc 2 lần không?
+
+### Test chốt (khi code)
+- Tạo ca Online → 1 bản ghi outbox `Confirmation` + 1 `Reminder` (đúng `scheduledat`); tạo Walk-in → **0** outbox.
+- Sender: `Pending` tới hạn → gọi adapter (mock) → `Sent`; adapter lỗi → `Failed` + tăng `attempts`, không mất bản ghi.
+
+---
+
+## ✔️ Acceptance Criteria (toàn ticket)
+
+1. **A:** Lễ tân bấm Fertig/No-Show/Storno trên Inspector → status đổi thật, No-Show `+1 noshowcount`, ca Cancelled biến khỏi lưới, mọi máy tự cập nhật; ca đã chốt không kéo-thả/không hiện nút.
+2. **B:** Vào `/scheduler` khi chưa login → chuyển `/login`; đăng nhập đúng mới vào; mọi dòng ActivityLog mang actor thật (không còn "Empfang" hardcode nếu login mang tên).
+3. **C (khi bật):** ca Online/Phone opt-in nhận xác nhận + nhắc đúng hạn; walk-in không gửi; provider chết không làm hỏng tạo ca (outbox retry).
+4. Toàn bộ test cũ + mới xanh; chặng A không migration; B/C migration (nếu có) là file mới, không sửa script cũ.
+
+## 🔗 Liên quan
+
+- **`Ticket-05-StatusLifecycle`** — thiết kế chi tiết chặng A (05A–05D).
+- **`Ticket-08-ActivityLog-DragConfirm`** — `ActivityLogEntry`/`PushActivity`/`BroadcastAppointmentsChangedAsync` (actor gắn ở chặng B).
+- **`Ticket-10-QuickWalkinBooking`** — mẫu optimistic+broadcast+log gần nhất (`CreateWalkinAsync`); walk-in ngoài luồng notify (Q5).
+- **Salon Ops Gaps** (memory) — ticket này là hiện thực hoá 3 P0: auth / đổi status / thông báo.
