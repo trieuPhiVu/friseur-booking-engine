@@ -25,6 +25,7 @@
 | Q2 | **Preset = Top-N theo `sortorder`.** | Repo đã `ORDER BY sortorder, name`. Lấy N (mặc định 8) dịch vụ đầu. Anh chủ chỉnh thứ tự = chỉnh chip. Zero query mới. |
 | Q3 | **±15m cộng/bớt vào pha Service (active).** | Chỉnh thẳng `ServiceMinutes`. Với chip đơn pha (Cắt, Gội Sấy — không có Ủ) đây là toàn bộ thời lượng. Sàn = 15′, không âm. |
 | Q4 | **Popover NEO tại điểm chạm.** | Absolute theo `AnchorTopPx/LeftPx`, auto-flip khi tràn mép viewport. |
+| Q5 | **Lệch vai thợ → CHẶN HẲN (khác double-book).** | Cắt trên ghế `iscutting=false` / hóa chất trên `ischemical=false` là `StaffNotCapable` — hard-constraint mà **AdminOverride KHÔNG nới** (mirror `TargetStaffAllows`). Popover khoá Save + banner rose "Falscher Mitarbeiter", tránh ca "tạo rồi biến mất" khi server re-validate từ chối. Double-book (Q1) vẫn cho ghi; lệch vai thì không. |
 
 ---
 
@@ -189,9 +190,9 @@ Ráp vào `SchedulerPage.razor` cạnh các modal cũ:
 | Chặng | Nội dung | Test chốt |
 |---|---|---|
 | **10A** | `TimeFromClickY` (snap 15′) + JS bắt click ô trống + `OnEmptySlotClickAsync` map `(StaffId, StartTime)` + `WalkinDraft` mở/đóng trên `SchedulerState`. | `TimelineLayoutTests`: click Y ↦ StartTime snap 15′ đúng (kể cả DST). |
-| **10B** | `WalkinPresetDto` + `GetWalkinPresetsAsync(take)` Top-N sortorder. Bơm vào `SchedulerState.WalkinPresets`. | Test service: trả đúng N, đúng thứ tự sortorder, phân rã pha đúng. |
-| **10C** | `WalkinSlotAnalyzer` thuần + unit test 3 nhánh (Passt / Eingeschoben / Double-booked) + `MaxActiveMinutes`. | `WalkinSlotAnalyzerTests`: lồng pha Ủ, đè active, sát ca kế, sát giờ đóng. Đối chiếu số liệu với `PackLanesWithPhases`. |
-| **10D** | `QuickWalkinPopover.razor` neo điểm chạm + chip + ±15 + banner live + CTA đổi màu. Ráp vào `SchedulerPage`. | bUnit (nếu có) / kiểm tay iPad: chip → banner đổi, ±15 đổi số & màu, click-ngoài đóng. |
+| **10B** ✅ | `WalkinPresetDto` + `GetWalkinPresetsAsync(take)` Top-N sortorder. Bơm vào `SchedulerState.WalkinPresets`. | `GetWalkinPresets_ServiceTests` (8): đúng N, giữ thứ tự repo, phân rã pha, biên (rỗng/lỗi/take vượt/take≤0). |
+| **10C** ✅ | `WalkinSlotAnalyzer` thuần + unit test 3 nhánh (Passt / Eingeschoben / Double-booked) + `MaxActiveMinutes`. | `WalkinSlotAnalyzerTests`: lồng pha Ủ, đè active, sát ca kế, sát giờ đóng. Đối chiếu số liệu với `PackLanesWithPhases`. |
+| **10D** ✅ | `QuickWalkinPopover.razor` neo điểm chạm + chip + ±15 + banner live + CTA đổi màu + chặn lệch vai (Q5). Logic ±15 tách ra `WalkinEditState` thuần. Ráp vào `SchedulerGrid` (trong `[data-grid-area]`) ← `SchedulerPage`. | `WalkinEditStateTests` (10): chọn chip, ±15 sàn 15′, +15 không trần, đổi chip reset delta. Kiểm tay iPad phần render. |
 | **10E** | `Appointment.CreateWalkIn` + repo `bookingsource='WalkIn'` + `CreateWalkinBookingAsync` (AdminOverride, cho double-book) + `SchedulerCoordinator.CreateWalkinAsync` + broadcast SignalR. | Service test: ghi `iswalkin=true`+`WalkIn`; double-book VẪN ghi; re-validate Serializable; máy khác nhận `AppointmentsChanged`. |
 
 ---
@@ -206,6 +207,29 @@ Ráp vào `SchedulerPage.razor` cạnh các modal cũ:
 6. Ca lưu có `iswalkin=true`, `bookingsource='WalkIn'`, badge "Walk-in" amber hiện đúng.
 7. Máy khác đang mở cùng ngày tự reload qua SignalR.
 8. Toàn bộ test cũ vẫn xanh; không có migration mới.
+
+## 📌 Chi tiết triển khai (10A–10D — ĐÃ CODE) & còn lại 10E
+
+> Trạng thái: **10A/10B/10C/10D xong**, build + test xanh (Domain 72 + Tests 226). Chỉ còn **10E persistence**.
+
+### 10B — Preset backend (thứ tự & phân rã pha)
+- `Application/DTOs/WalkinPresetDto.cs` — `record` phơi **từng pha** (`ServiceMinutes/WaitingMinutes/StylingMinutes/BufferMinutes` + `IsChemical/IsCutting/DisplayPrice`) + `TotalMinutes` computed. Khác `PublicServiceDto` (chỉ có tổng) vì popover cần chỉnh riêng pha Service (Q3) và Analyzer cần mốc pha.
+- `IPublicCatalogService.GetWalkinPresetsAsync(int take = 8)`: gọi `hairRepository.GetAllAsync()` (đã `ORDER BY sortorder ASC, name…`) rồi **chỉ `.Take(N)` + map** — Top-N theo đúng thứ tự anh chủ đã sắp, **zero query mới**. `take ≤ 0 → rỗng` (chặn rác); repo lỗi → **propagate `Failure`** (không nuốt).
+- Nạp **1 lần/phiên** qua `SchedulerCoordinator.EnsureWalkinPresetsAsync()` trong `InitializeAsync` (idempotent; lỗi repo → giữ rỗng, popover báo "Keine Dienste verfügbar" chứ không sập). Coordinator ctor **+1 dependency `IPublicCatalogService`**.
+
+### 10D — Popover (neo, state, banner, chặn vai)
+- **Vị trí render:** popover đặt **TRONG `[data-grid-area]`** (phần tử `position:relative`) chứ không ở page-level, vì `AnchorTopPx = TimelineLayout.TopPx(start)` và `AnchorLeftPx` là **toạ độ nội-dung của lưới**. Đặt ở đây thì `top/left` absolute khớp đúng ô đã chạm và **cuộn theo lưới**. Bọc `@if (WalkinDraft is …)` trong `SchedulerGrid` → **mỗi lần chạm ô mới = instance mới** (reset sạch state chỉnh sửa, `firstRender` chạy lại để focus ESC).
+- **Đóng:** backdrop `fixed inset-0 z-40` bắt click-ngoài; card `absolute z-50` + `@onclick:stopPropagation`; **ESC** qua `_card.FocusAsync()` (firstRender) + `@onkeydown`. Đây là **pattern ESC đầu tiên** của dự án (trước giờ chỉ có backdrop/✕).
+- **Auto-flip:** hiện chỉ **flip DỌC** thuần-CSS (`openUp` khi `AnchorTopPx > GridHeightPx*0.55` → `translateY(-100%)`), tránh tràn mép dưới. **Flip NGANG chưa làm** — cần đo viewport nên để JS refinement (đã ghi chú trong code).
+- **State chỉnh sửa tách khỏi razor:** `WalkinEditState` (thuần, không I/O, unit-test không cần bUnit):
+  - `SelectPreset` reset delta; `Increase()` **luôn cho tăng** (không trần — banner lo cảnh báo, Q1); `Decrease()` chặn tại **sàn pha Service 15′** (`CanDecrease = EffectiveServiceMinutes − 15 ≥ 15`).
+  - Phân biệt **`EffectiveTotalMinutes`** (hiển thị + đưa vào `WalkinSlotAnalyzer`) vs **`EffectiveServiceMinutes`** (delta chỉ vào pha Service — đưa vào backend override ở 10E). Chip đơn pha thì hai số bằng nhau.
+- **Banner LIVE** (`SchedulerVisuals.WalkinBannerInfo(WalkinFit)`): 🟢 emerald "Passt — {N}m frei" / 🟡 amber "Wird eingeschoben" / 🔴 rose "Überschneidet aktive Phase (+{x}m)". CTA đổi màu + nhãn "Trotzdem speichern" khi `OverlapsActive`.
+- **Chặn lệch vai (Q5):** `WalkinDraft` mang thêm `StaffIsCutting/StaffIsChemical` (Coordinator bơm từ `AllStaff` khi chạm ô). Popover tính `_capabilityMismatch` (mirror `TargetStaffAllows`): preset cắt trên thợ không-cắt / hóa chất trên thợ không-hóa-chất → banner rose "Falscher Mitarbeiter" + **khoá Save**. Khác double-book: lệch vai là bất khả nên chặn hẳn.
+- **Speichern (10D là seam):** `SchedulerCoordinator.CreateWalkinAsync(WalkinConfirmRequest, ct)` hiện **chỉ đóng popover + đẩy 1 dòng ActivityLog** "Walk-in angelegt". **Chưa ghi DB** — có sẵn `// TODO (10E)` đúng chỗ. `WalkinConfirmRequest(StaffId, StaffName, StartTime, Preset, EffectiveServiceMinutes, OverlapsActive)`.
+
+### 10E — CÒN LẠI (persistence)
+Thay phần stub trong `CreateWalkinAsync` bằng: `Appointment.CreateWalkIn(isWalkIn:true)` → repo insert set `bookingsource='WalkIn'` → `IBookingService.CreateWalkinBookingAsync` (`AdminOverride`, **cho double-book** nhưng **giữ hard-constraint vai thợ**, Serializable tx, pha Service từ `EffectiveServiceMinutes`) → optimistic add vào `state.Appointments` + `BroadcastAppointmentsChangedAsync`.
 
 ## 🔗 Liên quan
 

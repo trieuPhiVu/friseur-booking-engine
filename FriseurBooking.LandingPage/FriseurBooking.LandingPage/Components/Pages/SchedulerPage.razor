@@ -62,7 +62,12 @@
                            CurrentTime="_currentTime"
                            Preview="State.DragPreview"
                            SelectedAppointmentId="State.SelectedAppointment?.AppointmentId"
-                           OnAppointmentSelected="Coordinator.ShowDetail" />
+                           OnAppointmentSelected="Coordinator.ShowDetail"
+                           WalkinDraft="State.WalkinDraft"
+                           WalkinPresets="State.WalkinPresets"
+                           WalkinNeighbors="State.NeighborsFor(State.WalkinDraft?.StaffId)"
+                           OnWalkinConfirm="req => Coordinator.CreateWalkinAsync(req, _pageToken)"
+                           OnWalkinCancel="Coordinator.CancelWalkin" />
         </div>
 
         @* Cột Phải = Inspector Panel ĐỘNG 2-in-1, tự lấp 100% chiều cao cột. Cả 2 nhánh TỰ là <aside>

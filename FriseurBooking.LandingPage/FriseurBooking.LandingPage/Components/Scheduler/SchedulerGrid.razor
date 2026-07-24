@@ -1,4 +1,5 @@
 @namespace FriseurBooking.LandingPage.Components.Scheduler
+@using FriseurBooking.Application.DTOs
 @using FriseurBooking.Domain.Entities.DTOs
 @using FriseurBooking.LandingPage.States
 
@@ -181,6 +182,18 @@
                         staffIndex++;
                     }
                 </div>
+
+                @* (Ticket 10D) Quick Walk-in Popover — NEO tại điểm chạm ô trống. Đặt TRONG [data-grid-area]
+                   (position:relative) để top/left absolute (AnchorTopPx/LeftPx) khớp đúng ô & cuộn theo lưới.
+                   Bọc @if -> mỗi lần chạm ô mới là 1 instance MỚI: _edit reset sạch + firstRender focus ESC chạy lại. *@
+                @if (WalkinDraft is { } walkin)
+                {
+                    <QuickWalkinPopover Draft="walkin"
+                                        Presets="WalkinPresets"
+                                        Neighbors="WalkinNeighbors"
+                                        OnConfirm="OnWalkinConfirm"
+                                        OnCancel="OnWalkinCancel" />
+                }
             </div>
         </div>
     </div>
@@ -200,6 +213,14 @@
 
     // Bóng ma kéo-thả (02b) do SchedulerState bơm xuống (state.DragPreview). null = không kéo.
     [Parameter] public AppointmentPreview? Preview { get; set; }
+
+    // (Ticket 10D) Quick Walk-in — ngữ cảnh điểm chạm + preset + ca lân cận + callback, bơm từ SchedulerPage.
+    // null Draft = popover ẩn. Render TRONG lưới để neo đúng toạ độ ô đã chạm.
+    [Parameter] public WalkinDraft? WalkinDraft { get; set; }
+    [Parameter] public IReadOnlyList<WalkinPresetDto> WalkinPresets { get; set; } = [];
+    [Parameter] public IReadOnlyList<AppointmentTimelineDto> WalkinNeighbors { get; set; } = [];
+    [Parameter] public EventCallback<WalkinConfirmRequest> OnWalkinConfirm { get; set; }
+    [Parameter] public EventCallback OnWalkinCancel { get; set; }
 
     // (06H) Thụt lề card khỏi vách cột — hiệu ứng "mx-1.5" nhưng làm qua TOÁN VỊ TRÍ (card absolute),
     // KHÔNG dùng margin: card thở khỏi ranh giới cột sẫm -> nổi khối rõ, thay khe 2px cũ (BlockGapPx/2).

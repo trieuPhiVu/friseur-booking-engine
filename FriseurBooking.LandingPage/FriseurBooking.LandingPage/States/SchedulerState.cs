@@ -1,3 +1,4 @@
+using FriseurBooking.Application.DTOs;
 using FriseurBooking.Domain.Contexts;
 using FriseurBooking.Domain.Entities.DTOs;
 using FriseurBooking.Domain.Enums;
@@ -277,6 +278,12 @@ public class SchedulerState
     // Popover đóng = xóa phiếu; Save (10E) mới ghi DB qua Coordinator.
     // ==========================================================
 
+    /// <summary>
+    /// (Ticket 10B) Danh sách preset dịch vụ 1-chạm (Top-N theo sortorder) nuôi các chip trên popover.
+    /// Nạp 1 LẦN lúc khởi động (ít đổi) qua <c>SchedulerCoordinator</c> -> <c>IPublicCatalogService</c>.
+    /// </summary>
+    public IReadOnlyList<WalkinPresetDto> WalkinPresets { get; set; } = [];
+
     /// <summary>Điểm chạm ô trống đang mở popover walk-in (null = popover ẩn).</summary>
     public WalkinDraft? WalkinDraft { get; private set; }
 
@@ -321,7 +328,22 @@ public sealed record WalkinDraft(
     string StaffName,
     double AnchorTopPx,
     double AnchorLeftPx,
-    double AnchorWidthPx);
+    double AnchorWidthPx,
+    bool StaffIsCutting = true,     // (Ticket 10D) năng lực thợ cột đã chạm — popover chặn preset lệch vai
+    bool StaffIsChemical = true);   // (mặc định true để không phá call-site cũ; Coordinator luôn bơm đúng cờ)
+
+/// <summary>
+/// (Ticket 10D) Phiếu XÁC NHẬN tạo walk-in mà <c>QuickWalkinPopover</c> bắn ra khi lễ tân bấm
+/// "Speichern": mang thợ + giờ đã snap + preset đã chọn + pha Service SAU ±15' (Q3 — 10E override khi
+/// <c>CreateFromMinutes</c>) + cờ đè-active (Q1 — vẫn ghi nhưng đánh dấu double-book).
+/// </summary>
+public sealed record WalkinConfirmRequest(
+    Guid StaffId,
+    string StaffName,
+    DateTimeOffset StartTime,
+    WalkinPresetDto Preset,
+    int EffectiveServiceMinutes,   // pha Service sau khi ±15' (sàn 15')
+    bool OverlapsActive);          // đè pha active ca cũ -> double-book (cờ cảnh báo + Skin rose khi render)
 
 /// <summary>
 /// (Ticket 08) Phiếu chờ xác nhận cho một lần kéo-thả đổi giờ/thợ. Mang đủ dữ liệu để GHI

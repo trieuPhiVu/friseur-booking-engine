@@ -28,6 +28,41 @@ public static class SchedulerVisuals
     }
 
     /// <summary>
+    /// (Ticket 10D) Accent-bar cho chip PRESET walk-in — soi gương <see cref="ServiceAccent"/> nhưng nhận
+    /// cờ năng lực trực tiếp (chip chưa là ca thật): Cắt/Tạo kiểu = sky-400, Hóa chất = purple-400,
+    /// Dưỡng/Gội/Sấy = emerald-400.
+    /// </summary>
+    public static string PresetAccent(bool isCutting, bool isChemical)
+    {
+        if (isCutting) return "bg-sky-400";
+        if (isChemical) return "bg-purple-400";
+        return "bg-emerald-400";
+    }
+
+    /// <summary>
+    /// (Ticket 10D) 3 nhánh banner LIVE của Quick Walk-in Popover, map thẳng từ <see cref="WalkinFit"/>:
+    ///  • 🟢 Ok           -> emerald, "Passt — {N}m frei" (còn N phút trống trước pha active kế / giờ đóng cửa).
+    ///  • 🟡 Nested       -> amber,   "Wird eingeschoben (Einwirkzeit)" (lồng gọn pha Ủ ca cũ -> render Eingeschoben).
+    ///  • 🔴 DoubleBooked -> rose,    "⚠ Überschneidet aktive Phase (+{x}m)" (đè pha active -> vẫn ghi, cờ trùng lịch Q1).
+    /// Trả (chữ banner, class khối banner, class chấm màu) — chuỗi Tailwind LITERAL để bộ dò purge quét được.
+    /// </summary>
+    public static (string Text, string ContainerClass, string DotClass) WalkinBannerInfo(WalkinFit fit) => fit.Banner switch
+    {
+        WalkinBanner.DoubleBooked => (
+            $"Überschneidet aktive Phase (+{fit.OverflowMinutes}m)",
+            "bg-rose-50 border border-rose-300 text-rose-700",
+            "bg-rose-500"),
+        WalkinBanner.Nested => (
+            "Wird eingeschoben (Einwirkzeit)",
+            "bg-amber-50 border border-amber-300 text-amber-800",
+            "bg-amber-500"),
+        _ => (
+            $"Passt — {fit.MaxActiveMinutes}m frei",
+            "bg-emerald-50 border border-emerald-300 text-emerald-800",
+            "bg-emerald-500"),
+    };
+
+    /// <summary>
     /// (Spec Customer Info) Màu CHỮ cho avatar viết-tắt (KHÔNG nền tròn) — suy TỪ tên đã ẩn danh qua
     /// hash ổn định để mỗi khách một tông cố định giữa các lần render. Palette bám spec
     /// (blue/fuchsia/emerald/amber/rose-600); rỗng -> slate-500 trung tính.

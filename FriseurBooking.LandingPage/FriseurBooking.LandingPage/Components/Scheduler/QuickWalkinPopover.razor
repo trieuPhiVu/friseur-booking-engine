@@ -1,0 +1,194 @@
+@namespace FriseurBooking.LandingPage.Components.Scheduler
+@using FriseurBooking.Application.DTOs
+@using FriseurBooking.Domain.Entities.DTOs
+@using FriseurBooking.LandingPage.States
+
+@* ============================================================================================
+   Ticket 10D — QUICK WALK-IN POPOVER: 1-chạm tạo lịch khách vãng lai, NEO tại điểm chạm ô trống.
+   Sống TRONG [data-grid-area] (position:relative) nên toạ độ absolute (AnchorTopPx/LeftPx) khớp
+   đúng ô đã chạm & cuộn theo lưới. Chọn 1 chip preset -> (tuỳ ý ±15') -> banner LIVE (🟢/🟡/🔴)
+   -> Speichern. State chỉnh sửa nằm ở WalkinEditState (thuần, đã unit-test); bộ não overlap ở
+   WalkinSlotAnalyzer. Component chỉ dựng UI + bắn WalkinConfirmRequest lên Coordinator.
+   ============================================================================================ *@
+
+@if (Draft is { } d)
+{
+    @* Nền trong suốt bắt click-NGOÀI -> đóng (KHÔNG mờ toàn màn như modal — vì neo điểm chạm). *@
+    <div class="fixed inset-0 z-40" @onclick="Cancel"></div>
+
+    @* Phiếu neo tại điểm chạm; @ref để bắt phím ESC; stopPropagation để click TRONG phiếu không tự đóng. *@
+    <div @ref="_card" tabindex="-1" @onkeydown="HandleKeyDown" @onclick:stopPropagation="true"
+         class="absolute z-50 w-72 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl focus:outline-none"
+         style="@PopoverStyle(d)"
+         role="dialog" aria-modal="true" aria-label="Walk-in anlegen">
+
+        @* ---------- Header: thợ + giờ đã snap ---------- *@
+        <div class="flex items-start justify-between gap-2 border-b border-slate-100 bg-slate-50 px-3 py-2">
+            <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                    <span class="shrink-0 rounded bg-amber-100/80 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">Walk-in</span>
+                    <span class="truncate text-xs font-semibold text-slate-700">@d.StaffName</span>
+                </div>
+                <div class="mt-0.5 font-mono text-sm font-black tabular-nums leading-none text-slate-900">@d.StartTime.ToString("HH:mm")</div>
+            </div>
+            <button type="button" @onclick="Cancel"
+                    class="shrink-0 rounded p-0.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                    aria-label="Schließen">✕</button>
+        </div>
+
+        @* ---------- Chips preset (Top-N theo sortorder) ---------- *@
+        <div class="px-3 py-2">
+            @if (Presets.Count == 0)
+            {
+                <p class="py-1 text-xs text-slate-400">Keine Dienste verfügbar.</p>
+            }
+            else
+            {
+                <div class="flex flex-col gap-1.5">
+                    @foreach (var p in Presets)
+                    {
+                        var isSel = _edit.Selected?.Id == p.Id;
+                        <button type="button" @onclick="() => SelectPreset(p)"
+                                class="flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition-all active:scale-[0.98]
+                                       @(isSel
+                                           ? "border-slate-900 bg-slate-50 ring-2 ring-slate-900"
+                                           : "border-slate-200 hover:border-slate-300 hover:bg-slate-50")">
+                            <span class="h-6 w-1 shrink-0 rounded-full @SchedulerVisuals.PresetAccent(p.IsCutting, p.IsChemical)"></span>
+                            <span class="flex min-w-0 flex-1 flex-col leading-tight">
+                                <span class="truncate text-xs font-semibold text-slate-800">@p.Name</span>
+                                <span class="text-[10px] font-medium tabular-nums text-slate-400">
+                                    @p.TotalMinutes min@(string.IsNullOrWhiteSpace(p.DisplayPrice) ? "" : $" · {p.DisplayPrice}")
+                                </span>
+                            </span>
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+
+        @* ---------- ±15' + banner LIVE + CTA (chỉ hiện khi đã chọn 1 chip) ---------- *@
+        @if (_edit.HasSelection)
+        {
+            <div class="flex items-center justify-between gap-2 border-t border-slate-100 px-3 py-2">
+                <span class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Dauer</span>
+                <div class="flex items-center gap-2">
+                    <button type="button" @onclick="Decrease" disabled="@(!_edit.CanDecrease)"
+                            class="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-sm font-bold text-slate-700 transition-all hover:bg-slate-100 active:scale-90 disabled:cursor-not-allowed disabled:opacity-30"
+                            aria-label="15 Minuten weniger">−</button>
+                    <span class="min-w-[3.75rem] text-center font-mono text-sm font-bold tabular-nums text-slate-900">
+                        @_edit.EffectiveTotalMinutes<span class="text-[10px] font-medium text-slate-400"> min</span>
+                    </span>
+                    <button type="button" @onclick="Increase"
+                            class="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-sm font-bold text-slate-700 transition-all hover:bg-slate-100 active:scale-90"
+                            aria-label="15 Minuten mehr">+</button>
+                </div>
+            </div>
+
+            @* Banner: LỆCH VAI thợ (hard-constraint, KHÔNG override được) chặn trước; nếu không mới xét overlap thời gian. *@
+            @if (_capabilityMismatch)
+            {
+                <div class="mx-3 mb-2 flex items-center gap-2 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1.5 text-rose-700">
+                    <span class="h-2 w-2 shrink-0 rounded-full bg-rose-500"></span>
+                    <span class="text-[11px] font-semibold leading-tight">Falscher Mitarbeiter — @Draft?.StaffName kann diesen Dienst nicht</span>
+                </div>
+            }
+            else
+            {
+                var banner = SchedulerVisuals.WalkinBannerInfo(_fit);
+                <div class="mx-3 mb-2 flex items-center gap-2 rounded-lg px-2.5 py-1.5 @banner.ContainerClass">
+                    <span class="h-2 w-2 shrink-0 rounded-full @banner.DotClass"></span>
+                    <span class="text-[11px] font-semibold leading-tight">@banner.Text</span>
+                </div>
+            }
+
+            <div class="border-t border-slate-100 bg-slate-50 px-3 py-2">
+                <button type="button" @onclick="Save" disabled="@_capabilityMismatch"
+                        class="flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:active:scale-100
+                               @(_capabilityMismatch
+                                   ? "bg-slate-300"
+                                   : _fit.OverlapsActive
+                                       ? "bg-rose-600 hover:bg-rose-700 focus-visible:ring-rose-400"
+                                       : "bg-slate-900 hover:bg-slate-800 focus-visible:ring-slate-400")">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M20 6 9 17l-5-5" />
+                    </svg>
+                    @(_capabilityMismatch ? "Nicht möglich" : _fit.OverlapsActive ? "Trotzdem speichern" : "Speichern")
+                </button>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>Ngữ cảnh điểm chạm (null = ẩn) — pattern state-object giống DragConfirmModal.Pending.</summary>
+    [Parameter, EditorRequired] public WalkinDraft? Draft { get; set; }
+
+    /// <summary>Preset dịch vụ 1-chạm (Top-N sortorder) — State cấp sẵn từ 10B.</summary>
+    [Parameter] public IReadOnlyList<WalkinPresetDto> Presets { get; set; } = [];
+
+    /// <summary>Ca CÙNG thợ đang xét để WalkinSlotAnalyzer soi overlap real-time (State.NeighborsFor).</summary>
+    [Parameter] public IReadOnlyList<AppointmentTimelineDto> Neighbors { get; set; } = [];
+
+    /// <summary>Lễ tân bấm "Speichern" -> bắn phiếu tạo ca lên Coordinator (10E ghi DB).</summary>
+    [Parameter] public EventCallback<WalkinConfirmRequest> OnConfirm { get; set; }
+
+    /// <summary>Đóng popover (ESC / click-ngoài / ✕) -> Coordinator.CancelWalkin.</summary>
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    // Trạng thái chỉnh sửa (thuần, đã unit-test): preset đang chọn + delta ±15.
+    private readonly WalkinEditState _edit = new();
+
+    // Neo focus để phím ESC bắt được (dự án chưa có pattern ESC nào khác).
+    private ElementReference _card;
+
+    // Bộ não overlap real-time — tính lại mỗi lần đổi chip / ±15 (thuần, không round-trip DB).
+    private WalkinFit _fit => WalkinSlotAnalyzer.Analyze(
+        Draft?.StartTime ?? default, _edit.EffectiveTotalMinutes, Neighbors);
+
+    // Preset đã chọn có LỆCH VAI thợ cột không? Cắt cần thợ iscutting; hóa chất cần ischemical.
+    // Đây là HARD-CONSTRAINT engine KHÔNG nới cho Admin (mirror SchedulerCoordinator.TargetStaffAllows) ->
+    // lệch vai thì server chắc chắn từ chối -> chặn Save ngay ở popover thay vì để ca "tạo rồi biến mất".
+    private bool _capabilityMismatch => Draft is { } d && _edit.Selected is { } p
+        && ((p.IsCutting && !d.StaffIsCutting) || (p.IsChemical && !d.StaffIsChemical));
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && Draft is not null)
+        {
+            // Focus phiếu để @onkeydown (ESC) hoạt động ngay khi vừa mở.
+            try { await _card.FocusAsync(); }
+            catch { /* circuit chưa sẵn sàng -> bỏ qua, không chặn render */ }
+        }
+    }
+
+    private void SelectPreset(WalkinPresetDto preset) => _edit.SelectPreset(preset);
+    private void Increase() => _edit.Increase();
+    private void Decrease() => _edit.Decrease();
+
+    private Task HandleKeyDown(KeyboardEventArgs e)
+        => e.Key == "Escape" ? OnCancel.InvokeAsync() : Task.CompletedTask;
+
+    private Task Cancel() => OnCancel.InvokeAsync();
+
+    private async Task Save()
+    {
+        // Chưa chọn preset / lệch vai thợ -> không tạo (CTA đã khoá; đây là chốt chặn phòng thủ).
+        if (Draft is not { } d || _edit.Selected is not { } preset || _capabilityMismatch) return;
+
+        await OnConfirm.InvokeAsync(new WalkinConfirmRequest(
+            d.StaffId, d.StaffName, d.StartTime, preset,
+            _edit.EffectiveServiceMinutes, _fit.OverlapsActive));
+    }
+
+    // Neo tại điểm chạm; LẬT LÊN khi ô nằm nửa dưới lưới để phiếu không tràn mép dưới (auto-flip dọc,
+    // thuần CSS — flip ngang cần đo viewport nên để JS refinement sau). +4px hở nhẹ khỏi mép cột.
+    private string PopoverStyle(WalkinDraft d)
+    {
+        var top = TimelineLayout.Px(d.AnchorTopPx);
+        var left = TimelineLayout.Px(d.AnchorLeftPx + 4);
+        var openUp = d.AnchorTopPx > TimelineLayout.GridHeightPx * 0.55;
+        return openUp
+            ? $"top:{top}px;left:{left}px;transform:translateY(calc(-100% - 8px));"
+            : $"top:{top}px;left:{left}px;transform:translateY(8px);";
+    }
+}

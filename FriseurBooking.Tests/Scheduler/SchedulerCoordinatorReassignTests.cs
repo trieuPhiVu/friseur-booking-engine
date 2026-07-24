@@ -27,6 +27,7 @@ public class SchedulerCoordinatorReassignTests
     private readonly SchedulerState _state = new();
     private readonly Mock<IAppointmentService> _apptServiceMock = new();
     private readonly Mock<IStaffService> _staffServiceMock = new();
+    private readonly Mock<IPublicCatalogService> _catalogServiceMock = new();
     private readonly Mock<IDateTimeProvider> _dateTimeMock = new();
     private readonly Mock<IClientProxy> _clientProxyMock = new();
     private readonly Mock<IHubContext<SchedulerHub>> _hubContextMock = new();
@@ -55,6 +56,7 @@ public class SchedulerCoordinatorReassignTests
             _state,
             _apptServiceMock.Object,
             _staffServiceMock.Object,
+            _catalogServiceMock.Object,
             _hubContextMock.Object,
             _dateTimeMock.Object);
     }

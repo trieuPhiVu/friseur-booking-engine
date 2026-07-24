@@ -23,6 +23,7 @@ public class SchedulerCoordinator(
     SchedulerState state,
     IAppointmentService appointmentService,
     IStaffService staffService,
+    IPublicCatalogService publicCatalogService,
     IHubContext<SchedulerHub> schedulerHub,
     IDateTimeProvider dateTimeProvider) : IDisposable
 {
@@ -36,9 +37,23 @@ public class SchedulerCoordinator(
         state.SelectedDate = DateOnly.FromDateTime(dateTimeProvider.GetBerlinNow());
         await LoadAsync(cancellationToken);
 
+        // (Ticket 10B) Nạp preset walk-in 1 LẦN cho phiên (ít đổi) — nuôi các chip trên QuickWalkinPopover.
+        await EnsureWalkinPresetsAsync();
+
         // (Ticket 08) Gieo dòng chảy hoạt động 1 lần cho phiên (không đè khi đã có log thật đẩy vào).
         if (state.ActivityLog.Count == 0)
             state.SeedActivityLog(ActivityLogMock.Seed(NowBerlin()));
+    }
+
+    /// <summary>
+    /// (Ticket 10B) Nạp Top-N preset walk-in vào kho (idempotent: đã có thì bỏ qua). Lỗi repo -> im lặng
+    /// giữ danh sách rỗng: popover vẫn mở được, chỉ báo "Keine Dienste verfügbar" thay vì làm sập màn.
+    /// </summary>
+    private async Task EnsureWalkinPresetsAsync()
+    {
+        if (state.WalkinPresets.Count > 0) return;
+        var result = await publicCatalogService.GetWalkinPresetsAsync();
+        if (result.IsSuccess) state.WalkinPresets = result.Value ?? [];
     }
 
     /// <summary>Mốc "bây giờ" giờ Berlin mang offset Berlin — dùng cho nhãn thời gian nhật ký hoạt động.</summary>
@@ -392,9 +407,45 @@ public class SchedulerCoordinator(
         }
 
         var col = cols[staffIndex];
+        // Năng lực thợ cột đã chạm (StaffColumn không mang cờ này) -> tra từ danh bạ thật để popover
+        // chặn preset LỆCH VAI (cắt trên ghế hóa chất...). Không tìm thấy -> coi như đủ vai (không chặn oan).
+        var staff = state.AllStaff.FirstOrDefault(s => s.Id == col.StaffId);
         state.OpenWalkinDraft(new WalkinDraft(
             col.StaffId, start.Value, col.Name,
-            TimelineLayout.TopPx(start.Value), anchorLeftPx, anchorWidthPx));
+            TimelineLayout.TopPx(start.Value), anchorLeftPx, anchorWidthPx,
+            StaffIsCutting: staff?.IsCutting ?? true,
+            StaffIsChemical: staff?.IsChemical ?? true));
+    }
+
+    /// <summary>(Ticket 10D) Đóng popover walk-in (ESC / click-ngoài / ✕) — chưa hề mutate Appointments.</summary>
+    public void CancelWalkin() => state.CloseWalkinDraft();
+
+    /// <summary>
+    /// (Ticket 10D) Lễ tân bấm "Speichern": ĐÓNG popover ngay rồi đẩy 1 dòng nhật ký "walk-in angelegt"
+    /// (flash). Q1: ca đè pha active vẫn được tạo (cờ <see cref="WalkinConfirmRequest.OverlapsActive"/>).
+    ///
+    /// TODO (Ticket 10E): thay phần optimistic/log dưới đây bằng ghi DB THẬT qua
+    /// <c>IBookingService.CreateWalkinBookingAsync</c> (BookingContext=AdminOverride, cho double-book,
+    /// Serializable tx) rồi optimistic add vào <c>state.Appointments</c> + <see cref="BroadcastAppointmentsChangedAsync"/>
+    /// cho các máy khác. Hiện 10B/10D chỉ hoàn thiện luồng UI nên chưa persistence.
+    /// </summary>
+    public Task CreateWalkinAsync(WalkinConfirmRequest request, CancellationToken cancellationToken = default)
+    {
+        state.CloseWalkinDraft();
+
+        var badges = new List<string>
+        {
+            $"{request.StartTime:HH:mm}",
+            $"{request.EffectiveServiceMinutes}m · {request.Preset.Name}",
+        };
+        if (request.OverlapsActive) badges.Add("⚠ Doppelt");
+
+        state.PushActivity(new ActivityLogEntry(
+            Guid.NewGuid(), "Empfang", IsBot: false, ActivityCategory.Created,
+            "hat einen Walk-in für", request.StaffName, "angelegt",
+            badges, NowBerlin()));
+
+        return Task.CompletedTask;
     }
 
     /// <summary>
