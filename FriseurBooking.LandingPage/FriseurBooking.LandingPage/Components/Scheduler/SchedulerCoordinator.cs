@@ -1,3 +1,4 @@
+using FriseurBooking.Application.Features.Booking.Queries;
 using FriseurBooking.Application.Interfaces;
 using FriseurBooking.Domain.Constants;
 using FriseurBooking.Domain.Contexts;
@@ -24,6 +25,7 @@ public class SchedulerCoordinator(
     IAppointmentService appointmentService,
     IStaffService staffService,
     IPublicCatalogService publicCatalogService,
+    IBookingService bookingService,
     IHubContext<SchedulerHub> schedulerHub,
     IDateTimeProvider dateTimeProvider) : IDisposable
 {
@@ -421,18 +423,39 @@ public class SchedulerCoordinator(
     public void CancelWalkin() => state.CloseWalkinDraft();
 
     /// <summary>
-    /// (Ticket 10D) Lễ tân bấm "Speichern": ĐÓNG popover ngay rồi đẩy 1 dòng nhật ký "walk-in angelegt"
-    /// (flash). Q1: ca đè pha active vẫn được tạo (cờ <see cref="WalkinConfirmRequest.OverlapsActive"/>).
-    ///
-    /// TODO (Ticket 10E): thay phần optimistic/log dưới đây bằng ghi DB THẬT qua
-    /// <c>IBookingService.CreateWalkinBookingAsync</c> (BookingContext=AdminOverride, cho double-book,
-    /// Serializable tx) rồi optimistic add vào <c>state.Appointments</c> + <see cref="BroadcastAppointmentsChangedAsync"/>
-    /// cho các máy khác. Hiện 10B/10D chỉ hoàn thiện luồng UI nên chưa persistence.
+    /// (Ticket 10E) Lễ tân bấm "Speichern": ĐÓNG popover -> ghi DB THẬT qua
+    /// <see cref="IBookingService.CreateWalkinBookingAsync"/> (BookingContext=AdminOverride, CHO double-book
+    /// nhưng GIỮ hard-constraint năng lực thợ, re-validate trong Serializable tx). Ghi OK -> thêm LẠC QUAN
+    /// card vào <see cref="SchedulerState.Appointments"/> (hiện ngay không đợi round-trip SignalR), đẩy 1 dòng
+    /// nhật ký "Walk-in angelegt", rồi <see cref="BroadcastAppointmentsChangedAsync"/> cho các máy khác
+    /// (self-echo nạp lại đúng bản DB -> thay card lạc quan bằng chân lý). Ghi hỏng -> nêu lý do, KHÔNG thêm card.
     /// </summary>
-    public Task CreateWalkinAsync(WalkinConfirmRequest request, CancellationToken cancellationToken = default)
+    public async Task CreateWalkinAsync(WalkinConfirmRequest request, CancellationToken cancellationToken = default)
     {
         state.CloseWalkinDraft();
 
+        // (1) Chân lý ở backend — Serializable tx re-validate + ghi iswalkin=true + bookingsource='WalkIn'.
+        var result = await bookingService.CreateWalkinBookingAsync(new CreateWalkinBookingRequest
+        {
+            ServiceId = request.Preset.Id,
+            StaffId = request.StaffId,
+            StartTime = request.StartTime,
+            ServiceMinutes = request.EffectiveServiceMinutes,
+        }, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            // Chối (VD lệch vai server bắt lại) -> nêu lý do, không đụng lưới. Popover đã đóng, lễ tân thử lại.
+            state.ErrorMessage = result.ErrorInfo?.Description ?? "Walk-in konnte nicht angelegt werden.";
+            state.NotifyStateChanged();
+            return;
+        }
+
+        // (2) THÊM LẠC QUAN card vào lưới ngay (khỏi đợi SignalR). Self-echo LoadAsync sẽ thay bằng bản DB.
+        state.Appointments = [.. state.Appointments, BuildOptimisticWalkin(result.Value, request)];
+        state.ErrorMessage = null;
+
+        // (3) Nhật ký hoạt động (flash) — kèm badge giờ + thời lượng, cảnh báo Doppelt khi đè pha active (Q1).
         var badges = new List<string>
         {
             $"{request.StartTime:HH:mm}",
@@ -445,7 +468,56 @@ public class SchedulerCoordinator(
             "hat einen Walk-in für", request.StaffName, "angelegt",
             badges, NowBerlin()));
 
-        return Task.CompletedTask;
+        // (4) Báo các máy khác (và chính mình) nạp lại. Nuốt lỗi kênh live: ca đã ghi xong.
+        await BroadcastAppointmentsChangedAsync(request.StartTime);
+    }
+
+    /// <summary>
+    /// Dựng card walk-in LẠC QUAN để vẽ ngay sau khi ghi DB (chưa đợi reload). Footprint 3 pha tính theo
+    /// block 30' KHỚP <c>BookingService.CreateWalkinBookingAsync</c> (svc từ EffectiveServiceMinutes, các pha
+    /// khác từ preset) nên vị trí/độ cao card trùng khít bản DB. Chỉ sống tới lần LoadAsync kế (self-echo).
+    /// </summary>
+    private AppointmentTimelineDto BuildOptimisticWalkin(Guid appointmentId, WalkinConfirmRequest request)
+    {
+        var preset = request.Preset;
+        var seg = AppointmentTimeSegment.CreateFromMinutes(
+            request.EffectiveServiceMinutes, preset.WaitingMinutes, preset.StylingMinutes, preset.BufferMinutes);
+
+        const int blockMinutes = 30;
+        var start = request.StartTime;
+        var serviceEnd = start.AddMinutes(Math.Max(1, seg.ServiceBlocks) * blockMinutes);
+        var waitingEnd = serviceEnd.AddMinutes(seg.WaitingBlocks * blockMinutes);
+        var endTime = waitingEnd.AddMinutes(seg.StylingBlocks * blockMinutes);
+
+        var staff = state.AllStaff.FirstOrDefault(s => s.Id == request.StaffId);
+
+        return new AppointmentTimelineDto
+        {
+            AppointmentId = appointmentId,
+            BookingRef = "",
+            StaffId = request.StaffId,
+            StaffName = request.StaffName,
+            StaffTitle = staff?.Title ?? "",
+            StartTime = start,
+            ServiceEnd = serviceEnd,
+            WaitingEnd = waitingEnd,
+            EndTime = endTime,
+            Status = "Confirmed",
+            IsWalkIn = true,
+            BookingSource = "WalkIn",
+            PriceAtBooking = preset.DisplayPrice ?? "",
+            CustomerId = Guid.Empty,
+            CustomerName = "Laufkundschaft",
+            MaskedCustomerName = "Laufkundschaft",
+            CustomerPhone = "",
+            NoShowCount = 0,
+            ServiceName = preset.Name,
+            TotalDurationMinutes = request.EffectiveServiceMinutes + preset.WaitingMinutes + preset.StylingMinutes,
+            IsMultiPhase = preset.WaitingMinutes > 0 || preset.StylingMinutes > 0,
+            IsChemical = preset.IsChemical,
+            IsCutting = preset.IsCutting,
+            MaxParallelSlots = 1,
+        };
     }
 
     /// <summary>

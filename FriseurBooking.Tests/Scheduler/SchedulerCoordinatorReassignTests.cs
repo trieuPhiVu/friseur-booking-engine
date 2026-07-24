@@ -1,4 +1,6 @@
 using FluentAssertions;
+using FriseurBooking.Application.DTOs;
+using FriseurBooking.Application.Features.Booking.Queries;
 using FriseurBooking.Application.Interfaces;
 using FriseurBooking.Domain.Entities.DTOs;
 using FriseurBooking.Domain.Enums;
@@ -28,6 +30,7 @@ public class SchedulerCoordinatorReassignTests
     private readonly Mock<IAppointmentService> _apptServiceMock = new();
     private readonly Mock<IStaffService> _staffServiceMock = new();
     private readonly Mock<IPublicCatalogService> _catalogServiceMock = new();
+    private readonly Mock<IBookingService> _bookingServiceMock = new();
     private readonly Mock<IDateTimeProvider> _dateTimeMock = new();
     private readonly Mock<IClientProxy> _clientProxyMock = new();
     private readonly Mock<IHubContext<SchedulerHub>> _hubContextMock = new();
@@ -57,6 +60,7 @@ public class SchedulerCoordinatorReassignTests
             _apptServiceMock.Object,
             _staffServiceMock.Object,
             _catalogServiceMock.Object,
+            _bookingServiceMock.Object,
             _hubContextMock.Object,
             _dateTimeMock.Object);
     }
@@ -649,5 +653,59 @@ public class SchedulerCoordinatorReassignTests
         _sut.OnPreviewMoved(staffIndex: 0, block: 2);   // 10:00 < cutoff 10 & ô bận
 
         _state.DragPreview!.Reason.Should().Be(ValidationReason.PastCutoff);
+    }
+
+    // ==========================================================
+    // TẠO WALK-IN (Ticket 10E) — CreateWalkinAsync: ghi DB -> optimistic add + broadcast; lỗi -> nêu lý do.
+    // ==========================================================
+
+    private static WalkinConfirmRequest WalkinReq(bool overlaps = false) => new(
+        HoaId, "Hoa",
+        At(11, 0),
+        new WalkinPresetDto(Guid.NewGuid(), "Herrenschnitt", 30, 0, 15, 15, false, true, "35"),
+        EffectiveServiceMinutes: 30,
+        OverlapsActive: overlaps);
+
+    [Fact]
+    public async Task CreateWalkinAsync_Success_ThemLacQuanCardVaBroadcast()
+    {
+        _state.WalkinPresets = new List<WalkinPresetDto>();
+        var newId = Guid.NewGuid();
+        _bookingServiceMock
+            .Setup(b => b.CreateWalkinBookingAsync(It.IsAny<CreateWalkinBookingRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<Guid>.Success(newId));
+
+        await _sut.CreateWalkinAsync(WalkinReq());
+
+        // Card walk-in hiện ngay trên lưới (chưa đợi reload), đúng thợ + cờ walk-in + nguồn WalkIn.
+        var added = _state.Appointments.Single(a => a.AppointmentId == newId);
+        added.IsWalkIn.Should().BeTrue();
+        added.BookingSource.Should().Be("WalkIn");
+        added.StaffId.Should().Be(HoaId);
+        added.StartTime.Should().Be(At(11, 0));
+        _state.ErrorMessage.Should().BeNull();
+        _state.WalkinDraft.Should().BeNull();   // popover đã đóng
+
+        _clientProxyMock.Verify(p => p.SendCoreAsync(
+                SchedulerHub.AppointmentsChanged,
+                It.Is<object[]>(a => (string)a[0] == "2026-07-20"),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task CreateWalkinAsync_ServerTuChoi_NeuLyDo_KhongThemCard_KhongBroadcast()
+    {
+        _bookingServiceMock
+            .Setup(b => b.CreateWalkinBookingAsync(It.IsAny<CreateWalkinBookingRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<Guid>.Failure(AppointmentErrors.StaffNotCapable));
+
+        await _sut.CreateWalkinAsync(WalkinReq());
+
+        _state.Appointments.Should().BeEmpty();
+        _state.ErrorMessage.Should().Be(AppointmentErrors.StaffNotCapable.Description);
+
+        _clientProxyMock.Verify(p => p.SendCoreAsync(
+            It.IsAny<string>(), It.IsAny<object[]>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

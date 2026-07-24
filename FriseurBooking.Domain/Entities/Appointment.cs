@@ -53,7 +53,7 @@ public class Appointment
         CreatedAt = createdAt;
     }
 
-    // --- [FACTORY METHOD - ĐẶT LỊCH VÃNG LAI] ---
+    // --- [FACTORY METHOD - ĐẶT LỊCH ONLINE/ĐIỆN THOẠI] ---
     public static Result<Appointment> CreateNew(
         Guid customerId,
         Guid serviceId,
@@ -63,7 +63,31 @@ public class Appointment
         DateTime waitingEnd,
         DateTime endTime,
         string priceAtBooking,
-        string? notesFromCustomer)
+        string? notesFromCustomer) =>
+        CreateInternal(customerId, serviceId, staffId, startTime, serviceEnd, waitingEnd, endTime,
+            priceAtBooking, notesFromCustomer, isWalkIn: false);
+
+    // --- [FACTORY METHOD - ĐẶT LỊCH VÃNG LAI 1-CHẠM TẠI QUẦY (Ticket 10E)] ---
+    // Y hệt CreateNew nhưng bật cờ isWalkIn -> Repo ghi bookingsource='WalkIn' + badge "Walk-in" amber.
+    // Vẫn gác cổng invariant timeline giống ca online (không nới lỏng bất biến dữ liệu).
+    public static Result<Appointment> CreateWalkIn(
+        Guid customerId,
+        Guid serviceId,
+        Guid staffId,
+        DateTime startTime,
+        DateTime serviceEnd,
+        DateTime waitingEnd,
+        DateTime endTime,
+        string priceAtBooking,
+        string? notesFromCustomer) =>
+        CreateInternal(customerId, serviceId, staffId, startTime, serviceEnd, waitingEnd, endTime,
+            priceAtBooking, notesFromCustomer, isWalkIn: true);
+
+    // Lõi dùng chung cho CreateNew (online) và CreateWalkIn (vãng lai): chỉ khác đúng cờ isWalkIn.
+    private static Result<Appointment> CreateInternal(
+        Guid customerId, Guid serviceId, Guid staffId,
+        DateTime startTime, DateTime serviceEnd, DateTime waitingEnd, DateTime endTime,
+        string priceAtBooking, string? notesFromCustomer, bool isWalkIn)
     {
         // 1. Gác cổng dải băng thời gian y chang CONSTRAINT dưới DB
         if (startTime >= serviceEnd || serviceEnd > waitingEnd || waitingEnd > endTime)
@@ -90,7 +114,7 @@ public class Appointment
             endTime: endTime,
             priceAtBooking: priceAtBooking,
             status: "Confirmed",
-            isWalkIn: false,
+            isWalkIn: isWalkIn,
             notesFromCustomer: notesFromCustomer
         );
 

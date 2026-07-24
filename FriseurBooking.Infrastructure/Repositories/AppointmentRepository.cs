@@ -165,14 +165,14 @@ public class AppointmentRepository(IDbConnectionFactory connectionFactory) : IAp
     {
         const string sql = @"
             INSERT INTO appointments (
-            id, customerid, serviceid, staffid, token, 
-            starttime, serviceend, waitingend, endtime, 
-            priceatbooking, status, iswalkin, notesfromcustomer, createdat
-            )   
+            id, customerid, serviceid, staffid, token,
+            starttime, serviceend, waitingend, endtime,
+            priceatbooking, status, iswalkin, bookingsource, notesfromcustomer, createdat
+            )
             VALUES (
-            @Id, @CustomerId, @ServiceId, @StaffId, @Token, 
-            @StartTime, @ServiceEnd, @WaitingEnd, @EndTime, 
-            @PriceAtBooking, @Status, @IsWalkIn, @NotesFromCustomer, @CreatedAt
+            @Id, @CustomerId, @ServiceId, @StaffId, @Token,
+            @StartTime, @ServiceEnd, @WaitingEnd, @EndTime,
+            @PriceAtBooking, @Status, @IsWalkIn, @BookingSource, @NotesFromCustomer, @CreatedAt
             )
             RETURNING id;";
         try
@@ -204,6 +204,9 @@ public class AppointmentRepository(IDbConnectionFactory connectionFactory) : IAp
                     appointment.PriceAtBooking,
                     appointment.Status,
                     appointment.IsWalkIn,
+                    // Nguồn đặt suy TRỰC TIẾP từ cờ IsWalkIn (1 chân lý): vãng lai -> 'WalkIn', còn lại giữ 'Online'
+                    // như trước (khớp DEFAULT cũ). Chốt chặn chk_appointments_bookingsource ở Scripts0006.
+                    BookingSource = appointment.IsWalkIn ? "WalkIn" : "Online",
                     appointment.NotesFromCustomer,
                     CreatedAt = appointment.CreatedAt.ToUniversalTime()
                 },
