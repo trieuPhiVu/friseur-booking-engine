@@ -158,8 +158,11 @@ public class SchedulerState
             .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
-    /// <summary>Hòm thư điều phối: ca chưa gán thợ (Warteliste) đang chờ lễ tân xếp chỗ
-    /// (đã lọc theo Search 07B + Status/Quelle 07C; bộ lọc Mitarbeiter không áp vì Sảnh chờ không thuộc cột thợ).</summary>
+    /// <summary>Hòm thư điều phối: ca chưa gán thợ (Warteliste) đang chờ lễ tân xếp chỗ.
+    /// (Ticket 10 review) NGỦ ĐÔNG — không còn luồng nào đẻ ca StaffId=Guid.Empty (online auto-gán,
+    /// walk-in chạm-là-chốt-ghế, kéo-thả chặn thả về sảnh chờ) nên hiện luôn rỗng và KHÔNG component nào
+    /// render. Giữ lại (cùng WartelisteCount + backstop engine) để dựng lại hàng chờ rẻ nếu online thêm
+    /// option "để tiệm tự xếp". (đã lọc Search 07B + Status/Quelle 07C; Mitarbeiter không áp.)</summary>
     public IReadOnlyList<AppointmentTimelineDto> InboxItems =>
         Appointments
             .Where(a => a.StaffId == WartelisteStaffId && MatchesSearch(a) && MatchesFilters(a))

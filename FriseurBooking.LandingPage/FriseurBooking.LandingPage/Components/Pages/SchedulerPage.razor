@@ -72,8 +72,8 @@
 
         @* Cột Phải = Inspector Panel ĐỘNG 2-in-1, tự lấp 100% chiều cao cột. Cả 2 nhánh TỰ là <aside>
            (w-80 shrink-0 + vách trái + nền trắng) cùng khung -> đổi State không làm cột giật.
-             • State A (mặc định): DispatchInbox — Warteliste đầy đủ.
-             • State B (đã chọn 1 ca ở Grid HOẶC Sảnh chờ): AppointmentInspector — chi tiết + hành động.
+             • State A (mặc định): DispatchInbox — Tages-Übersicht + Aktivitäten (Warteliste đã gỡ, xem comment component).
+             • State B (đã chọn 1 ca ở Grid): AppointmentInspector — chi tiết + hành động.
            Coordinator.ShowDetail TOGGLE: click lại đúng ca đang mở -> quay về State A. *@
         @if (State.SelectedAppointment is { } selected)
         {
@@ -81,11 +81,9 @@
         }
         else
         {
-            <DispatchInbox Items="State.InboxItems"
-                           DayAppointments="State.Appointments"
+            <DispatchInbox DayAppointments="State.Appointments"
                            StaffCount="State.StaffColumns.Count"
-                           ActivityLog="State.ActivityLog"
-                           OnItemSelected="Coordinator.ShowDetail" />
+                           ActivityLog="State.ActivityLog" />
         }
     </div>
 </div>

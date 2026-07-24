@@ -1,61 +1,32 @@
 @namespace FriseurBooking.LandingPage.Components.Scheduler
 @using FriseurBooking.Domain.Entities.DTOs
 
-@* HÒM THƯ ĐIỀU PHỐI (Warteliste): Inspector Panel PHẲNG dính mép phải lưới, KHÔNG phải card lơ lửng.
-   Chứa các ca chưa gán thợ (staffid = Guid.Empty) đang chờ lễ tân xếp chỗ.
-   Read-only: click 1 item -> bắn OnItemSelected để trang cha mở popup chi tiết.
-   (fix) Sidebar phẳng full-height: w-80 shrink-0 + vách trái + nền trắng + flex-col h-full -> Header ghim,
-   Body cuộn dọc riêng. Trang cha KHÔNG bọc thêm <aside> (component này TỰ là <aside> sidebar). *@
+@* PANEL TỔNG QUAN (State A mặc định của cột phải khi CHƯA chọn ca): Inspector Panel PHẲNG dính mép phải lưới.
+   (Ticket 10 review) Tầng "Warteliste" (ca chưa gán thợ) đã GỠ: online auto-gán thợ, walk-in chạm-là-chốt-ghế,
+   kéo-thả chặn thả về sảnh chờ -> KHÔNG còn luồng nào đẻ ca StaffId=Guid.Empty, danh sách chờ rỗng vĩnh viễn.
+   Plumbing engine (BookingEngine Guid.Empty backstop + IStaffRepository loại thợ ảo) GIỮ NGUYÊN để tái dựng
+   hàng chờ rẻ nếu sau này online thêm option "để tiệm tự xếp".
+   Panel giờ gồm: Tages-Übersicht (day at a glance) + Aktivitäten (Slack-feed). CÙNG khung <aside> w-80 với
+   AppointmentInspector (State B) -> đổi A⇄B không làm hình học cột nhảy. *@
 <aside class="flex h-full w-80 shrink-0 flex-col border-l border-slate-200 bg-white">
 
-    @* ---------- HEADER (ghim, không cuộn) — chừa chỗ đổi tiêu đề Warteliste ⇄ Termin-Details sau ---------- *@
-    <div class="flex shrink-0 items-center justify-between border-b border-slate-100 p-4">
-        <h2 class="text-sm font-semibold text-slate-800">Warteliste</h2>
-        @* aria-live: khi SignalR đẩy ca mới vào sảnh chờ, con số đổi -> trình đọc màn hình đọc lên *@
-        <span aria-live="polite"
-              class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-slate-500">
-            @Items.Count
-        </span>
+    @* ---------- HEADER (ghim) — giữ đối xứng với Termin-Details (State B) để cột không giật khi đổi ---------- *@
+    <div class="flex shrink-0 items-center border-b border-slate-100 p-4">
+        <h2 class="text-sm font-semibold text-slate-800">Übersicht</h2>
     </div>
 
-    @* ---------- BODY (vùng cuộn dọc duy nhất) ---------- *@
-    <div class="min-h-0 flex-1 overflow-y-auto p-4">
-        @if (Items.Count == 0)
-        {
-            @* Empty state đằm mắt: icon mờ + dòng chính + subtext mỏng, canh giữa theo chiều dọc. *@
-            <div class="flex h-full flex-col items-center justify-center gap-2 text-center">
-                <svg class="h-10 w-10 text-slate-300" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round"
-                          d="M2.25 13.5h3.86a2.25 2.25 0 0 1 2.012 1.244l.256.512a2.25 2.25 0 0 0 2.013 1.244h3.218a2.25 2.25 0 0 0 2.013-1.244l.256-.512a2.25 2.25 0 0 1 2.013-1.244h3.859m-19.5.338V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18v-4.162c0-.224-.034-.447-.1-.661L19.24 5.338a2.25 2.25 0 0 0-2.15-1.588H6.911a2.25 2.25 0 0 0-2.15 1.588L2.35 13.177a2.25 2.25 0 0 0-.1.661Z" />
-                </svg>
-                <p class="text-sm font-medium text-slate-600">Keine wartenden Termine</p>
-                <p class="text-xs text-slate-400">Neue Anfragen erscheinen hier automatisch.</p>
-            </div>
-        }
-        else
-        {
-            <div class="flex flex-col gap-2">
-                @foreach (var item in Items)
-                {
-                    <SchedulerInboxCard @key="item.AppointmentId" Item="item" OnSelected="OnItemSelected" />
-                }
-            </div>
-        }
+    @* ---------- BODY (vùng cuộn dọc): Tổng quan ngày + Nhật ký hoạt động ---------- *@
+    <div class="min-h-0 flex-1 overflow-y-auto">
+        @* Đọc TOÀN BỘ ca ngày (DayAppointments) -> "day at a glance". *@
+        <TagesOverview Appointments="DayAppointments" StaffCount="StaffCount" />
+
+        @* (Ticket 08) NHẬT KÝ HOẠT ĐỘNG kiểu Slack — có vùng cuộn riêng bên trong. *@
+        <ActivityLogList Entries="ActivityLog" />
     </div>
-
-    @* ---------- FOOTER (ghim, không cuộn): Tổng quan trong ngày lấp đáy cột phải ---------- *@
-    @* Đọc TOÀN BỘ ca ngày (DayAppointments), không chỉ Warteliste -> "day at a glance" luôn hiện dù list chờ dài. *@
-    <TagesOverview Appointments="DayAppointments" StaffCount="StaffCount" />
-
-    @* (Ticket 08) NHẬT KÝ HOẠT ĐỘNG kiểu Slack — ghim ngay dưới Tages-Übersicht, có vùng cuộn riêng. *@
-    <ActivityLogList Entries="ActivityLog" />
 </aside>
 
 @code {
-    // Danh sách ca Warteliste (trang cha truyền state.InboxItems xuống)
-    [Parameter, EditorRequired] public IReadOnlyList<AppointmentTimelineDto> Items { get; set; } = [];
-
-    // Toàn bộ ca trong ngày đang xem (state.Appointments) -> nuôi block Tages-Übersicht ở footer.
+    // Toàn bộ ca trong ngày đang xem (state.Appointments) -> nuôi block Tages-Übersicht.
     [Parameter, EditorRequired] public IReadOnlyList<AppointmentTimelineDto> DayAppointments { get; set; } = [];
 
     // Số thợ THẬT đang hoạt động (mẫu số Auslastung của TagesOverview) — trang cha truyền xuống.
@@ -63,7 +34,4 @@
 
     // (Ticket 08) Dòng chảy hoạt động (state.ActivityLog) -> ActivityLogList dưới Tages-Übersicht.
     [Parameter, EditorRequired] public IReadOnlyList<ActivityLogEntry> ActivityLog { get; set; } = [];
-
-    // Click 1 item -> trang cha gọi Coordinator.ShowDetail để mở popup
-    [Parameter] public EventCallback<AppointmentTimelineDto> OnItemSelected { get; set; }
 }
