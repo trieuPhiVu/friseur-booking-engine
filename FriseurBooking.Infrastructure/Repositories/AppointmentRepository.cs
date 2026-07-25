@@ -48,6 +48,7 @@ public class AppointmentRepository(IDbConnectionFactory connectionFactory) : IAp
         {
             sql += " AND a.id <> @ExcludeId";
         }
+
         sql += ";";
         try
         {
@@ -377,6 +378,7 @@ public class AppointmentRepository(IDbConnectionFactory connectionFactory) : IAp
         {
             sql += " AND id <> @ExcludeId";
         }
+
         sql += ");";
         try
         {
@@ -413,9 +415,70 @@ public class AppointmentRepository(IDbConnectionFactory connectionFactory) : IAp
         }
     }
 
+    public async Task<Result> UpdateStatusAsync(Guid id, IDbTransaction transaction, string newStatus,
+        CancellationToken cancellationToken = default)
+    {
+        const string sql = @"
+        UPDATE appointments
+        SET status = @NewStatus
+        WHERE id = @Id;";
+        try
+        {
+            var connection = transaction.Connection;
+            if (connection is null)
+            {
+                return Result.Failure(
+                    $"{RepoErrors.ExistingAppointmentsFetchFailed.Description} | Lỗi: Connection của Transaction đã bị đóng hoặc vô hiệu.",
+                    RepoErrors.AppointmentUpdateFailed);
+            }
+
+            var affectedRows = await connection.ExecuteAsync(
+                new CommandDefinition(
+                    sql,
+                    new
+                    {
+                        Id = id,
+                        NewStatus = newStatus
+                    },
+                    transaction,
+                    cancellationToken: cancellationToken));
+
+            // Không dòng nào bị đụng -> ca đã bị xóa hoặc sai Id giữa chừng
+            if (affectedRows == 0)
+            {
+                return Result.Failure(AppointmentErrors.NotFound);
+            }
+
+            return Result.Success();
+        }
+        catch (NpgsqlException ex) when (ex.SqlState == "40001")
+        {
+            // Nghẽn mạch tranh chấp Serializable (Npgsql 40001) -> báo xung đột tạm thời cho UI thử lại
+            return Result.Failure(AppointmentErrors.ConcurrentCollision);
+        }
+        catch (Exception ex)
+        {
+            // Phòng thủ hạ tầng: gói trọn mọi lỗi sập mạng/gãy kết nối/nổ Constraint vào Result chuẩn
+            return Result.Failure(
+                $"{RepoErrors.AppointmentUpdateFailed.Description} | Details: {ex.Message}",
+                RepoErrors.AppointmentUpdateFailed);
+        }
+    }
+
     // Row phẳng để Dapper map cột SQL -> rồi đẩy qua Appointment.Restore (rehydrate aggregate)
     private sealed record AppointmentRow(
-        Guid Id, Guid CustomerId, Guid ServiceId, Guid StaffId, string Token,
-        DateTime StartTime, DateTime ServiceEnd, DateTime WaitingEnd, DateTime EndTime,
-        string PriceAtBooking, string Status, bool IsWalkIn, string? NotesFromCustomer, DateTime CreatedAt);
+        Guid Id,
+        Guid CustomerId,
+        Guid ServiceId,
+        Guid StaffId,
+        string Token,
+        DateTime StartTime,
+        DateTime ServiceEnd,
+        DateTime WaitingEnd,
+        DateTime EndTime,
+        string PriceAtBooking,
+        string Status,
+        bool IsWalkIn,
+        string? NotesFromCustomer,
+        DateTime CreatedAt);
 }

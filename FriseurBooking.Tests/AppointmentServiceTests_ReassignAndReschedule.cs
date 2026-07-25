@@ -21,6 +21,7 @@ public class AppointmentServiceTests_ReassignAndReschedule
     private readonly Mock<IAppointmentRepository> _appointmentRepoMock;
     private readonly Mock<IHairServiceRepository> _hairServiceRepoMock;
     private readonly Mock<IStaffRepository> _staffRepoMock;
+    private readonly Mock<ICustomerRepository> _customerRepoMock;
     private readonly Mock<IDbConnectionFactory> _connectionFactoryMock;
     private readonly Mock<IDateTimeProvider> _dateTimeMock;
     private readonly IAppointmentService _sut;
@@ -38,6 +39,7 @@ public class AppointmentServiceTests_ReassignAndReschedule
         _appointmentRepoMock = new Mock<IAppointmentRepository>();
         _hairServiceRepoMock = new Mock<IHairServiceRepository>();
         _staffRepoMock = new Mock<IStaffRepository>();
+        _customerRepoMock = new Mock<ICustomerRepository>();
         _connectionFactoryMock = new Mock<IDbConnectionFactory>();
         _dateTimeMock = new Mock<IDateTimeProvider>();
 
@@ -62,6 +64,7 @@ public class AppointmentServiceTests_ReassignAndReschedule
             _appointmentRepoMock.Object,
             _hairServiceRepoMock.Object,
             _staffRepoMock.Object,
+            _customerRepoMock.Object,
             _connectionFactoryMock.Object,
             _dateTimeMock.Object);
     }

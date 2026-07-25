@@ -142,6 +142,15 @@ public class Appointment
         return Result.Success();
     }
 
+    // Hoàn thành ca hẹn (Mới bổ sung cho ticket 05A)
+    public Result MarkAsDone()
+    {
+        if(Status != "Confirmed")
+            return Result.Failure(AppointmentErrors.InvalidStatusTransition);
+        
+        Status = "Done";
+        return Result.Success();
+    }
     // Chủ tiệm điều phối thợ khác sang gánh thay thợ ảo
     public Result AssignStaff(Guid newStaffId)
     {

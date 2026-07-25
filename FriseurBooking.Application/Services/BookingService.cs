@@ -164,7 +164,9 @@ public class BookingService(
     // theo SĐT (ON CONFLICT phone) nên mọi walk-in dồn về đúng 1 dòng, không phình bảng customers.
     // SĐT sentinel qua được regex Domain (^\+49[1-9]\d{5,11}$) nhưng không là số Đức thật -> né đụng khách.
     // ==========================================================
-    private static readonly Guid WalkInCustomerId = new("00000000-0000-0000-0000-0000000000AA");
+    // public: AppointmentService.ChangeStatusAsync mượn đúng Id sentinel này để MIỄN phạt No-Show cho
+    // khách vãng lai (Laufkundschaft) — mọi ca walk-in dồn về 1 dòng, cộng phạt sẽ phình vô nghĩa.
+    public static readonly Guid WalkInCustomerId = new("00000000-0000-0000-0000-0000000000AA");
     private const string WalkInCustomerName = "Laufkundschaft";
     private const string WalkInCustomerPhone = "+491000000000";
 

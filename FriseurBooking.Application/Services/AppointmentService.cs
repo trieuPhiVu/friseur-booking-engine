@@ -19,6 +19,7 @@ public class AppointmentService(
     IAppointmentRepository appointmentRepository,
     IHairServiceRepository hairServiceRepository,
     IStaffRepository staffRepository,
+    ICustomerRepository customerRepository,
     IDbConnectionFactory connectionFactory,
     IDateTimeProvider dateTimeProvider) : IAppointmentService
 {
@@ -172,6 +173,7 @@ public class AppointmentService(
             {
                 return Result.Failure(staffResult.ErrorInfo);
             }
+
             var roster = staffResult.Value
                 .Select(s => new StaffCapability(s.Id, s.IsCutting, s.IsChemical))
                 .ToList();
@@ -231,6 +233,7 @@ public class AppointmentService(
             {
                 return Result.Failure(overlapResult.ErrorInfo);
             }
+
             if (overlapResult.Value)
             {
                 return Result.Failure(
@@ -264,6 +267,107 @@ public class AppointmentService(
                 return Result.Failure(updateResult.ErrorInfo);
             }
 
+            await transaction.CommitAsync(cancellationToken);
+            return Result.Success();
+        }
+        catch (Exception)
+        {
+            // Phòng thủ giây cuối nếu đứt mạng vật lý giữa chừng lúc đang ghi
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+
+    public async Task<Result> ChangeStatusAsync(
+        Guid appointmentId,
+        string newStatus,
+        CancellationToken cancellationToken = default)
+    {
+        // ==========================================
+        // 📑 BƯỚC 1: GÁC CỔNG ĐẦU VÀO
+        // ==========================================
+        if (appointmentId == Guid.Empty)
+        {
+            return Result.Failure(AppointmentErrors.NotFound);
+        }
+
+        if (string.IsNullOrWhiteSpace(newStatus))
+        {
+            return Result.Failure(AppointmentErrors.InvalidStatusTransition);
+        }
+
+        // ==========================================
+        // ⚡ BƯỚC 2: MỞ SERIALIZABLE TRANSACTION
+        // ==========================================
+        await using var connection = await connectionFactory.CreateConnectionAsync(cancellationToken);
+        await using var transaction =
+            await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+
+        try
+        {
+            // ==========================================
+            // 🔒 BƯỚC 3: BỐC CA HẸN RA KIỂM TRA (FOR UPDATE trong tx)
+            // ==========================================
+            var appointmentResult =
+                await appointmentRepository.GetByIdAsync(appointmentId, transaction, cancellationToken);
+            if (appointmentResult.IsFailure)
+            {
+                return Result.Failure(appointmentResult.ErrorInfo);
+            }
+
+            var appointment = appointmentResult.Value!;
+
+            // ==========================================
+            // 🧠 BƯỚC 4: THỰC HIỆN ĐỔI TRẠNG THÁI BẰNG HÀNH VI DOMAIN (05A)
+            // ==========================================
+            Result domainResult = newStatus switch
+            {
+                "Done" => appointment.MarkAsDone(),
+                "NoShow" => appointment.MarkAsNoShow(),
+                "Cancelled" => appointment.Cancel(),
+                _ => Result.Failure(AppointmentErrors.InvalidStatusTransition)
+            };
+
+            if (domainResult.IsFailure)
+            {
+                return domainResult; // Domain chặn (VD: ca Done rồi không cho Cancel)
+            }
+
+            // ==========================================
+            // 💾 BƯỚC 5: GHI STATUS MỚI XUỐNG DB (05B)
+            // ==========================================
+            var updateStatusResult = await appointmentRepository.UpdateStatusAsync(
+                appointmentId,
+                transaction,
+                appointment.Status,
+                cancellationToken);
+
+            if (updateStatusResult.IsFailure)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return Result.Failure(updateStatusResult.ErrorInfo);
+            }
+
+            // ==========================================
+            // 🧍 BƯỚC 6: GÁC CỔNG NO-SHOW — TĂNG PHẠT KHÁCH THẬT (Chống phình Sentinel Walk-in)
+            // ==========================================
+            if (appointment.Status == "NoShow" && appointment.CustomerId != BookingService.WalkInCustomerId)
+            {
+                var incrementResult = await customerRepository.IncrementNoShowAsync(
+                    appointment.CustomerId,
+                    transaction,
+                    cancellationToken);
+
+                if (incrementResult.IsFailure)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return Result.Failure(incrementResult.ErrorInfo);
+                }
+            }
+
+            // ==========================================
+            // ✍️ BƯỚC 7: COMMIT GIAO DỊCH
+            // ==========================================
             await transaction.CommitAsync(cancellationToken);
             return Result.Success();
         }

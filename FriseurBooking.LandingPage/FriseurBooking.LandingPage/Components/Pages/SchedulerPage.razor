@@ -77,7 +77,9 @@
            Coordinator.ShowDetail TOGGLE: click lại đúng ca đang mở -> quay về State A. *@
         @if (State.SelectedAppointment is { } selected)
         {
-            <AppointmentInspector Appointment="selected" OnClose="Coordinator.CloseDetail" />
+            <AppointmentInspector Appointment="selected"
+                                  OnClose="Coordinator.CloseDetail"
+                                  OnChangeStatus="status => Coordinator.ChangeStatusAsync(selected.AppointmentId, status, _pageToken)" />
         }
         else
         {

@@ -333,6 +333,62 @@ public class SchedulerCoordinator(
         }
     }
 
+    /// <summary>
+    /// (Ticket 11A) Đổi trạng thái CUỐI của ca (Fertig / No-Show / Storno) theo lối LẠC QUAN — mirror
+    /// <see cref="ReassignAsync"/>:
+    ///  1. Vá <see cref="SchedulerState.Appointments"/> tại chỗ: Cancelled -> gỡ khỏi lưới (khớp repo lọc
+    ///     Cancelled ở tầng dưới) + đóng Inspector; Done/NoShow -> giữ khối, đổi badge (NoShow cộng luôn
+    ///     1 lần đếm để chip hiện ngay) + để footer tự ẩn (chỉ ca Confirmed mới có nút).
+    ///  2. Gọi backend chân lý <see cref="IAppointmentService.ChangeStatusAsync"/> (Serializable tx, hành vi Domain).
+    ///  3. Server từ chối -> SNAP-BACK ảnh chụp cũ + mở lại ca + nêu lý do.
+    ///  4. Server OK -> broadcast cho các máy tự nạp lại (self-echo idempotent: LoadAsync trả về đúng bản DB).
+    /// </summary>
+    public async Task<bool> ChangeStatusAsync(Guid appointmentId, string newStatus,
+        CancellationToken cancellationToken = default)
+    {
+        // ẢNH CHỤP để revert: gán lại tham chiếu list cũ là đủ (list bất biến, luôn tạo mới khi mutate).
+        var snapshot = state.Appointments;
+        var current = snapshot.FirstOrDefault(a => a.AppointmentId == appointmentId);
+        if (current is null) return false;   // ca đã biến mất (máy khác vừa đổi) -> không có gì để đổi
+
+        var isCancelled = newStatus == "Cancelled";
+        var optimistic = current with
+        {
+            Status = newStatus,
+            // NoShow: cộng ngay 1 để chip "×No-Show" bật tức thì; reload sau đó vẫn là chân lý.
+            NoShowCount = newStatus == "NoShow" ? current.NoShowCount + 1 : current.NoShowCount,
+        };
+
+        // (1) Cập nhật LẠC QUAN
+        state.Appointments = isCancelled
+            ? snapshot.Where(a => a.AppointmentId != appointmentId).ToList()
+            : snapshot.Select(a => a.AppointmentId == appointmentId ? optimistic : a).ToList();
+
+        // Inspector: Cancelled biến mất -> đóng; còn lại -> trỏ sang bản đã vá (badge mới, footer tự ẩn).
+        if (state.SelectedAppointment?.AppointmentId == appointmentId)
+            state.SelectedAppointment = isCancelled ? null : optimistic;
+        state.ErrorMessage = null;
+        state.NotifyStateChanged();
+
+        // (2) Chân lý ở backend
+        var result = await appointmentService.ChangeStatusAsync(appointmentId, newStatus, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            // (3) SNAP-BACK: trả list về cũ + mở lại đúng ca (nếu đang xem) + nêu lý do.
+            state.Appointments = snapshot;
+            if (state.SelectedAppointment is null || state.SelectedAppointment.AppointmentId == appointmentId)
+                state.SelectedAppointment = current;
+            state.ErrorMessage = result.ErrorInfo?.Description ?? "Không thể đổi trạng thái ca này.";
+            state.NotifyStateChanged();
+            return false;
+        }
+
+        // (4) OK -> báo các máy khác tự nạp lại (nuốt lỗi kênh live: DB đã ghi xong).
+        await BroadcastAppointmentsChangedAsync(current.StartTime);
+        return true;
+    }
+
     /// <summary>Kết thúc/hủy kéo -> nhả ca + ảnh chụp tải + xoá ghost.</summary>
     public void EndDrag()
     {

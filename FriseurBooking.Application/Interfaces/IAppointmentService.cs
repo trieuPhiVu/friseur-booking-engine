@@ -14,4 +14,7 @@ public interface IAppointmentService
     // Re-validate slot bằng BookingEngine (8 tầng luật) trước khi ghi; khóa dòng ca đang kéo bằng FOR UPDATE.
     Task<Result> ReassignAndRescheduleAsync(Guid appointmentId, Guid staffId, DateTimeOffset newStartTime,
         CancellationToken cancellationToken = default);
+
+    Task<Result> ChangeStatusAsync(Guid appointmentId, string newStatus,
+        CancellationToken cancellationToken = default);
 }

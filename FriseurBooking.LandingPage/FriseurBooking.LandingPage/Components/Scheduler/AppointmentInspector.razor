@@ -101,21 +101,28 @@
     </div>
 
     @* ---------- FOOTER (ghim) — CHỈ ca Confirmed. Ticket 05 Q1/Q4: trạng thái cuối một chiều, hết nút. ----------
-       (shell) disabled + cursor-not-allowed: mockup UI, bấm chưa chạy. Nối handler ChangeStatusAsync ở Ticket 05C. *@
+       (Ticket 11A) Đã nối ChangeStatusAsync. _busy khóa cụm khi 1 lệnh đang bay -> chống double-tap ghi 2 lần;
+       cập nhật lạc quan của Coordinator đổi Status khỏi "Confirmed" -> footer tự biến mất sau khi lệnh về. *@
     @if (Appointment.Status == "Confirmed")
     {
         <div class="shrink-0 space-y-2 border-t border-slate-100 p-4">
-            <button type="button" disabled title="Ticket 05: chưa nối backend"
-                    class="w-full cursor-not-allowed rounded-lg bg-emerald-600/60 py-2.5 text-sm font-semibold text-white">
+            <button type="button" disabled="@_busy" @onclick='() => ChangeAsync("Done")'
+                    class="w-full rounded-lg bg-emerald-600 py-2.5 text-sm font-semibold text-white transition-all
+                           hover:bg-emerald-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60
+                           focus:outline-none focus:ring-2 focus:ring-emerald-500">
                 ✓ Fertig
             </button>
             <div class="grid grid-cols-2 gap-2">
-                <button type="button" disabled title="Ticket 05: chưa nối backend"
-                        class="cursor-not-allowed rounded-lg border border-slate-200 py-2 text-sm text-slate-400">
+                <button type="button" disabled="@_busy" @onclick='() => ChangeAsync("Cancelled")'
+                        class="rounded-lg border border-slate-200 py-2 text-sm text-slate-600 transition-all
+                               hover:bg-slate-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60
+                               focus:outline-none focus:ring-2 focus:ring-slate-400">
                     ✕ Stornieren
                 </button>
-                <button type="button" disabled title="Ticket 05: chưa nối backend"
-                        class="cursor-not-allowed rounded-lg border border-amber-200 py-2 text-sm text-amber-400">
+                <button type="button" disabled="@_busy" @onclick='() => ChangeAsync("NoShow")'
+                        class="rounded-lg border border-amber-300 py-2 text-sm text-amber-700 transition-all
+                               hover:bg-amber-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60
+                               focus:outline-none focus:ring-2 focus:ring-amber-400">
                     ⚠ No-Show
                 </button>
             </div>
@@ -129,6 +136,27 @@
 
     // Đóng Inspector -> trang cha gọi Coordinator.CloseDetail (về State A / Warteliste)
     [Parameter] public EventCallback OnClose { get; set; }
+
+    // (Ticket 11A) Đổi trạng thái cuối: phát "Done" | "Cancelled" | "NoShow" lên trang cha -> Coordinator.ChangeStatusAsync.
+    [Parameter] public EventCallback<string> OnChangeStatus { get; set; }
+
+    // Khóa cụm nút trong lúc 1 lệnh đang bay: chống double-tap ghi trùng trước khi cập nhật lạc quan ẩn footer.
+    private bool _busy;
+
+    private async Task ChangeAsync(string newStatus)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            await OnChangeStatus.InvokeAsync(newStatus);
+        }
+        finally
+        {
+            // Lệnh hỏng (snap-back giữ ca Confirmed) -> mở lại cụm nút cho lễ tân thử lại.
+            _busy = false;
+        }
+    }
 
     // Badge + số phút từng pha: chốt 1 lần khi ca đổi -> markup khỏi tính lại mỗi cascade render.
     private (string Label, string Class) _status;

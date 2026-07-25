@@ -3,6 +3,8 @@
 > **Bối cảnh nghiệp vụ:** Live-Scheduler giờ đã mạnh phần *xếp lịch* — engine 3-pha, kéo-thả, walk-in 1-chạm (Ticket 10). Nhưng **cái loop tiệm chạm mỗi ngày** thì vẫn hở: (1) mở `http://…/scheduler` là **ai cũng điều phối được** — không đăng nhập, không khoá; (2) cuối ngày **không "đóng" được ca** — 3 nút Fertig/No-Show/Storno trong `AppointmentInspector` đang `disabled` (mockup), `noshowcount` không bao giờ tăng; (3) khách đặt online/điện thoại **không nhận xác nhận/nhắc lịch** — chỉ có 1 dòng `// TODO WhatsApp/SMS`. Ticket này gom 3 trụ "xương sống vận hành" thành 1 roadmap có thứ tự, biến cái board đẹp thành công cụ **dùng thật** ở quầy.
 >
 > Đây là **ticket epic (roadmap)** kiểu Ticket-07: chia 3 chặng độc lập, mỗi chặng ship được riêng. Chặng A trỏ về thiết kế sẵn có ở `Ticket-05`; B/C đặc tả mới. Vài quyết định còn **để ngỏ** (mô hình auth, provider notify) — chốt tại phiên thiết kế của từng chặng trước khi code.
+>
+> **📌 Tiến độ:** Chặng **A — XONG** (build + 233 test xanh; xem mục Chặng A). Chặng **B/C — chưa code**.
 
 ## 🎯 Mục tiêu tổng
 
@@ -22,7 +24,7 @@
 | # | Quyết định | Trạng thái |
 |---|---|---|
 | Q1 | **Thứ tự triển khai: A (status) → B (auth) → C (notify).** Status ROI cao nhất & gần xong; auth khoá cửa + cho log biết "ai"; notify là tảng ngoài lớn nhất. | ✅ chốt |
-| Q2 | **Status là thực thi nguyên `Ticket-05` (05A–05D).** Không thiết kế lại; chặng A của ticket này = "làm Ticket-05". | ✅ chốt |
+| Q2 | **Status là thực thi nguyên `Ticket-05` (05A–05D).** Không thiết kế lại; chặng A của ticket này = "làm Ticket-05". | ✅ chốt — **đã ship** (xem chặng A). |
 | Q3 | **Auth model:** `1 login chung cho iPad quầy` **hay** `mỗi thợ 1 tài khoản (RBAC)`? | ❓ MỞ — khuyến nghị **1-login** cho tiệm 3 người; RBAC khi cần log đích danh / chủ xem riêng. |
 | Q4 | **Notify provider:** WhatsApp Business API / SMS (Twilio, MessageBird…) / Email? Kênh nào là chính ở Đức? | ❓ MỞ — cần cân chi phí + verify số + consent. |
 | Q5 | **Walk-in không nằm trong luồng notify** (khách đứng ngay quầy). Chỉ ca Online/Phone mới gửi xác nhận/nhắc. | ✅ chốt (đề xuất) |
@@ -34,12 +36,12 @@
 | Trụ | Hiện tại | Khoảng hở |
 |---|---|---|
 | **Auth** | `0` — không `AddAuthentication`/`UseAuthentication`, không `[Authorize]`, không trang login. ActivityLog actor = `"Empfang"` hardcode (`SchedulerCoordinator`). | Toàn bộ: gate + login + session + actor. |
-| **Status** | Domain có `MarkAsNoShow`/`Cancel`; **thiếu** `MarkAsDone`. Read-side XONG (`SchedulerVisuals` da Done/NoShow/Cancelled, `TagesOverview` đếm Done). Nút Inspector `disabled`. `Customer.IncrementNoShow` là dead code. | Write-path: `UpdateStatusAsync` + `IncrementNoShowAsync` + `ChangeStatusAsync` + nối nút + ẩn Cancelled. → **đã đặc tả ở `Ticket-05`**. |
+| **Status** | ✅ **XONG (chặng A).** Domain đủ `MarkAsDone`/`MarkAsNoShow`/`Cancel`; write-path `UpdateStatusAsync`+`IncrementNoShowAsync`+`ChangeStatusAsync` (Serializable tx); 3 nút Inspector đã nối; Cancelled ẩn khỏi lưới. | — (còn ActivityLog cho status-change: hoãn sang chặng B, xem ghi chú chặng A). |
 | **Notify** | 1 dòng `// TODO Bắn Task ngầm gửi WhatsApp/SMS` trong `BookingService.CreateBookingAsync`. | Toàn bộ: provider client + consent + template + outbox + scheduler nhắc. |
 
 ---
 
-## 🎫 Chặng A — Status write-path (thực thi Ticket-05)
+## 🎫 Chặng A — Status write-path (thực thi Ticket-05) — ✅ XONG
 
 **Mục tiêu:** đóng vòng lặp hằng ngày — lễ tân bấm Fertig/No-Show/Storno ngay trên Inspector, lưới cập nhật tức thì mọi máy.
 
@@ -52,6 +54,27 @@
 **Tận dụng sẵn:** Ticket-08 (`BroadcastAppointmentsChangedAsync`, `PushActivity`), Ticket-10 (`CreateWalkinAsync` là mẫu optimistic+broadcast+log gần nhất).
 
 **Test chốt:** ma trận transition (Domain); `ChangeStatusAsync` Done không tăng no-show / NoShow có tăng cùng tx / transition sai không ghi (App, mock); Coordinator optimistic+broadcast+snap-back; `Cancelled` vắng mặt trong `StaffColumns`.
+
+### ✅ Đã ship — bản đồ triển khai thực tế
+
+| Tầng | File | Nội dung |
+|---|---|---|
+| Domain (05A) | `Appointment.cs` | ➕ `MarkAsDone()` (`Confirmed→Done`); `MarkAsNoShow`/`Cancel` guard qua `InvalidStatusTransition`. |
+| Domain (05B) | `Errors/Error.cs` | ➕ `RepoErrors.CustomerUpdateNoShowFailed`, `CustomerErrors.CustomerNotFound`. |
+| Persistence (05B) | `AppointmentRepository.UpdateStatusAsync`, `CustomerRepository.IncrementNoShowAsync` | `SET status` gọn; tăng `noshowcount` trong tx truyền vào. |
+| App (05B) | `AppointmentService.ChangeStatusAsync` | Serializable tx: bốc ca → hành vi Domain theo `switch(newStatus)` → `UpdateStatusAsync` → **NoShow gate** → commit. |
+| App (fix) | `BookingService.WalkInCustomerId` | `private`→**`public`**: `ChangeStatusAsync` mượn Id sentinel để **miễn phạt No-Show** cho khách vãng lai. |
+| UI (05C) | `SchedulerCoordinator.ChangeStatusAsync` | optimistic (Cancelled→gỡ lưới+đóng Inspector; Done/NoShow→đổi badge, NoShow `+1` chip) → backend → snap-back nếu lỗi → broadcast (self-echo reload = chân lý). |
+| UI (05C) | `AppointmentInspector.razor` | 3 nút bỏ `disabled`, nối `OnChangeStatus`; cờ `_busy` chống double-tap; footer chỉ hiện ca `Confirmed`. |
+| UI (05C) | `SchedulerPage.razor` | truyền `OnChangeStatus` → `Coordinator.ChangeStatusAsync(..., _pageToken)`. |
+| Test | 2 file `AppointmentServiceTests_*` | bổ sung `Mock<ICustomerRepository>` vào ctor (constructor đã nhận thêm `customerRepository`). |
+
+> Cancelled ẩn khỏi lưới theo **2 lớp**: repo lọc `Cancelled` ở tầng đọc (`StaffColumns` chỉ nhận ca đã tải) + Coordinator gỡ lạc quan tức thì; reload sau broadcast là chân lý.
+
+### ⚠️ Lệch so với đặc tả 05 (chốt lại ở đây)
+- **No-Show miễn cho walk-in:** `ChangeStatusAsync` chỉ `IncrementNoShowAsync` khi `CustomerId != BookingService.WalkInCustomerId` — mọi ca walk-in dồn về 1 khách sentinel "Laufkundschaft" nên cộng phạt sẽ phình vô nghĩa. (Bổ sung ngoài 05, khớp mô hình walk-in của Ticket-10.)
+- **ActivityLog cho status-change: HOÃN sang chặng B.** `ActivityCategory` chưa có value `Done`/`NoShow`, và feed v1 vẫn là mock — nối actor + category status ở chặng B (đúng chỗ log biết "ai bấm"). Nút vẫn chạy đủ, chỉ chưa đẩy dòng log.
+- **Confirm dialog No-Show/Storno:** hiện bấm-là-chạy (khớp mockup gốc + v1 no-undo của Ticket-05). Confirm modal (mẫu kéo-thả Ticket-08) là follow-up nếu muốn.
 
 > ⚠️ Chặng A **phải xong trước** nút "Fertig" mới có nghĩa, và trước khi chặng B gắn actor — vì log status change cần biết "ai bấm".
 
@@ -104,7 +127,7 @@
 
 ## ✔️ Acceptance Criteria (toàn ticket)
 
-1. **A:** Lễ tân bấm Fertig/No-Show/Storno trên Inspector → status đổi thật, No-Show `+1 noshowcount`, ca Cancelled biến khỏi lưới, mọi máy tự cập nhật; ca đã chốt không kéo-thả/không hiện nút.
+1. **A (✅ đạt):** Lễ tân bấm Fertig/No-Show/Storno trên Inspector → status đổi thật, No-Show `+1 noshowcount` (miễn walk-in), ca Cancelled biến khỏi lưới, mọi máy tự cập nhật; ca đã chốt không kéo-thả/không hiện nút.
 2. **B:** Vào `/scheduler` khi chưa login → chuyển `/login`; đăng nhập đúng mới vào; mọi dòng ActivityLog mang actor thật (không còn "Empfang" hardcode nếu login mang tên).
 3. **C (khi bật):** ca Online/Phone opt-in nhận xác nhận + nhắc đúng hạn; walk-in không gửi; provider chết không làm hỏng tạo ca (outbox retry).
 4. Toàn bộ test cũ + mới xanh; chặng A không migration; B/C migration (nếu có) là file mới, không sửa script cũ.

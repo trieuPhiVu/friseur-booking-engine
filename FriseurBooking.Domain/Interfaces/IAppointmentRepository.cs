@@ -29,4 +29,7 @@ public interface IAppointmentRepository
     // BẮT BUỘC chạy TRONG Serializable Transaction của reassign/create để check + ghi là 1 khối nguyên tử.
     Task<Result<bool>> HasCustomerOverlapAsync(Guid customerId, DateTime startUtc, DateTime endUtc,
         Guid? excludeAppointmentId, IDbTransaction transaction, CancellationToken cancellationToken = default);
+    
+    // Cập nhật trạng thái SchedulerBlock kèm điều kện guard để toàn vn State.
+    Task<Result> UpdateStatusAsync(Guid id, IDbTransaction transaction, string newStatus, CancellationToken cancellationToken = default);
 }

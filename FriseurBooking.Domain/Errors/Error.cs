@@ -57,6 +57,10 @@ public static class RepoErrors
     public static readonly Error CustomerUpsertFailed = new(
         "Repo.Customer.UpsertFailed",
         "Fehler beim Upsert der bestehenden Customer Info.");
+
+    public static readonly Error CustomerUpdateNoShowFailed = new(
+        "Repo.Customer.UpdateNoShowFailed",
+        "Fehler beim Update der bestehenden No Show Count des Customers.");
     
     public static readonly Error AppointmentInsertFailed = new(
         "Repo.Appointment.InsertFailed",
@@ -107,6 +111,10 @@ public static class ServiceErrors
 public static class CustomerErrors
 {
     // --- (FACTORY VALIDATION ERRORS) ---
+    public static readonly Error CustomerNotFound = new(
+        "Customer.NotFound",
+        "Der Customers existiert nicht.");
+    
     public static readonly Error InvalidName = new(
         "Customer.InvalidName",
         "Der Name darf nicht leer sein oder nur aus Leerzeichen bestehen." // Tên không được để trống hoặc chỉ chứa khoảng trắng
