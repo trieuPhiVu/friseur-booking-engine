@@ -3,14 +3,18 @@ namespace FriseurBooking.LandingPage.Components.Scheduler;
 /// <summary>
 /// (Ticket 08) Phân loại hành động của một dòng nhật ký — quyết định MÀU viền trái + tông avatar:
 ///  • <see cref="Created"/>    → Emerald (ca mới / booking online mới về).
+///  • <see cref="Done"/>       → Emerald (đóng ca "Fertig" — hoàn tất tích cực). (Ticket 11B)
 ///  • <see cref="Rescheduled"/> → Amber   (đổi giờ / chuyển thợ — kéo-thả).
-///  • <see cref="Cancelled"/>   → Rose    (hủy ca / đánh dấu No-Show).
+///  • <see cref="Cancelled"/>   → Rose    (hủy ca / Storno).
+///  • <see cref="NoShow"/>     → Rose    (đánh dấu khách không đến). (Ticket 11B)
 /// </summary>
 public enum ActivityCategory
 {
     Created,
     Rescheduled,
-    Cancelled
+    Cancelled,
+    Done,
+    NoShow
 }
 
 /// <summary>
@@ -42,16 +46,18 @@ public static class ActivityVisuals
     public static string BorderClass(ActivityCategory c) => c switch
     {
         ActivityCategory.Created => "border-l-emerald-400",
+        ActivityCategory.Done => "border-l-emerald-400",
         ActivityCategory.Rescheduled => "border-l-amber-400",
-        _ => "border-l-rose-400"
+        _ => "border-l-rose-400"   // Cancelled + NoShow
     };
 
     /// <summary>Nền + chữ của avatar tròn 24px, ăn tông với viền trái.</summary>
     public static (string Bg, string Ink) AvatarSkin(ActivityCategory c) => c switch
     {
         ActivityCategory.Created => ("bg-emerald-50", "text-emerald-600"),
+        ActivityCategory.Done => ("bg-emerald-50", "text-emerald-600"),
         ActivityCategory.Rescheduled => ("bg-amber-50", "text-amber-600"),
-        _ => ("bg-rose-50", "text-rose-600")
+        _ => ("bg-rose-50", "text-rose-600")   // Cancelled + NoShow
     };
 
     /// <summary>Chữ cái đầu tên người thao tác cho avatar ("Empfang" -> "E"; rỗng -> "•").</summary>

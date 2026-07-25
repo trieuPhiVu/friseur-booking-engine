@@ -1,3 +1,4 @@
+using FriseurBooking.Application.Common.Interfaces;
 using FriseurBooking.Application.Features.Booking.Queries;
 using FriseurBooking.Application.Interfaces;
 using FriseurBooking.Domain.Constants;
@@ -27,6 +28,7 @@ public class SchedulerCoordinator(
     IPublicCatalogService publicCatalogService,
     IBookingService bookingService,
     IHubContext<SchedulerHub> schedulerHub,
+    ICurrentUser currentUser,
     IDateTimeProvider dateTimeProvider) : IDisposable
 {
     // Token của LẦN TẢI đang bay dở. Mỗi lần Load mới sẽ hủy token này -> chống race
@@ -252,7 +254,7 @@ public class SchedulerCoordinator(
         if (pending.StaffChanged) badges.Add($"→ {pending.StaffName}");
 
         state.PushActivity(new ActivityLogEntry(
-            Guid.NewGuid(), "Empfang", IsBot: false, ActivityCategory.Rescheduled,
+            Guid.NewGuid(), currentUser.ActorName, IsBot: false, ActivityCategory.Rescheduled,
             "hat den Termin von", pending.CustomerName, "verschoben",
             badges, NowBerlin()));
     }
@@ -386,6 +388,21 @@ public class SchedulerCoordinator(
 
         // (4) OK -> báo các máy khác tự nạp lại (nuốt lỗi kênh live: DB đã ghi xong).
         await BroadcastAppointmentsChangedAsync(current.StartTime);
+
+        // (5) (Ticket 11B) Nhật ký hoạt động cho ĐỔI-STATUS — mang actor THẬT (thay literal "Empfang").
+        //     Ghi ch.A hoãn log này sang B vì cần biết "ai bấm" + thiếu category Done/NoShow (nay đã thêm).
+        var (category, suffix) = newStatus switch
+        {
+            "Done" => (ActivityCategory.Done, "als erledigt markiert"),
+            "NoShow" => (ActivityCategory.NoShow, "als No-Show markiert"),
+            "Cancelled" => (ActivityCategory.Cancelled, "storniert"),
+            _ => (ActivityCategory.Rescheduled, "aktualisiert"),
+        };
+        state.PushActivity(new ActivityLogEntry(
+            Guid.NewGuid(), currentUser.ActorName, IsBot: false, category,
+            "hat den Termin von", current.MaskedCustomerName, suffix,
+            new List<string> { $"{current.StartTime:HH:mm}" }, NowBerlin()));
+
         return true;
     }
 
@@ -520,7 +537,7 @@ public class SchedulerCoordinator(
         if (request.OverlapsActive) badges.Add("⚠ Doppelt");
 
         state.PushActivity(new ActivityLogEntry(
-            Guid.NewGuid(), "Empfang", IsBot: false, ActivityCategory.Created,
+            Guid.NewGuid(), currentUser.ActorName, IsBot: false, ActivityCategory.Created,
             "hat einen Walk-in für", request.StaffName, "angelegt",
             badges, NowBerlin()));
 

@@ -74,10 +74,14 @@
                 </svg>
             </button>
 
-            @* Avatar Admin tròn (32x32px) *@
-            <div class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-300 text-xs font-bold text-slate-700">
-                A
-            </div>
+            @* Avatar Admin tròn (32x32px) = nút Abmelden. (Ticket 11B) FORM post thẳng /auth/logout (clear cookie
+               trong 1 response THẬT); data-enhance="false" ép full-nav. *@
+            <form method="post" action="/auth/logout" data-enhance="false">
+                <button type="submit" title="Abmelden"
+                        class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-300 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                    A
+                </button>
+            </form>
 
         </div>
 

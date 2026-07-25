@@ -1,0 +1,13 @@
+@namespace FriseurBooking.LandingPage.Components.Auth
+@inject NavigationManager Nav
+
+@code {
+    // (Ticket 11B) Chưa đăng nhập mà chạm trang [Authorize] -> đá về /login kèm returnUrl để đăng nhập xong
+    // quay lại đúng chỗ. forceLoad=true: rời hẳn circuit hiện tại (khi prerender thì đây là 302 sạch),
+    // tránh vòng lặp render NotAuthorized.
+    protected override void OnInitialized()
+    {
+        var returnUrl = "/" + Nav.ToBaseRelativePath(Nav.Uri);
+        Nav.NavigateTo($"login?returnUrl={Uri.EscapeDataString(returnUrl)}", forceLoad: true);
+    }
+}

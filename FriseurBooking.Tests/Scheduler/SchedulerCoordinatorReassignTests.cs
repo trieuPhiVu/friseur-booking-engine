@@ -1,4 +1,5 @@
 using FluentAssertions;
+using FriseurBooking.Application.Common.Interfaces;
 using FriseurBooking.Application.DTOs;
 using FriseurBooking.Application.Features.Booking.Queries;
 using FriseurBooking.Application.Interfaces;
@@ -32,6 +33,7 @@ public class SchedulerCoordinatorReassignTests
     private readonly Mock<IPublicCatalogService> _catalogServiceMock = new();
     private readonly Mock<IBookingService> _bookingServiceMock = new();
     private readonly Mock<IDateTimeProvider> _dateTimeMock = new();
+    private readonly Mock<ICurrentUser> _currentUserMock = new();
     private readonly Mock<IClientProxy> _clientProxyMock = new();
     private readonly Mock<IHubContext<SchedulerHub>> _hubContextMock = new();
     private readonly SchedulerCoordinator _sut;
@@ -62,6 +64,7 @@ public class SchedulerCoordinatorReassignTests
             _catalogServiceMock.Object,
             _bookingServiceMock.Object,
             _hubContextMock.Object,
+            _currentUserMock.Object,
             _dateTimeMock.Object);
     }
 

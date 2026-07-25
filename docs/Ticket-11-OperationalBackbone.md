@@ -4,7 +4,7 @@
 >
 > Đây là **ticket epic (roadmap)** kiểu Ticket-07: chia 3 chặng độc lập, mỗi chặng ship được riêng. Chặng A trỏ về thiết kế sẵn có ở `Ticket-05`; B/C đặc tả mới. Vài quyết định còn **để ngỏ** (mô hình auth, provider notify) — chốt tại phiên thiết kế của từng chặng trước khi code.
 >
-> **📌 Tiến độ:** Chặng **A — XONG** (build + 233 test xanh; xem mục Chặng A). Chặng **B/C — chưa code**.
+> **📌 Tiến độ:** Chặng **A — XONG**; Chặng **B — XONG** (build + 247 test xanh; smoke-test gate 302→/login đạt; xem mục Chặng B). Chặng **C — chưa code**.
 
 ## 🎯 Mục tiêu tổng
 
@@ -80,7 +80,7 @@
 
 ---
 
-## 🎫 Chặng B — Auth-Gate (khoá `/scheduler` + actor thật)
+## 🎫 Chặng B — Auth-Gate (khoá `/scheduler` + actor thật) — ✅ XONG
 
 **Mục tiêu:** không đăng nhập thì không vào được màn điều phối; mọi thao tác ghi (kéo-thả, walk-in, đổi status) mang **tên người thật** thay "Empfang".
 
@@ -97,6 +97,30 @@
 - Truy cập `/scheduler` chưa login → redirect `/login` (integration/gate test).
 - Sai passcode → không set cookie; đúng → vào được.
 - `ICurrentUser` bơm đúng actor vào `ActivityLogEntry` (thay "Empfang").
+
+### ✅ Đã ship — bản đồ triển khai thực tế (chốt Q3 = 1-login)
+
+| Tầng | File | Nội dung |
+|---|---|---|
+| App | `Common/Interfaces/ICurrentUser.cs` | Interface thuần (bool/string) + default `ActorName` → fallback "Empfang" khi chưa login / login chung không tên. Đường lên RBAC không đổi interface. |
+| App | `Common/Auth/CounterPasscodeVerifier.cs` | Kiểm mã quầy pure: SHA-256 + `FixedTimeEquals` (chống timing), không giữ plaintext; chưa cấu hình → luôn `false`. |
+| Host (Blazor) | `Components/Auth/CircuitCurrentUser.cs` | `ICurrentUser` đọc từ **`AuthenticationStateProvider` của circuit** — KHÔNG `IHttpContextAccessor` (HttpContext null sau render đầu → actor rỗng). |
+| Host (Blazor) | `Components/Auth/RedirectToLogin.razor` + `Routes.razor` | `AuthorizeRouteView` + `NotAuthorized`→`RedirectToLogin` (kèm `returnUrl`). |
+| Host (Blazor) | `Components/Pages/Login.razor` + `Layout/BlankLayout.razor` | Form HTML thuần POST `/auth/login` (`data-enhance="false"`) — trang interactive KHÔNG tự set cookie được. |
+| Host (Blazor) | `Program.cs` | `AddAuthentication(Cookie)` (`SalonAuth`, 12h, sliding) + `AddAuthorization` + `AddCascadingAuthenticationState` + `AddHttpContextAccessor`; endpoint `POST /auth/login|logout` (`SignInAsync`/`SignOutAsync`, `DisableAntiforgery`, chống open-redirect); `UseAuthentication/UseAuthorization`. |
+| Host (Blazor) | `SchedulerPage.razor` | `@attribute [Authorize]`. |
+| Host (Blazor) | `Layout/SchedulerLayout.razor` | Avatar "A" → nút **Abmelden** (form POST `/auth/logout`). |
+| Host (Blazor) | `SchedulerCoordinator.cs` | Inject `ICurrentUser`; thay 2 literal `"Empfang"` (reschedule + walk-in) bằng `currentUser.ActorName`; **➕ đẩy log đổi-status** (Done/NoShow/Storno) mang actor thật. |
+| Host (Blazor) | `Components/Scheduler/ActivityLog.cs` | ➕ `ActivityCategory.Done`/`NoShow` + màu (Done→emerald, NoShow→rose). |
+| Host (WebApi) | `HttpContextCurrentUser.cs` + `Program.cs` | Đối xứng: `ICurrentUser` qua `IHttpContextAccessor` + cookie scheme + `UseAuthentication/UseAuthorization` (chưa gate endpoint — hạ tầng để bật `[Authorize]` sau). |
+| Config | `appsettings*.json` | `Auth:CounterPasscode` (placeholder rỗng ở committed; dev = `salon2024` ở Development). |
+| Test | `Auth/CounterPasscodeVerifierTests` + `CurrentUserActorTests` | Hash-compare đúng/sai/chư-cấu-hình; `ActorName` login/chưa-login/không-tên. |
+
+### ⚠️ Lệch so với đặc tả B (chốt lại ở đây)
+- **Hub KHÔNG `[Authorize]` (chốt Q: chỉ khoá trang).** `SchedulerHub` được circuit InteractiveServer **tự-nối** nên không mang cookie trình duyệt → gắn `[Authorize]` sẽ làm chết Live-update; mà hub chỉ ping 1 chuỗi ngày (không PII). Khoá trang `/scheduler` là đủ. **Follow-up:** forward token vào `HubConnection` nếu muốn bảo mật hub.
+- **Login chung → actor vẫn "Empfang" (nhưng nay từ identity đã xác thực, không hardcode).** RBAC (bảng `app_users`) sẽ trả tên thợ vào claim `Name`.
+- **Set cookie qua endpoint minimal-API, không refactor render-mode toàn cục** (chốt Q: ít blast-radius) — không đụng booking wizard công khai.
+- **Test = unit (chốt Q).** Gate 302→/login đã verify bằng smoke-test `curl` thủ công (chưa dựng `WebApplicationFactory`).
 
 ---
 

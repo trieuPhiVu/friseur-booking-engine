@@ -1,6 +1,14 @@
-﻿<Router AppAssembly="typeof(Program).Assembly" AdditionalAssemblies="new[] { typeof(Client._Imports).Assembly }">
+@using Microsoft.AspNetCore.Components.Authorization
+@using FriseurBooking.LandingPage.Components.Auth
+<Router AppAssembly="typeof(Program).Assembly" AdditionalAssemblies="new[] { typeof(Client._Imports).Assembly }">
     <Found Context="routeData">
-        <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)"/>
+        @* (Ticket 11B) AuthorizeRouteView: trang có [Authorize] (VD /scheduler) mà chưa đăng nhập -> render
+           <RedirectToLogin/> đá về /login. Trang công khai (landing, booking) không gắn [Authorize] nên đi thẳng. *@
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
+            <NotAuthorized>
+                <RedirectToLogin />
+            </NotAuthorized>
+        </AuthorizeRouteView>
         <FocusOnNavigate RouteData="routeData" Selector="h1"/>
     </Found>
 </Router>

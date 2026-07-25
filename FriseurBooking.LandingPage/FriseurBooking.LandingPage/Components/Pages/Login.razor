@@ -1,0 +1,45 @@
+@page "/login"
+@layout FriseurBooking.LandingPage.Components.Layout.BlankLayout
+@namespace FriseurBooking.LandingPage.Components.Pages
+
+<PageTitle>Anmelden | Friseur Hung Style</PageTitle>
+
+@* (Ticket 11B) Cổng đăng nhập quầy. FORM HTML THUẦN post thẳng tới endpoint /auth/login (minimal-API):
+   trang này kế thừa render InteractiveServer nên KHÔNG tự set cookie được (cookie chỉ ghi trong 1 HTTP
+   response THẬT) -> phải submit ra endpoint. data-enhance="false" ép điều hướng full-page, khỏi bị
+   enhanced-nav nuốt POST. *@
+<div class="flex min-h-screen items-center justify-center bg-slate-100 px-4">
+    <div class="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+        <div class="mb-6 flex flex-col items-center gap-2 text-center">
+            <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-800 text-lg font-black text-white">H</span>
+            <h1 class="text-lg font-bold text-slate-800">Live-Dispatch</h1>
+            <p class="text-sm text-slate-500">Bitte Zugangscode eingeben</p>
+        </div>
+
+        @if (HasError)
+        {
+            <div class="mb-4 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+                Falscher Zugangscode.
+            </div>
+        }
+
+        <form method="post" action="auth/login" data-enhance="false" class="flex flex-col gap-3">
+            <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+            <input type="password" name="passcode" required autofocus
+                   placeholder="Zugangscode"
+                   class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 placeholder:text-slate-400 focus-visible:border-slate-300 focus-visible:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" />
+            <button type="submit"
+                    class="w-full rounded-lg bg-slate-800 px-3 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                Anmelden
+            </button>
+        </form>
+    </div>
+</div>
+
+@code {
+    // (07A-style) Cờ lỗi + returnUrl bốc thẳng từ query — endpoint /auth/login đá về ?error=1 khi sai mã.
+    [SupplyParameterFromQuery(Name = "error")] public string? Error { get; set; }
+    [SupplyParameterFromQuery(Name = "returnUrl")] public string? ReturnUrl { get; set; }
+
+    private bool HasError => !string.IsNullOrEmpty(Error);
+}
