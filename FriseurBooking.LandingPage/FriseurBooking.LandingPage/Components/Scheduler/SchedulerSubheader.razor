@@ -127,6 +127,29 @@
             }
         </button>
 
+        @* (Thu cột phải) Nút gập/mở Inspector Panel 320px -> lưới chiếm hết bề ngang để xem TOÀN BỘ lịch.
+           Icon mũi kép: "»" = đang mở, bấm để dạt sang phải; "«" = đang thu, bấm để kéo panel về. *@
+        <button @onclick="OnToggleRightPanel" type="button"
+                title="@(RightPanelCollapsed ? "Seitenpanel einblenden" : "Seitenpanel ausblenden (ganzen Tag zeigen)")"
+                aria-label="@(RightPanelCollapsed ? "Seitenpanel einblenden" : "Seitenpanel ausblenden")"
+                aria-pressed="@RightPanelCollapsed"
+                class="p-1.5 rounded transition-colors hover:bg-slate-100 @(RightPanelCollapsed ? "text-slate-700 bg-slate-100" : "text-slate-500")">
+            @if (RightPanelCollapsed)
+            {
+                @* « kéo panel về *@
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M18.75 19.5 11.25 12l7.5-7.5M11.25 19.5 3.75 12l7.5-7.5" />
+                </svg>
+            }
+            else
+            {
+                @* » dạt panel sang phải *@
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m5.25 4.5 7.5 7.5-7.5 7.5M12.75 4.5l7.5 7.5-7.5 7.5" />
+                </svg>
+            }
+        </button>
+
         @* Refresh Button *@
         <button @onclick="OnRefresh" disabled="@IsLoading"
                 class="p-1.5 text-slate-500 hover:bg-slate-100 rounded transition-colors disabled:opacity-50">
@@ -182,6 +205,10 @@
     // Chuông báo khi máy khác đổi ca: trạng thái + sự kiện đảo (page lo phần localStorage).
     [Parameter] public bool SoundEnabled { get; set; } = true;
     [Parameter] public EventCallback OnToggleSound { get; set; }
+
+    // (Thu cột phải) Cột Inspector 320px đang ẩn hay hiện + sự kiện đảo (page hạ popover walk-in rồi mới đảo).
+    [Parameter] public bool RightPanelCollapsed { get; set; }
+    [Parameter] public EventCallback OnToggleRightPanel { get; set; }
 
     private void Toggle(Menu menu) => _open = _open == menu ? Menu.None : menu;
 

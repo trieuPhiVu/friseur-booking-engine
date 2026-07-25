@@ -34,7 +34,9 @@
                         OnRefresh="() => Coordinator.RefreshAsync(_pageToken)"
                         OnNewAppointment="() => _showCreateModal = true"
                         SoundEnabled="_soundEnabled"
-                        OnToggleSound="ToggleSoundAsync" />
+                        OnToggleSound="ToggleSoundAsync"
+                        RightPanelCollapsed="State.RightPanelCollapsed"
+                        OnToggleRightPanel="ToggleRightPanel" />
 </div>
 
 @* ============ MAIN CONTENT ============ *@
@@ -55,7 +57,8 @@
        bẹp cột phải), overflow-hidden ở khung bọc để cuộn ngang nằm gọn trong Grid. Warteliste = w-80
        (320px) + shrink-0 -> ghim cố định bên phải, không co. items-start: 2 vùng canh mép trên. *@
     @* items-stretch (mặc định) -> Cột Phải trải HẾT chiều cao khối, cho cảm giác Inspector Panel dính mép. *@
-    <div class="flex w-full flex-row gap-4 overflow-hidden">
+    @* Thu cột phải -> bỏ luôn gap-4, không để lại khe trống 16px vô nghĩa ở mép phải lưới. *@
+    <div class="flex w-full flex-row overflow-hidden @(State.RightPanelCollapsed ? "" : "gap-4")">
 
         @* Lưới thời gian — flex-1 nuốt phần còn lại; min-w-0 + overflow-auto để cuộn ngang cột thợ
            nằm trong Grid, không phá khung. *@
@@ -78,18 +81,23 @@
              • State A (mặc định): DispatchInbox — Tages-Übersicht + Aktivitäten (Warteliste đã gỡ, xem comment component).
              • State B (đã chọn 1 ca ở Grid): AppointmentInspector — chi tiết + hành động.
            Coordinator.ShowDetail TOGGLE: click lại đúng ca đang mở -> quay về State A. *@
-        @if (State.SelectedAppointment is { } selected)
-        {
-            <AppointmentInspector Appointment="selected"
-                                  OnClose="Coordinator.CloseDetail"
-                                  OnChangeStatus="status => Coordinator.ChangeStatusAsync(selected.AppointmentId, status, _pageToken)" />
-        }
-        else
-        {
-            <DispatchInbox DayAppointments="State.Appointments"
-                           StaffCount="State.StaffColumns.Count"
-                           ActivityLog="State.ActivityLog" />
-        }
+        @* (Thu cột phải) KHUNG BỌC giữ toàn bộ hình học: w-80 = 320px như cũ, thu về w-0 + overflow-hidden
+           -> 2 component con KHÔNG phải sửa 1 dòng nào (chúng tự mang w-80, bị khung cha cắt = hiệu ứng
+           trượt ra lề). transition trên width để lưới giãn mượt, không nhảy giật. *@
+        <div class="shrink-0 overflow-hidden transition-[width] duration-200 ease-out @(State.RightPanelCollapsed ? "w-0" : "w-80")">
+            @if (State.SelectedAppointment is { } selected)
+            {
+                <AppointmentInspector Appointment="selected"
+                                      OnClose="Coordinator.CloseDetail"
+                                      OnChangeStatus="status => Coordinator.ChangeStatusAsync(selected.AppointmentId, status, _pageToken)" />
+            }
+            else
+            {
+                <DispatchInbox DayAppointments="State.Appointments"
+                               StaffCount="State.StaffColumns.Count"
+                               ActivityLog="State.ActivityLog" />
+            }
+        </div>
     </div>
 </div>
 
@@ -201,6 +209,18 @@
     {
         var berlinNow = Clock.GetBerlinNow();
         _currentTime = new DateTimeOffset(berlinNow, Clock.BerlinTimeZone.GetUtcOffset(berlinNow));
+    }
+
+    /// <summary>
+    /// Thu/mở cột phải (Inspector Panel 320px) để lưới chiếm hết bề ngang.
+    /// PHẢI hạ popover walk-in trước: neo của nó là px TUYỆT ĐỐI của cột thợ (AnchorLeftPx/AnchorWidthPx
+    /// do JS đo lúc chạm ô — dragDropEngine.js OnEmptySlotClick), nên đổi bề ngang lưới là neo lệch khỏi ô.
+    /// Kéo-thả KHÔNG cần dọn: engine đo getBoundingClientRect() ngay trong từng pointer event, không cache.
+    /// </summary>
+    private void ToggleRightPanel()
+    {
+        Coordinator.CancelWalkin();
+        State.ToggleRightPanel();
     }
 
     // Đổi ngày từ ô date picker -> parse rồi nhảy tới ngày đó

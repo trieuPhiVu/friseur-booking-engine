@@ -35,6 +35,31 @@ public class SchedulerState
     public AppointmentTimelineDto? SelectedAppointment { get; set; }
 
     // ==========================================================
+    // THU CỘT PHẢI (Inspector Panel 320px) — nhường bề ngang cho lưới khi lễ tân muốn xem TOÀN BỘ lịch.
+    // Chỉ là cờ trình bày: KHÔNG lọc, KHÔNG chạm dữ liệu, cột thợ tự giãn theo flex-1.
+    // LUẬT: lựa chọn thu/mở chỉ áp cho State A (Übersicht). Chọn 1 ca -> Inspector (State B) LUÔN bung ra,
+    // vì bấm card mà cột vẫn ẩn thì lễ tân không thấy phản hồi nào; đóng Inspector -> trả về đúng
+    // trạng thái thu mà lễ tân đã chọn (không phải nhớ bấm lại).
+    // ==========================================================
+
+    private bool _rightPanelCollapsed;
+
+    /// <summary>Cột phải có đang ẩn TRÊN MÀN không (= đã chọn thu VÀ không có ca nào đang mở Inspector).</summary>
+    public bool RightPanelCollapsed => _rightPanelCollapsed && SelectedAppointment is null;
+
+    /// <summary>
+    /// Đảo thu/mở cột phải. Đảo theo trạng thái ĐANG THẤY (<see cref="RightPanelCollapsed"/>) chứ không
+    /// theo cờ thô -> bấm nút lúc Inspector đang mở là "thu lại", không phải cú bấm chết.
+    /// Thu thì đóng luôn Inspector, nếu không cờ vừa bật đã bị chính ca đang chọn vô hiệu hóa.
+    /// </summary>
+    public void ToggleRightPanel()
+    {
+        _rightPanelCollapsed = !RightPanelCollapsed;
+        if (_rightPanelCollapsed) SelectedAppointment = null;
+        NotifyStateChanged();
+    }
+
+    // ==========================================================
     // Ô TÌM KIẾM (Ticket 07B) — lọc client-side các ca TRONG NGÀY ĐANG XEM.
     // Ô Search nằm ở Global Nav (SchedulerLayout) nhưng ghi thẳng vào kho này -> lưới + Sảnh chờ
     // cùng phản ứng qua OnStateChanged, không cần luồng riêng. Full-text cross-day để ticket sau.
