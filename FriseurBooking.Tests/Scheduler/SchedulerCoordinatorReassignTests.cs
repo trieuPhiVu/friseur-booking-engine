@@ -157,6 +157,25 @@ public class SchedulerCoordinatorReassignTests
     }
 
     [Fact]
+    public async Task ReassignAsync_Broadcast_KemOriginIdCuaChinhMan()
+    {
+        // Chuông "double ding": payload phải mang originId của màn vừa thao tác, để chính màn đó
+        // nhận lại tín hiệu mà KHÔNG kêu (chỉ máy khác mới kêu). OriginId là mã 32 ký tự hex của Guid.
+        Seed(Appt(_apptId, SchedulerState.WartelisteStaffId, 9, 0));
+        SetupServiceSuccess();
+
+        _sut.OriginId.Should().HaveLength(32);
+
+        await _sut.ReassignAsync(_apptId, HoaId, At(10, 0));
+
+        _clientProxyMock.Verify(p => p.SendCoreAsync(
+                SchedulerHub.AppointmentsChanged,
+                It.Is<object[]>(a => a.Length == 2 && (string)a[1] == _sut.OriginId),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
     public async Task ReassignAsync_ServerTuChoi_SnapBackVaKhongBroadcast()
     {
         Seed(Appt(_apptId, SchedulerState.WartelisteStaffId, 9, 0));

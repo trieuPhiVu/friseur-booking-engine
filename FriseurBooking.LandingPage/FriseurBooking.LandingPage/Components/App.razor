@@ -20,6 +20,9 @@
 <body>
 <Routes @rendermode="InteractiveServer" />
 <script src="_framework/blazor.web.js"></script>
+@* Chuông "double ding" của Live-Dispatch. Script chỉ ĐỊNH NGHĨA hàm (window.playDoubleDing /
+   window.schedulerAudio), không tự chạy gì — trang /scheduler mới gọi unlock để gắn listener. *@
+<script src="js/scheduler-audio.js"></script>
 <script>
     // Cuộn mượt tới section theo id, dùng cho các NavLink (tránh lỗi phải bấm 2 lần của Blazor router).
     // KHÔNG dùng scrollIntoView({behavior:'smooth'}) vì Safari/WebKit có bug bỏ qua smooth (nhảy phụt)

@@ -174,7 +174,9 @@ public class BookingCoordinator(
         {
             var berlinTime = TimeZoneInfo.ConvertTime(startTime, _dateTimeProvider.BerlinTimeZone);
             var changedDate = DateOnly.FromDateTime(berlinTime.DateTime).ToString("yyyy-MM-dd");
-            await _schedulerHub.Clients.All.SendAsync(SchedulerHub.AppointmentsChanged, changedDate);
+            // originId rỗng = nguồn NGOÀI màn Live-Dispatch (khách tự đặt online) -> mọi màn đều kêu chuông.
+            await _schedulerHub.Clients.All.SendAsync(
+                SchedulerHub.AppointmentsChanged, changedDate, SchedulerHub.ExternalOrigin);
         }
         catch
         {

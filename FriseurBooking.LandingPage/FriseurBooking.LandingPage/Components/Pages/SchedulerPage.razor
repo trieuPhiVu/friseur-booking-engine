@@ -32,7 +32,9 @@
                         OnNextDay="() => Coordinator.ShiftDayAsync(1, _pageToken)"
                         OnDatePicked="OnDatePicked"
                         OnRefresh="() => Coordinator.RefreshAsync(_pageToken)"
-                        OnNewAppointment="() => _showCreateModal = true" />
+                        OnNewAppointment="() => _showCreateModal = true"
+                        SoundEnabled="_soundEnabled"
+                        OnToggleSound="ToggleSoundAsync" />
 </div>
 
 @* ============ MAIN CONTENT ============ *@
@@ -123,6 +125,11 @@
     // (07A) Trạng thái kênh SignalR -> badge kết nối trên Toolbar. Khởi đầu "đang nối" cho tới khi StartAsync xong.
     private SignalRConnectionState _connection = SignalRConnectionState.Reconnecting;
 
+    // Chuông "double ding" khi máy khác đổi ca. Mặc định BẬT; sau render đầu sẽ đọc lại lựa chọn thật
+    // từ localStorage (khóa scheduler_sound_enabled) — chân lý nằm ở trình duyệt, đây chỉ là bản sao
+    // để vẽ icon 🔔/🔕 trên sub-header.
+    private bool _soundEnabled = true;
+
     protected override void OnInitialized()
     {
         // Đồng hồ: chốt giờ ngay cho lần render đầu, rồi đập mỗi 30s (đủ mượt cho HH:mm + màu live, không dội server).
@@ -154,15 +161,25 @@
         _hub.Reconnected += _ => { _connection = SignalRConnectionState.Live; return InvokeAsync(StateHasChanged); };
         _hub.Closed += _ => { _connection = SignalRConnectionState.Disconnected; return InvokeAsync(StateHasChanged); };
 
-        // Tín hiệu "có ca đổi" (payload ngày yyyy-MM-dd) chạy trên THREAD-POOL THREAD của SignalR,
-        // NGOÀI SynchronizationContext của Blazor circuit. Bọc TOÀN BỘ thân trong InvokeAsync để cả
-        // việc mutate State (bên trong coordinator) lẫn re-render đều đẩy về đúng UI thread -> chống race.
-        _hub.On<string>(SchedulerHub.AppointmentsChanged, isoDate =>
+        // Tín hiệu "có ca đổi" (payload: ngày yyyy-MM-dd + originId của màn gây ra) chạy trên
+        // THREAD-POOL THREAD của SignalR, NGOÀI SynchronizationContext của Blazor circuit. Bọc TOÀN BỘ
+        // thân trong InvokeAsync để cả việc mutate State (bên trong coordinator) lẫn re-render đều đẩy
+        // về đúng UI thread -> chống race.
+        _hub.On<string, string>(SchedulerHub.AppointmentsChanged, (isoDate, originId) =>
             InvokeAsync(async () =>
             {
-                if (DateOnly.TryParse(isoDate, out var changedDate))
+                if (!DateOnly.TryParse(isoDate, out var changedDate)) return;
+
+                await Coordinator.OnAppointmentsChangedAsync(changedDate, _pageToken);
+
+                // Chuông chỉ kêu cho việc do NGƯỜI KHÁC làm: origin khác của mình (máy khác) hoặc rỗng
+                // (khách đặt online / job nền). Tự mình kéo-thả thì im — đã thấy kết quả ngay trên lưới.
+                // Thêm điều kiện đúng NGÀY ĐANG XEM: đổi ca ở ngày khác thì lưới không nạp lại, kêu
+                // chuông chỉ tổ gây nhiễu cho lễ tân.
+                if (changedDate == State.SelectedDate
+                    && !string.Equals(originId, Coordinator.OriginId, StringComparison.Ordinal))
                 {
-                    await Coordinator.OnAppointmentsChangedAsync(changedDate, _pageToken);
+                    await PlayDingAsync();
                 }
             }));
 
@@ -206,6 +223,53 @@
         _coordinatorRef = DotNetObjectReference.Create(Coordinator);
         _dragModule = await JS.InvokeAsync<IJSObjectReference>("import", "./js/dragDropEngine.js");
         await _dragModule.InvokeVoidAsync("init", _coordinatorRef, "[data-grid-area]");
+
+        // CHUÔNG: (1) gắn listener chờ click/keydown ĐẦU TIÊN để mở khóa AudioContext (chính sách
+        // autoplay), (2) đọc lựa chọn Bật/Tắt đã lưu để icon 🔔/🔕 hiện đúng ngay từ đầu.
+        try
+        {
+            await JS.InvokeVoidAsync("schedulerAudio.unlock");
+            var saved = await JS.InvokeAsync<bool>("schedulerAudio.isEnabled");
+            if (saved != _soundEnabled)
+            {
+                _soundEnabled = saved;
+                StateHasChanged();
+            }
+        }
+        catch (JSDisconnectedException) { /* circuit đã ngắt -> bỏ qua */ }
+        catch (OperationCanceledException) { /* rời trang giữa chừng -> bỏ qua */ }
+        catch (JSException) { /* script chưa nạp / trình duyệt chặn -> chạy tiếp, chỉ mất tiếng chuông */ }
+    }
+
+    /// <summary>Đảo Bật/Tắt chuông + ghi localStorage; bật lên thì kêu 1 tiếng mẫu để lễ tân nghe thử.</summary>
+    private async Task ToggleSoundAsync()
+    {
+        _soundEnabled = !_soundEnabled;
+        try
+        {
+            await JS.InvokeVoidAsync("schedulerAudio.setEnabled", _soundEnabled);
+            // Cú click ngay đây CHÍNH LÀ user gesture -> AudioContext mở khóa, tiếng mẫu phát được luôn.
+            if (_soundEnabled) await JS.InvokeVoidAsync("playDoubleDing");
+        }
+        catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
+        catch (JSException) { }
+    }
+
+    /// <summary>
+    /// Phát "double ding". Bọc kín try-catch: lỗi JSInterop (circuit vừa đứt, browser chặn audio,
+    /// script chưa nạp) TUYỆT ĐỐI không được ném ngược vào handler SignalR làm nghẽn luồng cập nhật.
+    /// </summary>
+    private async Task PlayDingAsync()
+    {
+        if (!_soundEnabled) return;
+        try
+        {
+            await JS.InvokeVoidAsync("playDoubleDing");
+        }
+        catch (JSDisconnectedException) { /* circuit đã ngắt -> không còn ai nghe */ }
+        catch (OperationCanceledException) { /* rời trang giữa chừng */ }
+        catch (JSException) { /* browser chặn audio / hàm chưa có -> im lặng, lưới vẫn cập nhật */ }
     }
 
     public async ValueTask DisposeAsync()

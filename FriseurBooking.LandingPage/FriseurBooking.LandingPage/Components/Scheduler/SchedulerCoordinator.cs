@@ -35,6 +35,13 @@ public class SchedulerCoordinator(
     // "đổi ngày liên tục": query của ngày bấm trước bị hủy, không còn cơ chèn đè kết quả ngày mới.
     private CancellationTokenSource? _loadCts;
 
+    /// <summary>
+    /// Dấu vân tay của MÀN Live-Dispatch này (coordinator là Scoped -> mỗi circuit/tab một giá trị).
+    /// Đi kèm mọi broadcast để máy nhận biết tín hiệu do CHÍNH NÓ gây ra hay do máy khác: tự mình đổi ca
+    /// thì không kêu chuông (đã thấy kết quả lạc quan ngay trên lưới), máy khác đổi mới kêu.
+    /// </summary>
+    public string OriginId { get; } = Guid.NewGuid().ToString("N");
+
     /// <summary>Khởi động lần đầu: ghim ngày về "hôm nay" giờ Berlin rồi nạp Timeline.</summary>
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
@@ -319,7 +326,8 @@ public class SchedulerCoordinator(
 
     /// <summary>
     /// Bắn tín hiệu "có ca đổi" kèm ngày (giờ Berlin) tới mọi màn Live-Dispatch đang mở
-    /// (tái dùng contract của BookingCoordinator: string "yyyy-MM-dd" trên AppointmentsChanged).
+    /// (tái dùng contract của BookingCoordinator: string "yyyy-MM-dd" + originId trên AppointmentsChanged).
+    /// Kèm <see cref="OriginId"/> để chính màn vừa thao tác nhận lại tín hiệu mà KHÔNG kêu chuông.
     /// </summary>
     private async Task BroadcastAppointmentsChangedAsync(DateTimeOffset newStartTime)
     {
@@ -327,7 +335,7 @@ public class SchedulerCoordinator(
         {
             var berlinTime = TimeZoneInfo.ConvertTime(newStartTime, dateTimeProvider.BerlinTimeZone);
             var changedDate = DateOnly.FromDateTime(berlinTime.DateTime).ToString("yyyy-MM-dd");
-            await schedulerHub.Clients.All.SendAsync(SchedulerHub.AppointmentsChanged, changedDate);
+            await schedulerHub.Clients.All.SendAsync(SchedulerHub.AppointmentsChanged, changedDate, OriginId);
         }
         catch
         {
