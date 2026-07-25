@@ -8,7 +8,7 @@ namespace FriseurBooking.LandingPage.Components.Scheduler;
 /// Gom quy tắc tô màu/nhãn của Timeline về MỘT chỗ (nguồn chân lý duy nhất) để razor gọn.
 /// (Ticket 06 — Color Restraint System) Bám Bộ Quy Chuẩn Thiết Kế slate/white:
 ///  • Loại dịch vụ -> accent-border trái 4px (<see cref="ServiceAccent"/>): Cắt=blue, Hóa chất=purple, Dưỡng=teal.
-///  • Trạng thái + trục thời gian -> nền/viền thẻ (<see cref="SurfaceClass"/>): Done/NoShow chìm, live=ring xanh, lố giờ=đỏ.
+///  • Trạng thái + trục thời gian -> nền/viền thẻ (<see cref="SurfaceClass"/>): Done/NoShow chìm, live=ring xanh, lố giờ=xám chìm.
 /// Mọi chuỗi Tailwind là LITERAL đầy đủ (không nội suy runtime) để @source purge quét được.
 /// </summary>
 public static class SchedulerVisuals
@@ -99,7 +99,9 @@ public static class SchedulerVisuals
     /// "nhuộm đen cả thẻ khi live". Ưu tiên:
     ///  1. NoShow  -> hồng chìm (đã bùng).
     ///  2. Done    -> xám chìm (đã xong).
-    ///  3. Confirmed &amp; đã quá EndTime -> viền đỏ (lố giờ / cần chú ý).
+    ///  3. Confirmed &amp; đã quá EndTime -> XÁM CHÌM như Done (bỏ viền đỏ chói gây nhiễu): ca lố giờ chỉ
+    ///     cần lùi xuống nền, KHÔNG hò hét. Giữ opacity-70 (đậm hơn Done opacity-60 một nhịp) + KHÔNG có
+    ///     chip "✓ Fertig" -> vẫn phân biệt "quá giờ nhưng CHƯA chốt" với ca đã Done.
     ///  4. Confirmed &amp; đang trong khung giờ -> nền xanh RẤT nhạt + viền xanh mềm (đang diễn ra) — thay
     ///     ring-2 chói cũ để dịu mắt & không chọi Accent Bar lề trái (nhận biết chính vẫn qua now-line).
     ///  5. Còn lại (sắp tới / Cancelled v1) -> nền trắng mặc định.
@@ -109,7 +111,7 @@ public static class SchedulerVisuals
         "NoShow" => "bg-rose-50/80 border border-rose-300 opacity-70",
         "Done" => "bg-slate-50/80 border border-slate-200 opacity-60",
         _ when now > a.EndTime && a.Status == "Confirmed"
-            => "bg-rose-50/40 border-2 border-rose-500",
+            => "bg-slate-50/80 border border-slate-200 opacity-70",
         _ when now >= a.StartTime && now <= a.EndTime && a.Status == "Confirmed"
             => "bg-blue-50/50 border border-blue-300",
         _ => "bg-white border border-slate-200/80"

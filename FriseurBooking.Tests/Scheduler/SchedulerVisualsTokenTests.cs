@@ -7,7 +7,7 @@ namespace FriseurBooking.Tests.Scheduler;
 /// <summary>
 /// (Ticket 06A — Design Tokens) Khóa hành vi các hàm map class Tailwind của Color Restraint System:
 ///  • <see cref="SchedulerVisuals.ServiceAccent"/>: loại dịch vụ -> màu nền Accent Bar (blue/fuchsia/teal).
-///  • <see cref="SchedulerVisuals.SurfaceClass"/>: Status trước, trục thời gian sau (NoShow/Done chìm, live=ring, lố giờ=đỏ).
+///  • <see cref="SchedulerVisuals.SurfaceClass"/>: Status trước, trục thời gian sau (NoShow/Done chìm, live=ring, lố giờ=xám chìm).
 ///  • <see cref="SchedulerVisuals.StatusChip"/>: chỉ Done/NoShow có chip; còn lại null.
 /// </summary>
 public class SchedulerVisualsTokenTests
@@ -62,9 +62,27 @@ public class SchedulerVisualsTokenTests
             .Should().Be("bg-slate-50/80 border border-slate-200 opacity-60");
 
     [Fact]
-    public void SurfaceClass_ConfirmedLoGio_VienDo()
-        => SchedulerVisuals.SurfaceClass(Dto("Confirmed"), T(11, 30)) // now > EndTime
-            .Should().Be("bg-rose-50/40 border-2 border-rose-500");
+    public void SurfaceClass_ConfirmedLoGio_XamChim_KhongVienDo()
+        => SchedulerVisuals.SurfaceClass(Dto("Confirmed"), T(11, 30)) // now > EndTime -> lùi xuống nền như Done
+            .Should().Be("bg-slate-50/80 border border-slate-200 opacity-70");
+
+    [Fact]
+    public void SurfaceClass_ConfirmedLoGio_KhongCoVienDoNua()
+        // Chốt cứng: ca lố giờ đã BỎ hẳn viền đỏ chói (border-2 border-rose-500) -> không tô đỏ dù đã quá giờ.
+        => SchedulerVisuals.SurfaceClass(Dto("Confirmed"), T(11, 30))
+            .Should().NotContain("rose");
+
+    [Fact]
+    public void SurfaceClass_LoGioVaDone_ChimNhungVanPhanBietDuocDoMo()
+    {
+        // Chủ đích: ca lố giờ chìm CÙNG tông slate như Done nhưng đậm hơn 1 nhịp (opacity-70 vs opacity-60)
+        // -> "quá giờ nhưng CHƯA chốt" vẫn hiện diện hơn ca đã Fertig. Test khoá nhịp lệch này khỏi bị gộp.
+        var overdue = SchedulerVisuals.SurfaceClass(Dto("Confirmed"), T(11, 30)); // now > EndTime
+        var done = SchedulerVisuals.SurfaceClass(Dto("Done"), T(11, 30));
+        overdue.Should().Contain("opacity-70");
+        done.Should().Contain("opacity-60");
+        overdue.Should().NotBe(done);
+    }
 
     [Fact]
     public void SurfaceClass_ConfirmedDangDienRa_NenXanhVienMem()
