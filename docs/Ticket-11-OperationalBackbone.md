@@ -4,7 +4,7 @@
 >
 > Đây là **ticket epic (roadmap)** kiểu Ticket-07: chia 3 chặng độc lập, mỗi chặng ship được riêng. Chặng A trỏ về thiết kế sẵn có ở `Ticket-05`; B/C đặc tả mới. Vài quyết định còn **để ngỏ** (mô hình auth, provider notify) — chốt tại phiên thiết kế của từng chặng trước khi code.
 >
-> **📌 Tiến độ:** Chặng **A — XONG**; Chặng **B — XONG** (build + 247 test xanh; smoke-test gate 302→/login đạt; xem mục Chặng B). Chặng **C — chưa code**.
+> **📌 Tiến độ:** Chặng **A — XONG**; Chặng **B — XONG** (build + 247 test xanh; smoke-test gate 302→/login đạt; xem mục Chặng B). Chặng **B-2 (actor thật) — ticket tương lai, chưa code**. Chặng **C — chưa code**.
 
 ## 🎯 Mục tiêu tổng
 
@@ -25,7 +25,7 @@
 |---|---|---|
 | Q1 | **Thứ tự triển khai: A (status) → B (auth) → C (notify).** Status ROI cao nhất & gần xong; auth khoá cửa + cho log biết "ai"; notify là tảng ngoài lớn nhất. | ✅ chốt |
 | Q2 | **Status là thực thi nguyên `Ticket-05` (05A–05D).** Không thiết kế lại; chặng A của ticket này = "làm Ticket-05". | ✅ chốt — **đã ship** (xem chặng A). |
-| Q3 | **Auth model:** `1 login chung cho iPad quầy` **hay** `mỗi thợ 1 tài khoản (RBAC)`? | ❓ MỞ — khuyến nghị **1-login** cho tiệm 3 người; RBAC khi cần log đích danh / chủ xem riêng. |
+| Q3 | **Auth model:** `1 login chung cho iPad quầy` **hay** `mỗi thợ 1 tài khoản (RBAC)`? | ✅ chốt **1-login** (đã ship chặng B). Hệ quả: actor log = `"Empfang"` cho mọi người → tách ra **chặng B-2** (tương lai). |
 | Q4 | **Notify provider:** WhatsApp Business API / SMS (Twilio, MessageBird…) / Email? Kênh nào là chính ở Đức? | ❓ MỞ — cần cân chi phí + verify số + consent. |
 | Q5 | **Walk-in không nằm trong luồng notify** (khách đứng ngay quầy). Chỉ ca Online/Phone mới gửi xác nhận/nhắc. | ✅ chốt (đề xuất) |
 
@@ -35,7 +35,7 @@
 
 | Trụ | Hiện tại | Khoảng hở |
 |---|---|---|
-| **Auth** | `0` — không `AddAuthentication`/`UseAuthentication`, không `[Authorize]`, không trang login. ActivityLog actor = `"Empfang"` hardcode (`SchedulerCoordinator`). | Toàn bộ: gate + login + session + actor. |
+| **Auth** | ✅ **XONG (chặng B).** Cookie auth + `/login` + gate `[Authorize]` trên `/scheduler`; `ICurrentUser` nối actor vào 3 điểm ghi log. *(Trước chặng B: `0` — không auth, actor `"Empfang"` hardcode.)* | Actor vẫn hiện "Empfang" vì login chung đặt claim `Name = "Empfang"` → **chặng B-2**. Hub chưa `[Authorize]`; WebApi chưa gate endpoint. |
 | **Status** | ✅ **XONG (chặng A).** Domain đủ `MarkAsDone`/`MarkAsNoShow`/`Cancel`; write-path `UpdateStatusAsync`+`IncrementNoShowAsync`+`ChangeStatusAsync` (Serializable tx); 3 nút Inspector đã nối; Cancelled ẩn khỏi lưới. | — (còn ActivityLog cho status-change: hoãn sang chặng B, xem ghi chú chặng A). |
 | **Notify** | 1 dòng `// TODO Bắn Task ngầm gửi WhatsApp/SMS` trong `BookingService.CreateBookingAsync`. | Toàn bộ: provider client + consent + template + outbox + scheduler nhắc. |
 
@@ -118,9 +118,55 @@
 
 ### ⚠️ Lệch so với đặc tả B (chốt lại ở đây)
 - **Hub KHÔNG `[Authorize]` (chốt Q: chỉ khoá trang).** `SchedulerHub` được circuit InteractiveServer **tự-nối** nên không mang cookie trình duyệt → gắn `[Authorize]` sẽ làm chết Live-update; mà hub chỉ ping 1 chuỗi ngày (không PII). Khoá trang `/scheduler` là đủ. **Follow-up:** forward token vào `HubConnection` nếu muốn bảo mật hub.
-- **Login chung → actor vẫn "Empfang" (nhưng nay từ identity đã xác thực, không hardcode).** RBAC (bảng `app_users`) sẽ trả tên thợ vào claim `Name`.
+- **Login chung → actor vẫn "Empfang" (nhưng nay từ identity đã xác thực, không hardcode).** Tách thành **chặng B-2** bên dưới (3 hướng A/B/C, khuyến nghị staff-picker) — đọc mục đó trước khi nghi ngờ actor bị hở.
 - **Set cookie qua endpoint minimal-API, không refactor render-mode toàn cục** (chốt Q: ít blast-radius) — không đụng booking wizard công khai.
 - **Test = unit (chốt Q).** Gate 302→/login đã verify bằng smoke-test `curl` thủ công (chưa dựng `WebApplicationFactory`).
+
+---
+
+## 🎫 Chặng B-2 — Actor THẬT trong Aktivitätslog (ticket tương lai, chưa code)
+
+**Triệu chứng quan sát được:** đã `IsAuthenticated = true` (login đúng passcode, gate `/scheduler` cho vào) nhưng mọi dòng Aktivitätslog vẫn hiện **"Empfang"**.
+
+**Đây KHÔNG phải bug — plumbing chặng B chạy đúng.** Nguyên nhân là giá trị nhét vào claim lúc login *chính là* chuỗi đó:
+
+```csharp
+// FriseurBooking.LandingPage/Program.cs:142-143
+// Login CHUNG: chưa mang tên thật -> claim Name = "Empfang" (RBAC sau này trả tên thợ vào đây).
+var claims = new[] { new Claim(ClaimTypes.Name, "Empfang") };
+```
+
+Chuỗi thực thi khi lễ tân bấm Fertig/No-Show/kéo-thả:
+
+1. `CircuitCurrentUser.IsAuthenticated` → **true** (cookie `SalonAuth` hợp lệ).
+2. `DisplayName` → `FindFirst(ClaimTypes.Name)` → **"Empfang"** (lấy từ claim, **không** rơi vào nhánh fallback).
+3. `ICurrentUser.ActorName` → `IsAuthenticated && DisplayName != null` → **"Empfang"**.
+
+⚠️ Hai đường (claim thật vs fallback `ActorName`) cho **cùng một chuỗi** nên nhìn UI không phân biệt được — dễ tưởng actor chưa được nối. Đã verify wiring không hở: `AddCascadingAuthenticationState()` (`Program.cs:96`), `AddScoped<ICurrentUser, CircuitCurrentUser>()` (`:103`), và `SchedulerCoordinator` dùng `currentUser.ActorName` ở đủ **3** điểm ghi — reschedule (`:257`), đổi-status (`:402`), walk-in (`:540`).
+
+> 🔎 Nhiễu phụ khi test tay: feed vẫn còn **seed mock** actor "Empfang" (`Components/Scheduler/ActivityLog.cs:77, 89`). 2 dòng đầu lúc mới mở trang là mock, không phải thao tác vừa rồi. Dọn seed nằm trong phạm vi chặng này.
+
+### 3 hướng — chọn 1 trước khi code
+
+| # | Hướng | Công sức | Phù hợp khi |
+|---|---|---|---|
+| A | **Ô "Tên nhân viên" trên `/login`** → nhét vào claim `Name` thay literal | ~15' , không migration | Mỗi người mở phiên trên máy riêng. **Nhược:** iPad quầy dùng chung → tên "dính" suốt 12h sliding cho mọi người. |
+| B | **Staff-picker ở header `/scheduler`** ("ai đang trực") → lưu circuit/localStorage → nguồn của `ActorName` | ~1h, không migration | ✅ **Khuyến nghị**: khớp mô hình iPad chung của tiệm 3 người; đổi người trực không cần logout. |
+| C | **RBAC `app_users(id, username, passhash, role, staffid?)`** (migration mới) + map user↔staff | migration + trang quản lý user | Khi cần log đích danh có kiểm soát, chủ xem báo cáo riêng, lọc "ca của tôi". |
+
+Cả 3 hướng **không đổi interface `ICurrentUser`** — chỉ đổi cách nạp danh tính, đúng như chặng B đã dự trù.
+
+### Phạm vi khi làm (giả định chốt hướng B)
+- Nguồn actor: staff đang trực (chọn từ danh sách thợ thật trong DB) — `ICurrentUser.DisplayName` đọc từ đó, cookie/gate giữ nguyên.
+- Persist qua reload (localStorage) + hiển thị người đang trực ở `SchedulerLayout` cạnh nút **Abmelden**.
+- Fallback vẫn `"Empfang"` khi chưa chọn ai → không có đường nào ghi actor rỗng.
+- Dọn seed mock trong `ActivityLog.cs` để feed chỉ còn dòng thật.
+
+### Test chốt (khi code)
+- Chọn thợ → kéo-thả/đổi status/walk-in ghi **đúng tên thợ** (không còn "Empfang").
+- Chưa chọn ai → fallback `"Empfang"`, không rỗng/không null.
+- Đổi người trực giữa phiên → dòng log sau đó mang tên **mới** (actor đọc tại thời điểm thao tác, không cache lúc dựng circuit).
+- Reload trang → người đang trực còn nguyên.
 
 ---
 
@@ -152,7 +198,8 @@
 ## ✔️ Acceptance Criteria (toàn ticket)
 
 1. **A (✅ đạt):** Lễ tân bấm Fertig/No-Show/Storno trên Inspector → status đổi thật, No-Show `+1 noshowcount` (miễn walk-in), ca Cancelled biến khỏi lưới, mọi máy tự cập nhật; ca đã chốt không kéo-thả/không hiện nút.
-2. **B:** Vào `/scheduler` khi chưa login → chuyển `/login`; đăng nhập đúng mới vào; mọi dòng ActivityLog mang actor thật (không còn "Empfang" hardcode nếu login mang tên).
+2. **B (✅ đạt):** Vào `/scheduler` khi chưa login → chuyển `/login`; đăng nhập đúng mới vào; mọi dòng ActivityLog lấy actor từ **identity đã xác thực** (không còn literal hardcode trong `SchedulerCoordinator`).
+   - **B-2 (chưa đạt — ticket tương lai):** actor là **tên người thật**, không phải "Empfang" của login chung.
 3. **C (khi bật):** ca Online/Phone opt-in nhận xác nhận + nhắc đúng hạn; walk-in không gửi; provider chết không làm hỏng tạo ca (outbox retry).
 4. Toàn bộ test cũ + mới xanh; chặng A không migration; B/C migration (nếu có) là file mới, không sửa script cũ.
 
